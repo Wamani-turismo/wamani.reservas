@@ -253,22 +253,47 @@ p{margin:.4rem 0}
 .sm{font-size:14px;color:var(--tenue)}.xs{font-size:13px;color:var(--tenue)}
 .eti{font-weight:700;font-size:11px;letter-spacing:.16em;text-transform:uppercase;
   color:var(--naranja);margin:0 0 10px}
-.menu{background:var(--papel);border-bottom:1px solid var(--linea)}
-.menu .wrap{display:flex;align-items:center;gap:18px;padding-block:11px;flex-wrap:wrap}
-.menu img{width:92px;flex:none}
-.menu nav{display:flex;gap:16px;flex-wrap:wrap;flex:1}
-.menu a{color:var(--tinta);text-decoration:none;font-size:14px}
-.menu a:hover{color:var(--coral)}
-@media (max-width:640px){.menu nav{display:none}}
+/* La misma barra de la portada: fondo verde oscuro, logo de 44 px y pegada arriba.
+   Sobre el crema el logo se perdía (es claro, está hecho para fondo oscuro). */
+.menu{position:sticky;top:0;z-index:40;background:rgba(15,22,19,.92);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  border-bottom:1px solid rgba(216,192,150,.18)}
+.menu .wrap{display:flex;align-items:center;gap:14px;padding-block:.7rem}
+.menu .logo{flex:0 0 auto;display:block}
+.menu .logo img{height:44px;width:auto;display:block}
+.menu nav{display:flex;align-items:center;flex:1;justify-content:flex-end;flex-wrap:wrap}
+.menu a{color:#fff;opacity:.82;text-decoration:none;font-size:.88rem;font-weight:700;
+  margin:0 .45rem;white-space:nowrap;transition:opacity .2s,color .2s}
+.menu a:hover{opacity:1;color:var(--naranja)}
+.menu a.on{color:var(--naranja);opacity:1}
+@media (max-width:760px){.menu nav{display:none}}
+.mas{position:relative;display:flex;align-items:center}
+.mas-btn{display:inline-flex;align-items:center;gap:4px;background:none;border:none;cursor:pointer;
+  color:#fff;opacity:.82;font-family:inherit;font-weight:700;font-size:.88rem;
+  margin:0 .45rem;padding:0;white-space:nowrap}
+.mas-btn:hover{opacity:1;color:var(--naranja)}
+.mas-btn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2;
+  stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+.mas.abierto .mas-btn svg{transform:rotate(180deg)}
+.mas-lista{display:none;position:absolute;top:calc(100% + 14px);right:0;z-index:60;
+  flex-direction:column;min-width:160px;padding:6px;background:#101915;
+  border:1px solid rgba(216,192,150,.25);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.mas.abierto .mas-lista{display:flex}
+.mas-lista a{margin:0;padding:.5rem .8rem;border-radius:8px}
+.mas-lista a:hover{background:rgba(216,192,150,.12)}
 .hero{position:relative;min-height:clamp(420px,62vw,580px);display:flex;align-items:flex-end;
   overflow:hidden;background:var(--puna)}
 .hero img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 42%}
 .hero .velo{position:absolute;inset:0;
   background:linear-gradient(180deg,rgba(18,14,10,.05) 0%,rgba(18,14,10,.12) 42%,rgba(18,14,10,.86) 100%)}
 .hero .wrap{position:relative;padding-top:34px;padding-bottom:28px}
-.hero img.logo{width:132px;display:block;margin-bottom:16px}
+.hero img.logo{width:150px;display:block;margin:0 auto 20px}
 .hero h1{color:#fdf6ea}
-.hero .sub{color:#efe2cf;max-width:46ch}
+/* El texto pegado a la izquierda y angosto: así el medio de la foto queda despejado
+   y se ve el paisaje, que es lo que vende. */
+.hero .sub{color:#efe2cf;max-width:38ch}
+.eti{display:flex;align-items:center;gap:9px}
+.ico-combi{width:30px;height:15px;fill:currentColor;flex:none}
 .pant .wrap{padding-block:30px 48px}
 .volver{background:none;border:0;color:var(--coral);font:inherit;font-size:15px;padding:0;
   cursor:pointer;margin-bottom:12px}
@@ -345,8 +370,11 @@ input.mal{border-color:var(--coral);background:rgba(196,74,47,.06)}
 .mp{display:inline-flex;align-items:center;gap:6px;background:#00b1ea;color:#fff;
   font-weight:700;font-size:12.5px;padding:4px 11px 4px 7px;border-radius:999px}
 .mp svg{width:24px;height:16px}
-.firma{margin-top:46px;padding-top:28px;border-top:1px solid var(--linea);text-align:center}
-.firma img{width:122px;opacity:.85}
+/* El logo va sobre verde oscuro, no sobre el crema: es claro y sobre el fondo del
+   papel desaparecía. */
+.firma{margin-top:46px;background:#13201b;border-radius:4px;padding:26px 20px;text-align:center}
+.firma img{width:140px}
+.firma p{margin:10px 0 0;font-size:12.5px;color:#bcae99}
 .flota{position:fixed;z-index:20;right:calc(16px + env(safe-area-inset-right,0px));
   bottom:calc(18px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:10px}
 .flota .globo{background:var(--papel);border:1px solid var(--linea);border-radius:999px;
@@ -369,13 +397,24 @@ dialog ul{margin:.4rem 0;padding-left:20px}
 <body>
 
 <div class="menu"><div class="wrap">
-  <a href="/"><img src="/web/img/logo-completo.webp" alt="Wamani Turismo"></a>
+  <a class="logo" href="/"><img src="/web/img/logo-completo.webp" alt="Wamani Turismo"></a>
   <nav aria-label="Navegación principal">
     <a href="/#experiencias">Experiencias</a>
-    <a href="/la-combi/" style="color:var(--coral);font-weight:700">La Combi</a>
+    <a class="on" href="/la-combi/">La Combi</a>
     <a href="/#mapa">Mapa</a>
     <a href="/blog/">Blog</a>
     <a href="/#porque">Quiénes somos</a>
+    <div class="mas">
+      <button type="button" class="mas-btn" aria-expanded="false"
+              onclick="var m=this.closest('.mas');var a=m.classList.toggle('abierto');this.setAttribute('aria-expanded',a)">
+        Más <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="mas-lista">
+        <a href="/#videos">Videos</a>
+        <a href="/#contacto">Contacto</a>
+        <a href="/receptivo/">Receptivo</a>
+      </div>
+    </div>
   </nav>
 </div></div>
 
@@ -390,7 +429,15 @@ dialog ul{margin:.4rem 0;padding-left:20px}
     </div>
   </div>
   <div class="wrap" style="padding-block:30px 48px">
-    <p class="eti">Elegí tu destino y reservá directo</p>
+    <p class="eti">
+      <svg class="ico-combi" viewBox="0 0 40 20" aria-hidden="true">
+        <path d="M2 14V6.6C2 5.2 3.1 4 4.6 4h17.9c.6 0 1.2.2 1.7.6l6.6 5h5.3c1.1 0 2 .9 2 2V14c0 .7-.5 1.2-1.2 1.2h-2.1a3.6 3.6 0 0 0-7.1 0H13a3.6 3.6 0 0 0-7.1 0H3.2C2.5 15.2 2 14.7 2 14Z"/>
+        <rect x="5" y="6.4" width="5.6" height="4.2" rx=".7" fill="#efe5d6"/>
+        <rect x="12" y="6.4" width="5.6" height="4.2" rx=".7" fill="#efe5d6"/>
+        <path d="M19.4 6.4h2.8c.3 0 .6.1.8.3l4.4 3.3c.5.4.2 1-.4 1h-7.6a.7.7 0 0 1-.7-.7V7.1c0-.4.3-.7.7-.7Z" fill="#efe5d6"/>
+        <circle cx="9.4" cy="15.6" r="2.6"/><circle cx="29.4" cy="15.6" r="2.6"/>
+      </svg>
+      Elegí tu destino y reservá directo</p>
     <div class="cards" id="lista-destinos"></div>
     <div class="tira">
       <div style="flex:1;min-width:220px">
@@ -399,13 +446,13 @@ dialog ul{margin:.4rem 0;padding-left:20px}
       </div>
       <button class="btn chico sec" id="tira-wa">Escribinos</button>
     </div>
-    <div class="firma"><img src="/web/img/logo-completo.webp" alt="Wamani Turismo"></div>
+    <div class="firma"><img src="/web/img/logo-completo.webp" alt="Wamani Turismo"><p>Excursiones y travesías en Jujuy · San Salvador de Jujuy</p></div>
   </div>
 </section>
 
 <section class="pant" id="p-fechas" hidden><div class="wrap">
   <div class="enc">
-    <button class="volver" data-ir="p-destinos">← Todos los destinos</button>
+    <button class="volver" id="f-volver">← Todos los destinos</button>
     <h2 id="f-titulo"></h2>
     <p class="sub" id="f-bajada"></p>
   </div>
@@ -470,7 +517,7 @@ dialog ul{margin:.4rem 0;padding-left:20px}
     <p class="sm" style="margin-top:14px">Te mandamos este mismo detalle por mail. Cuando veamos la transferencia te llega la confirmación.</p>
   </div>
   <div class="acciones"><button class="btn sec chico" data-ir="p-destinos" style="flex:none;min-width:0">Volver al inicio</button></div>
-  <div class="firma"><img src="/web/img/logo-completo.webp" alt="Wamani Turismo"></div>
+  <div class="firma"><img src="/web/img/logo-completo.webp" alt="Wamani Turismo"><p>Excursiones y travesías en Jujuy · San Salvador de Jujuy</p></div>
 </div></section>
 
 <div class="flota">
@@ -521,11 +568,44 @@ dialog ul{margin:.4rem 0;padding-left:20px}
 var est = { dest:null, fecha:null, butacas:1, ref:null };
 function pesos(n){ return '$' + n.toLocaleString('es-AR'); }
 function cupoTexto(l){ return l > CORTE ? 'lugares disponibles' : (l === 1 ? 'queda 1 lugar' : 'quedan ' + l + ' lugares'); }
-function ir(id){
+/* EL BOTÓN "ATRÁS" DEL NAVEGADOR TIENE QUE FUNCIONAR.
+   Las cinco pantallas son la misma página, así que para el navegador no hay nada a dónde
+   volver: sin esto, el que entraba a Salinas y apretaba atrás se iba de la página entera.
+   Cada pantalla deja una marca en el historial con el destino y la fecha que estaba
+   mirando, y al volver se dibuja de nuevo esa misma pantalla. */
+function mostrar(id){
   var ps = document.querySelectorAll('.pant');
   for (var i=0;i<ps.length;i++) ps[i].hidden = (ps[i].id !== id);
   window.scrollTo({ top:0, behavior:'smooth' });
 }
+function marca(id){
+  return {
+    p: id,
+    d: est.dest ? est.dest.id : null,
+    f: (est.dest && est.fecha) ? est.dest.fechas.indexOf(est.fecha) : -1,
+    b: est.butacas
+  };
+}
+function ir(id){
+  mostrar(id);
+  try { history.pushState(marca(id), '', id === 'p-destinos' ? location.pathname : '#' + id.slice(2)); }
+  catch (e) { /* si el navegador no deja, se navega igual: sólo no queda en el historial */ }
+}
+window.addEventListener('popstate', function (ev){
+  var s = ev.state;
+  if (!s || !s.p || s.p === 'p-destinos'){ mostrar('p-destinos'); return; }
+  if (s.d != null){
+    var d = DESTINOS.filter(function (x){ return x.id == s.d; })[0];
+    if (d) est.dest = d;
+  }
+  if (est.dest && s.f >= 0) est.fecha = est.dest.fechas[s.f];
+  if (s.b) est.butacas = s.b;
+  if (s.p === 'p-fechas' && est.dest){ pintarFechas(); mostrar('p-fechas'); }
+  else if (s.p === 'p-butacas' && est.fecha){ pintarButacas(); mostrar('p-butacas'); }
+  else if (s.p === 'p-datos' && est.fecha){ mostrar('p-datos'); }
+  else mostrar('p-destinos');
+});
+try { history.replaceState({ p:'p-destinos' }, '', location.pathname); } catch (e) {}
 function duda(){
   var t = 'Hola, necesito hablar con alguien de Wamani por La Combi';
   if (est.dest) t += ' a ' + est.dest.titulo;
@@ -554,6 +634,11 @@ DESTINOS.forEach(function(d){
 function abrirDestino(id){
   est.dest = DESTINOS.filter(function(d){ return d.id == id; })[0];
   est.fecha = null;
+  pintarFechas();
+  ir('p-fechas');
+}
+
+function pintarFechas(){
   document.getElementById('f-titulo').textContent = est.dest.titulo;
   document.getElementById('f-bajada').textContent = est.dest.lugar + ' · ' + est.dest.bajada;
   var l = document.getElementById('f-lista');
@@ -567,17 +652,20 @@ function abrirDestino(id){
       '<button class="btn chico" data-fecha="' + i + '">Elegir</button>';
     l.appendChild(row);
   });
-  ir('p-fechas');
 }
 
 function abrirButacas(i){
   est.fecha = est.dest.fechas[i];
   est.butacas = 1;
+  pintarButacas();
+  ir('p-butacas');
+}
+
+function pintarButacas(){
   document.getElementById('b-titulo').textContent = est.dest.titulo;
   document.getElementById('b-bajada').textContent = est.dest.lugar + ' · ' + est.fecha.txt;
   document.getElementById('b-cupo').textContent = cupoTexto(est.fecha.libres);
   pintarTotal();
-  ir('p-butacas');
 }
 function pintarTotal(){
   document.getElementById('b-num').textContent = est.butacas;
@@ -693,9 +781,12 @@ document.addEventListener('click', function(e){
 });
 document.getElementById('b-menos').onclick = function(){ if (est.butacas>1){ est.butacas--; pintarTotal(); } };
 document.getElementById('b-mas').onclick = function(){ if (est.butacas<est.fecha.libres){ est.butacas++; pintarTotal(); } };
-document.getElementById('b-volver').onclick = function(){ ir('p-fechas'); };
+/* Las flechas de la página hacen lo mismo que el botón atrás del navegador, así el
+   historial no se llena de idas y vueltas. */
+document.getElementById('f-volver').onclick = function(){ history.back(); };
+document.getElementById('b-volver').onclick = function(){ history.back(); };
 document.getElementById('b-seguir').onclick = abrirDatos;
-document.getElementById('d-volver').onclick = function(){ ir('p-butacas'); };
+document.getElementById('d-volver').onclick = function(){ history.back(); };
 document.getElementById('d-confirmar').onclick = confirmarReserva;
 document.getElementById('wa-flota').onclick = duda;
 document.getElementById('tira-wa').onclick = duda;

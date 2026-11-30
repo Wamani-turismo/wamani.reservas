@@ -35,6 +35,16 @@ public class CargarModel : PageModel
     // Lista de excursiones para el desplegable (con precio y mínimo en data-attributes)
     public List<Excursion> Excursiones { get; set; } = new();
 
+    // LA COMBI: las fechas ya programadas, para elegir la salida en vez de escribir el día.
+    // En este producto la fecha se decide antes de vender y lo que se venden son butacas de
+    // esa salida, así que escribirla a mano es la forma segura de equivocarse: una fecha
+    // mal tipeada deja al pasajero en una salida que no existe. Ver Models/SalidaCombi.cs.
+    public List<SalidaCombi> SalidasCombi { get; set; } = new();
+
+    // Las mismas salidas, listas para el navegador: el desplegable de fechas se rearma
+    // solo cada vez que se cambia de excursión, así que van como datos y no como opciones.
+    public string SalidasCombiJson { get; set; } = "[]";
+
     // Pasajeros de la reserva (datos para el seguro)
     public List<Pasajero> Pasajeros { get; set; } = new();
 
@@ -83,11 +93,62 @@ public class CargarModel : PageModel
         }
     }
 
-    public async Task<IActionResult> OnGetAsync(int? id)
+    // Las fechas de La Combi que se pueden vender: de hoy en adelante y no canceladas.
+    // Si se está editando una reserva vieja, se suma la salida que le corresponde aunque
+    // ya haya pasado, para que el desplegable no aparezca vacío y le cambie la fecha.
+    private async Task CargarSalidasCombiAsync()
+    {
+        var hoy = DateTime.Today;
+        var todas = await _db.SalidasCombi.OrderBy(s => s.Fecha).ToListAsync();
+
+        SalidasCombi = todas
+            .Where(s => (s.Fecha.Date >= hoy && s.Estado != SalidaCombi.EstadoCancelada)
+                     || (s.ExcursionId == (Reserva.ExcursionId ?? 0)
+                         && s.Fecha.Date == Reserva.FechaDesde.Date))
+            .ToList();
+
+        if (SalidasCombi.Count == 0) return;
+
+        // Cuántas butacas lleva vendidas cada una. Una reserva pertenece a la salida si es
+        // de la misma excursión y arranca el mismo día: la definición de salida de siempre.
+        var ids = SalidasCombi.Select(s => s.ExcursionId).Distinct().ToList();
+        var reservas = await _db.Reservas
+            .Where(r => r.ExcursionId != null && ids.Contains(r.ExcursionId.Value))
+            .Select(r => new { r.Id, r.ExcursionId, r.FechaDesde, r.CantidadPersonas })
+            .ToListAsync();
+
+        SalidasCombiJson = System.Text.Json.JsonSerializer.Serialize(
+            SalidasCombi.Select(s => new
+            {
+                exc = s.ExcursionId,
+                fecha = s.Fecha.ToString("yyyy-MM-dd"),
+                butacas = s.Butacas,
+                etiqueta = s.DiaSemana() + " " + s.Fecha.ToString("dd/MM/yyyy"),
+                estado = s.Estado,
+                // Las butacas que quedan. La reserva que se está editando no se cuenta
+                // como ocupada: si no, sus propias butacas aparecerían dos veces.
+                libres = Math.Max(0, s.Butacas - reservas
+                    .Where(r => r.ExcursionId == s.ExcursionId
+                             && r.FechaDesde.Date == s.Fecha.Date
+                             && r.Id != Reserva.Id)
+                    .Sum(r => r.CantidadPersonas))
+            }).ToList());
+    }
+
+    public async Task<IActionResult> OnGetAsync(int? id, int? excursionId, DateTime? fecha)
     {
         if (id is null)
         {
             Reserva = new Reserva { FechaDesde = DateTime.Today, FechaHasta = DateTime.Today };
+
+            // Viene de la grilla de La Combi ("+ Reserva" de una fecha): la excursión y el
+            // día ya vienen elegidos, sólo hay que cargar al pasajero.
+            if (excursionId is int exId && exId > 0) Reserva.ExcursionId = exId;
+            if (fecha is DateTime f)
+            {
+                Reserva.FechaDesde = f.Date;
+                Reserva.FechaHasta = f.Date;
+            }
         }
         else
         {
@@ -108,6 +169,7 @@ public class CargarModel : PageModel
 
         await CargarExcursionesAsync();
         await CargarPlataformasAsync();
+        await CargarSalidasCombiAsync();
 
         // Si la reserva es de una salida a medida, el campo del nombre arranca con el que
         // ya tenía guardado (no con el genérico del catálogo).
@@ -139,6 +201,21 @@ public class CargarModel : PageModel
         if (Reserva.FechaHasta < Reserva.FechaDesde)
             ModelState.AddModelError("Reserva.FechaHasta", "La fecha 'hasta' no puede ser anterior a la fecha 'desde'.");
 
+        // LA COMBI: la reserva tiene que caer en una fecha programada.
+        //
+        // Si cae en un día que no está en la grilla, el pasajero queda en una salida que
+        // no existe: no aparece en La Combi, no se le cuentan las butacas y nadie se
+        // entera hasta el día del viaje. Es el único error que este producto no perdona,
+        // así que se frena acá con el camino para resolverlo escrito en el aviso.
+        if (exc is not null && exc.EsCombi)
+        {
+            var hayFecha = await _db.SalidasCombi.AnyAsync(s =>
+                s.ExcursionId == exc.Id && s.Fecha.Date == Reserva.FechaDesde.Date);
+            if (!hayFecha)
+                ModelState.AddModelError("Reserva.FechaDesde",
+                    $"La Combi no sale el {Reserva.FechaDesde:dd/MM/yyyy}. Elegí una de las fechas programadas en el desplegable de arriba; si falta la fecha, cargala primero en La Combi de Wamani.");
+        }
+
         // Una salida a medida necesita nombre propio: si no, todas se llaman igual y no se
         // distinguen en el listado ni en el comprobante del cliente.
         if (exc is not null && exc.EsAMedida && string.IsNullOrWhiteSpace(NombreAMedida))
@@ -148,6 +225,7 @@ public class CargarModel : PageModel
         {
             await CargarExcursionesAsync();
             await CargarPlataformasAsync();
+            await CargarSalidasCombiAsync();
             return Page();
         }
 

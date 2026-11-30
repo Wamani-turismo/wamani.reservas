@@ -195,6 +195,8 @@ else
     {
         <h2 style="margin-top:36px">🚐 La Combi de Wamani</h2>
         <p class="subtitle" style="margin-top:-6px">
+            Las fechas programadas y las butacas vendidas de cada una están en
+            <a asp-page="/Combi/Index">🚐 La Combi</a>.
             Salidas regulares desde San Salvador en traffic alquilada, vendidas <strong>por butaca</strong>.
             La traffic y la guía se pagan igual vayan 4 personas o 19, así que lo que decide si
             ganás o perdés es cuántas butacas vendés.
@@ -284,6 +286,7 @@ else
                             <a asp-page="/Excursiones/Cargar" asp-route-id="@e.Id">Editar</a>
                             <a asp-page="/Rentabilidad/Detalle" asp-route-id="@e.Id">📊 Números</a>
                             <a asp-page="/Operativo/Reservas" asp-route-excursionId="@e.Id">👥 Butacas</a>
+                            <a asp-page="/Combi/Index">📅 Fechas</a>
                         </td>
                     </tr>
                 }

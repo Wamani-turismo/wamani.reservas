@@ -29,7 +29,8 @@
                         <option value="@e.Id"
                                 data-precio="@e.PrecioPorPersona"
                                 data-min="@e.MinimoPersonas"
-                                data-medida="@(e.EsAMedida ? "1" : "0")">@etiquetaExc</option>
+                                data-medida="@(e.EsAMedida ? "1" : "0")"
+                                data-combi="@(e.EsCombi ? "1" : "0")">@etiquetaExc</option>
                     }
                 </select>
                 <span asp-validation-for="Reserva.ExcursionId" class="text-danger"></span>
@@ -114,9 +115,22 @@
                 <div class="hint">Escribila una vez y después aparece sola en la lista.</div>
             </div>
 
+            @* Sólo para La Combi: la fecha no se escribe, se elige de las salidas ya
+               programadas. Al elegirla se completan las dos fechas de abajo. *@
+            <div class="field full" id="campoSalidaCombi" style="display:none">
+                <label for="selSalidaCombi">¿En qué salida de La Combi va?</label>
+                <select id="selSalidaCombi"></select>
+                <div class="hint" id="infoSalidaCombi"></div>
+                <div class="hint">
+                    Son las fechas cargadas en <a asp-page="/Combi/Index" target="_blank">La Combi de Wamani</a>.
+                    Si falta una, cargala ahí y volvé.
+                </div>
+            </div>
+
             <div class="field">
                 <label asp-for="Reserva.FechaDesde"></label>
                 <input asp-for="Reserva.FechaDesde" type="date" />
+                <span asp-validation-for="Reserva.FechaDesde" class="text-danger"></span>
             </div>
             <div class="field">
                 <label asp-for="Reserva.FechaHasta"></label>
@@ -458,5 +472,108 @@
             if (body.querySelectorAll('.pas-row').length > 1) { fila.remove(); }
             else { fila.querySelectorAll('input').forEach(function (i) { if (i.name !== 'PasIds') i.value = ''; }); }
         }
+
+        /* ═══ LA COMBI: elegir la salida en vez de escribir la fecha ═══
+           En este producto la fecha se decide antes de vender y lo que se vende son butacas
+           de ESA salida. Tipear el día a mano es la forma segura de equivocarse: la reserva
+           cae en una salida que no existe y nadie se entera hasta el día del viaje. Así que
+           cuando la excursión elegida es una combi, aparece el desplegable de fechas y las
+           dos fechas de abajo las completa el sistema. */
+        const SALIDAS_COMBI = @Html.Raw(Model.SalidasCombiJson);
+        (function () {
+            const sel = document.getElementById("selExc");
+            const campo = document.getElementById("campoSalidaCombi");
+            const selSal = document.getElementById("selSalidaCombi");
+            const info = document.getElementById("infoSalidaCombi");
+            const fDesde = document.querySelector('[name="Reserva.FechaDesde"]');
+            const fHasta = document.querySelector('[name="Reserva.FechaHasta"]');
+            const inPers = document.getElementById("inPers");
+            if (!sel || !campo || !selSal || !fDesde || !fHasta) return;
+
+            function excElegida() {
+                const opt = sel.options[sel.selectedIndex];
+                return {
+                    id: opt ? parseInt(opt.value) || 0 : 0,
+                    combi: opt ? opt.getAttribute("data-combi") === "1" : false
+                };
+            }
+
+            function pintarInfo() {
+                const o = selSal.options[selSal.selectedIndex];
+                if (!o || !o.value) { info.textContent = ""; return; }
+                const libres = parseInt(o.getAttribute("data-libres")) || 0;
+                const pers = parseInt(inPers.value) || 0;
+                if (pers > libres) {
+                    info.innerHTML = "<strong>Ojo:</strong> en esa salida quedan " + libres +
+                        " butaca(s) y estás cargando " + pers +
+                        ". Igual podés guardar (a veces se consigue una combi más grande), pero revisalo.";
+                    info.style.color = "var(--warn, #B5762B)";
+                } else {
+                    info.textContent = "Quedan " + libres + " butaca(s) libres en esa salida.";
+                    info.style.color = "var(--muted)";
+                }
+            }
+
+            // El desplegable se rearma cada vez que cambia la excursión: sólo muestra las
+            // fechas de ESA combi, que son las únicas que se le pueden vender.
+            function armar() {
+                const e = excElegida();
+                campo.style.display = e.combi ? "" : "none";
+
+                // Fuera de La Combi, las fechas se escriben como siempre.
+                if (!e.combi) {
+                    fDesde.readOnly = false;
+                    fHasta.readOnly = false;
+                    selSal.innerHTML = "";
+                    info.textContent = "";
+                    return;
+                }
+
+                const mias = SALIDAS_COMBI.filter(s => s.exc === e.id);
+                selSal.innerHTML = "";
+                const vacia = document.createElement("option");
+                vacia.value = "";
+                vacia.textContent = mias.length
+                    ? "— Elegí la fecha de la salida —"
+                    : "— Esta combi todavía no tiene fechas cargadas —";
+                selSal.appendChild(vacia);
+
+                mias.forEach(function (s) {
+                    const o = document.createElement("option");
+                    o.value = s.fecha;
+                    o.setAttribute("data-libres", s.libres);
+                    o.textContent = s.etiqueta + " · quedan " + s.libres + " de " + s.butacas +
+                        (s.estado === "Confirmada" ? " · confirmada" : "");
+                    if (s.fecha === fDesde.value) o.selected = true;
+                    selSal.appendChild(o);
+                });
+
+                // Las fechas pasan a ser de sólo lectura: las pone el desplegable. Así no
+                // se puede dejar una reserva de combi en un día que no es salida.
+                const hayElegida = !!selSal.value;
+                fDesde.readOnly = hayElegida;
+                fHasta.readOnly = hayElegida;
+                pintarInfo();
+            }
+
+            selSal.addEventListener("change", function () {
+                if (!selSal.value) {
+                    fDesde.readOnly = false;
+                    fHasta.readOnly = false;
+                    info.textContent = "";
+                    return;
+                }
+                // Una salida de La Combi es de un día: las dos fechas son la misma.
+                fDesde.value = selSal.value;
+                fHasta.value = selSal.value;
+                fDesde.readOnly = true;
+                fHasta.readOnly = true;
+                pintarInfo();
+            });
+
+            sel.addEventListener("change", armar);
+            if (inPers) inPers.addEventListener("input", pintarInfo);
+            armar();
+        })();
     </script>
 }

@@ -27,6 +27,9 @@ namespace Wamani.Reservas.Data
         public DbSet<MovimientoFondo> MovimientosFondo => Set<MovimientoFondo>();
         public DbSet<ArqueoCaja> ArqueosCaja => Set<ArqueoCaja>();
 
+        // Las fechas ya programadas de La Combi de Wamani (ver Models/SalidaCombi.cs)
+        public DbSet<SalidaCombi> SalidasCombi => Set<SalidaCombi>();
+
         // --- Contenido de la LANDING (página pública), editable desde "🌐 Web" ---
         public DbSet<ContenidoWeb> ContenidoWeb => Set<ContenidoWeb>();
         public DbSet<ExcursionWeb> ExcursionesWeb => Set<ExcursionWeb>();

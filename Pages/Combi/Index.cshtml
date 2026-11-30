@@ -1,0 +1,334 @@
+@page
+@model Wamani.Reservas.Pages.Combi.IndexModel
+@{
+    ViewData["Title"] = "La Combi de Wamani";
+    var ci = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
+    var estados = Wamani.Reservas.Models.SalidaCombi.Estados;
+    string Money(decimal m) => "$ " + Math.Round(m).ToString("N0", ci);
+    var hayCombis = Model.Combis.Count > 0;
+    var ocupacion = Model.TotalButacas > 0
+        ? (int)Math.Round(Model.TotalVendidas * 100.0 / Model.TotalButacas)
+        : 0;
+}
+
+<style>
+    .combi-barra { height: 8px; border-radius: 999px; background: #eeece5; overflow: hidden; margin-top: 6px; min-width: 90px; }
+    .combi-barra i { display: block; height: 100%; background: var(--ok, #4C7A4F); }
+    .combi-barra i.lleno { background: var(--accent, #C9622F); }
+    .combi-butacas { font-size: 1.15rem; font-weight: 700; }
+    .combi-butacas small { font-weight: 400; color: var(--muted); font-size: .8rem; }
+    .combi-paso { opacity: .55; }
+    .combi-editar { margin-top: 8px; }
+    .combi-editar summary { cursor: pointer; font-size: .8rem; color: var(--muted); }
+    .combi-editar .form-grid { margin-top: 10px; }
+    .combi-fecha strong { display: block; font-size: 1.05rem; }
+</style>
+
+<div class="toolbar">
+    <div>
+        <h1>🚐 La Combi de Wamani</h1>
+        <p class="subtitle" style="margin:0">
+            Las fechas ya programadas, con las butacas que se vendieron y las que quedan.
+            Cuando entra un pasajero se carga como reserva de siempre eligiendo la fecha de
+            esta lista: no hay que armar ninguna salida nueva.
+        </p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+        @if (Model.Todas)
+        {
+            <a class="btn btn-ghost" asp-page="/Combi/Index">Ver sólo las que vienen</a>
+        }
+        else
+        {
+            <a class="btn btn-ghost" asp-page="/Combi/Index" asp-route-todas="true">Ver todas (con las que ya pasaron)</a>
+        }
+        <a class="btn btn-ghost" asp-page="/Excursiones/Index">Costos de las combis</a>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.Aviso))
+{
+    <div class="aviso-ok">@Model.Aviso</div>
+}
+
+@if (!hayCombis)
+{
+    <div class="aviso-warn">
+        Todavía no hay ninguna excursión marcada como combi. Andá a
+        <a asp-page="/Excursiones/Index">Excursiones</a>, abrí la salida que corresponda y
+        tildale <strong>“Es una salida de La Combi de Wamani”</strong>. Recién después se
+        pueden programar las fechas acá.
+    </div>
+}
+
+@if (Model.Filas.Count > 0)
+{
+    <div class="resumen">
+        <div class="item">
+            <div class="label">Salidas programadas</div>
+            <div class="val">@(Model.Filas.Count(f => !f.Paso))</div>
+        </div>
+        <div class="item">
+            <div class="label">Butacas vendidas</div>
+            <div class="val">@Model.TotalVendidas <small style="font-weight:400;font-size:.8rem;color:var(--muted)">de @Model.TotalButacas</small></div>
+        </div>
+        <div class="item">
+            <div class="label">Ocupación</div>
+            <div class="val">@ocupacion%</div>
+        </div>
+        <div class="item">
+            <div class="label">Cobrado</div>
+            <div class="val paga">@Money(Model.TotalCobrado)</div>
+        </div>
+        <div class="item">
+            <div class="label">Falta cobrar</div>
+            <div class="val pend">@Money(Model.TotalPendiente)</div>
+        </div>
+    </div>
+}
+
+<div class="table-wrap" style="margin-top:18px">
+    <table class="tabla">
+        <thead>
+            <tr>
+                <th>Fecha</th>
+                <th>Salida</th>
+                <th class="num">Butacas</th>
+                <th class="num">Para empatar</th>
+                <th class="num">Cobrado</th>
+                <th class="num">Falta cobrar</th>
+                <th>Estado</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+        @if (Model.Filas.Count == 0)
+        {
+            <tr>
+                <td colspan="8" class="hint" style="padding:22px">
+                    No hay fechas cargadas. Cargalas abajo: una por una, o toda la tanda de
+                    una vez con “Cargar varias fechas de una”.
+                </td>
+            </tr>
+        }
+        @foreach (var f in Model.Filas)
+        {
+            var s = f.Salida;
+            var pct = s.Butacas > 0 ? (int)Math.Min(100, Math.Round(f.Vendidas * 100.0 / s.Butacas)) : 0;
+            var barraCls = f.Llena ? "lleno" : "";
+            var filaCls = f.Paso ? "combi-paso" : "";
+            var fechaUrl = s.Fecha.ToString("yyyy-MM-dd");
+            var pillEstado = s.Estado == Wamani.Reservas.Models.SalidaCombi.EstadoConfirmada
+                ? "pill pill-ok"
+                : (s.Estado == Wamani.Reservas.Models.SalidaCombi.EstadoCancelada ? "pill pill-muted" : "pill pill-info");
+            var confirmarBorrar = "return confirm('¿Borrar esta fecha de la grilla? (sólo se puede si no tiene reservas)');";
+            <tr class="@filaCls">
+                <td data-label="Fecha" class="combi-fecha">
+                    <strong>@s.Fecha.ToString("dd/MM/yyyy")</strong>
+                    <span class="cliente-sub">@s.DiaSemana()@(f.Paso ? " · ya pasó" : "")</span>
+                </td>
+                <td data-label="Salida">
+                    <strong>@(f.Excursion?.Nombre ?? "— excursión borrada —")</strong>
+                    @if (f.Excursion is not null)
+                    {
+                        <div class="cliente-sub">@Money(f.Excursion.PrecioPorPersona) por butaca</div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(s.Nota))
+                    {
+                        <div class="nota-desglose">@s.Nota</div>
+                    }
+                </td>
+                <td data-label="Butacas" class="num">
+                    <span class="combi-butacas">@f.Vendidas<small> / @s.Butacas</small></span>
+                    <div class="combi-barra"><i class="@barraCls" style="width:@pct%"></i></div>
+                    @if (f.Sobrevendida)
+                    {
+                        <div class="cliente-sub" style="color:var(--warn)">⚠️ sobrevendida</div>
+                    }
+                    else
+                    {
+                        <div class="cliente-sub">quedan @f.Libres · @f.Reservas reserva(s)</div>
+                    }
+                </td>
+                <td data-label="Para empatar" class="num">
+                    @if (f.ButacasParaEmpatar == 0)
+                    {
+                        <span class="pill pill-warn" title="No cierra ni con la combi llena: el problema es el precio, no la cantidad de gente">no cierra</span>
+                    }
+                    else if (f.Empata)
+                    {
+                        <span class="pill pill-ok">ya empata</span>
+                        <div class="cliente-sub">deja @Money(f.GananciaHoy)</div>
+                    }
+                    else
+                    {
+                        <strong>@f.ButacasParaEmpatar</strong>
+                        <div class="cliente-sub">faltan @f.FaltanParaEmpatar</div>
+                    }
+                </td>
+                <td data-label="Cobrado" class="num">@Money(f.Cobrado)</td>
+                <td data-label="Falta cobrar" class="num">
+                    @if (f.Pendiente > 0)
+                    {
+                        <span style="color:var(--warn);font-weight:600">@Money(f.Pendiente)</span>
+                    }
+                    else
+                    {
+                        <span class="cliente-sub">—</span>
+                    }
+                </td>
+                <td data-label="Estado"><span class="@pillEstado">@s.Estado</span></td>
+                <td class="acciones" data-label="">
+                    @if (s.SePuedeVender())
+                    {
+                        <a class="btn-mini" asp-page="/Reservas/Cargar"
+                           asp-route-excursionId="@s.ExcursionId" asp-route-fecha="@fechaUrl"
+                           title="Cargar un pasajero en esta salida">+ Reserva</a>
+                    }
+                    <a class="btn-mini btn-mini-ghost" asp-page="/Operativo/Reservas"
+                       asp-route-excursionId="@s.ExcursionId">👥 Pasajeros</a>
+                    <a class="btn-mini btn-mini-ghost" asp-page="/Operativo/Salida"
+                       asp-route-excursionId="@s.ExcursionId" asp-route-fecha="@fechaUrl">🎒 Operativo</a>
+
+                    <details class="combi-editar">
+                        <summary>✏️ Cambiar</summary>
+                        <form method="post" asp-page-handler="Editar" asp-route-todas="@Model.Todas">
+                            <input type="hidden" name="id" value="@s.Id" />
+                            <div class="form-grid">
+                                <div class="field">
+                                    <label>Fecha</label>
+                                    <input type="date" name="fecha" value="@fechaUrl" />
+                                </div>
+                                <div class="field">
+                                    <label>Butacas</label>
+                                    <input type="number" name="butacas" min="1" max="60" value="@s.Butacas" />
+                                </div>
+                                <div class="field">
+                                    <label>Estado</label>
+                                    <select name="estado">
+                                        @foreach (var e in estados)
+                                        {
+                                            if (e == s.Estado)
+                                            {
+                                                <option value="@e" selected>@e</option>
+                                            }
+                                            else
+                                            {
+                                                <option value="@e">@e</option>
+                                            }
+                                        }
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label>Nota</label>
+                                    <input type="text" name="nota" value="@s.Nota" placeholder="Ej: chofer Raúl, sale 7:00 de la terminal" />
+                                </div>
+                            </div>
+                            <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+                                <button type="submit" class="btn-mini">Guardar</button>
+                                <button type="submit" class="btn-mini btn-mini-danger"
+                                        asp-page-handler="Eliminar" asp-route-id="@s.Id"
+                                        asp-route-todas="@Model.Todas" formnovalidate
+                                        onclick="@confirmarBorrar">🗑 Borrar fecha</button>
+                            </div>
+                        </form>
+                    </details>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+
+@if (hayCombis)
+{
+    <div class="card" style="margin-top:20px">
+        <h2>Cargar varias fechas de una</h2>
+        <p class="hint" style="margin-top:-8px">
+            Es la forma de armar la temporada: elegís la salida, el primer día y cada cuántos
+            días se repite. Si alguna fecha ya estaba cargada, se saltea sola, así podés
+            volver a correrlo para estirar la grilla sin duplicar nada.
+        </p>
+        <form method="post" asp-page-handler="Serie" asp-route-todas="@Model.Todas">
+            <div class="form-grid">
+                <div class="field">
+                    <label>Salida de La Combi</label>
+                    <select asp-for="SerieExcursionId">
+                        <option value="">— Elegí una —</option>
+                        @foreach (var e in Model.Combis)
+                        {
+                            <option value="@e.Id">@e.Nombre</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Primera salida</label>
+                    <input asp-for="SerieDesde" type="date" />
+                </div>
+                <div class="field">
+                    <label>Cada cuántos días</label>
+                    <input asp-for="SerieCada" type="number" min="1" max="60" />
+                    <div class="hint">7 = una por semana, siempre el mismo día.</div>
+                </div>
+                <div class="field">
+                    <label>Cuántas fechas</label>
+                    <input asp-for="SerieCuantas" type="number" min="1" max="40" />
+                </div>
+                <div class="field">
+                    <label>Butacas por salida</label>
+                    <input asp-for="SerieButacas" type="number" min="1" max="60" />
+                    <div class="hint">Los lugares de la combi que se alquila para esa fecha.</div>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary" style="margin-top:14px">Cargar las fechas</button>
+        </form>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+        <h2>Cargar una fecha sola</h2>
+        <form method="post" asp-page-handler="Agregar" asp-route-todas="@Model.Todas">
+            <div class="form-grid">
+                <div class="field">
+                    <label>Salida de La Combi</label>
+                    <select asp-for="Nueva.ExcursionId">
+                        <option value="">— Elegí una —</option>
+                        @foreach (var e in Model.Combis)
+                        {
+                            <option value="@e.Id">@e.Nombre</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Fecha</label>
+                    <input asp-for="Nueva.Fecha" type="date" />
+                </div>
+                <div class="field">
+                    <label>Butacas</label>
+                    <input asp-for="Nueva.Butacas" type="number" min="1" max="60" />
+                </div>
+                <div class="field">
+                    <label>Estado</label>
+                    <select asp-for="Nueva.Estado">
+                        @foreach (var e in estados)
+                        {
+                            <option value="@e">@e</option>
+                        }
+                    </select>
+                </div>
+                <div class="field full">
+                    <label>Nota (opcional)</label>
+                    <input asp-for="Nueva.Nota" placeholder="Ej: combi de 15 lugares, confirmar con el chofer" />
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary" style="margin-top:14px">Cargar la fecha</button>
+        </form>
+    </div>
+
+    <p class="hint" style="margin-top:16px">
+        <strong>Para empatar</strong> son las butacas que hay que vender para no perder
+        plata en esa salida, con los costos cargados en la excursión. Es la misma cuenta que
+        muestran Excursiones y Rentabilidad: si cambiás un costo, cambia acá también.
+        <strong>Cancelada</strong> no borra nada — las reservas y la plata siguen donde
+        estaban y hay que resolverlas una por una.
+    </p>
+}

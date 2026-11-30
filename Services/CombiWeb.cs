@@ -1,0 +1,720 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Wamani.Reservas.Models;
+
+namespace Wamani.Reservas.Services;
+
+// LA PÁGINA PÚBLICA DE LA COMBI (wamaniturismo.com/la-combi/).
+//
+// Es la primera pantalla del sistema donde reserva el pasajero solo, sin que nadie le
+// conteste. Por eso NO tiene nada escrito a mano: los destinos, las fechas, el precio de
+// la butaca y los lugares que quedan salen de la grilla de La Combi (SalidasCombi) y de
+// las reservas cargadas. El día que cambien un precio en Excursiones, la web cambia sola.
+//
+// Lo que NO hace, a propósito: no cobra. El pasajero completa el formulario, se le guarda
+// el lugar 24 horas y transfiere al alias de Wamani. Cobrar con tarjeta costaría entre
+// 1,8% y 7,6% de comisión y obligaría a tener botón de arrepentimiento (Resolución
+// 424/2020) y los diez días del artículo 34 de la ley 24.240. Recibir una transferencia
+// no cuesta nada y no cierra una compra a distancia.
+//
+// Los datos de cobro NO están escritos en el código: se leen de las variables de entorno
+// de Render, porque son plata y pueden cambiar sin tocar el programa.
+//   COMBI_ALIAS    (por defecto "turismo-wamani")
+//   COMBI_CVU      (opcional: si no está, no se muestra el renglón)
+//   COMBI_TITULAR  (opcional: a nombre de quién está la cuenta)
+public static class CombiWeb
+{
+    private static string? Var(string n) =>
+        Environment.GetEnvironmentVariable(n) is string v && !string.IsNullOrWhiteSpace(v) ? v.Trim() : null;
+
+    public static string Alias => Var("COMBI_ALIAS") ?? "turismo-wamani";
+    public static string? Cvu => Var("COMBI_CVU");
+    public static string? Titular => Var("COMBI_TITULAR");
+
+    // Cuántas horas se le guarda el lugar al que reservó y todavía no transfirió.
+    public const int HorasParaPagar = 24;
+
+    // Arriba de este número de lugares libres no se dice cuántos quedan: se dice
+    // "lugares disponibles". Decir "quedan 17" no apura a nadie y encima avisa que la
+    // combi está vacía. De diez para abajo el número sí trabaja a favor.
+    public const int DesdeCuantosSeMuestra = 10;
+
+    // Lo que manda el formulario de la página.
+    public record PasajeroPost(string? nombre, string? dni, string? nacimiento);
+    public record ReservaPost(int salidaId, int butacas, string? whatsapp, string? email,
+        List<PasajeroPost>? pasajeros);
+
+    // El número que ve el pasajero y que pone como referencia de la transferencia.
+    public static string Referencia(int reservaId) => "WC-" + reservaId.ToString("0000");
+
+    public class FechaWeb
+    {
+        public int SalidaId { get; set; }
+        public DateTime Fecha { get; set; }
+        public int Libres { get; set; }
+        public string Texto { get; set; } = "";     // "sábado 23 de enero"
+    }
+
+    public class DestinoWeb
+    {
+        public int ExcursionId { get; set; }
+        public string Titulo { get; set; } = "";    // lo que más se busca: "Las Yungas"
+        public string Lugar { get; set; } = "";     // el nombre propio: "San Francisco"
+        public decimal Precio { get; set; }
+        public string Foto { get; set; } = "";
+        public string Bajada { get; set; } = "";
+        public List<FechaWeb> Fechas { get; set; } = new();
+    }
+
+    // CÓMO SE LLAMA CADA COMBI EN LA WEB.
+    //
+    // En el sistema la excursión se llama "Combi · San Francisco (en el día)", que es como
+    // la necesita el operativo. Afuera no sirve: la gente busca "excursión a las Yungas",
+    // no "San Francisco". Así que arriba va el nombre que se busca y abajo, chico, el
+    // nombre propio del lugar. Se empareja por una palabra del nombre de la excursión.
+    //
+    // Si mañana se agrega una combi nueva y no está acá, no se rompe nada: se muestra con
+    // el nombre de la excursión sin el "Combi · " adelante.
+    private static readonly (string Palabra, string Titulo, string Lugar)[] Nombres = new[]
+    {
+        ("Salinas",       "Salinas Grandes",       "Purmamarca y Cuesta de Lipán"),
+        ("San Francisco", "Las Yungas",            "San Francisco"),
+        ("Hornocal",      "Quebrada de Humahuaca", "Hornocal y Humahuaca"),
+        ("Inca Cueva",    "Inca Cueva",            "Quebrada y Puna"),
+        ("Iruya",         "Iruya",                 "Pueblo entre cerros"),
+    };
+
+    public static (string Titulo, string Lugar) ComoSeLlama(string nombreExcursion)
+    {
+        foreach (var n in Nombres)
+            if (nombreExcursion.Contains(n.Palabra, StringComparison.OrdinalIgnoreCase))
+                return (n.Titulo, n.Lugar);
+
+        var limpio = nombreExcursion;
+        var corte = limpio.IndexOf('·');
+        if (corte >= 0 && corte + 1 < limpio.Length) limpio = limpio.Substring(corte + 1);
+        return (limpio.Trim(), "");
+    }
+
+    private static string Esc(string? s) => System.Net.WebUtility.HtmlEncode(s ?? "");
+    private static string Pesos(decimal n) => "$" + n.ToString("N0", new System.Globalization.CultureInfo("es-AR"));
+
+    public static string FechaLarga(DateTime f)
+    {
+        var ci = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
+        var dia = ci.DateTimeFormat.GetDayName(f.DayOfWeek);
+        var mes = ci.DateTimeFormat.GetMonthName(f.Month);
+        return $"{dia} {f.Day} de {mes}";
+    }
+
+    public static string TextoCupo(int libres) =>
+        libres > DesdeCuantosSeMuestra
+            ? "lugares disponibles"
+            : (libres == 1 ? "queda 1 lugar" : $"quedan {libres} lugares");
+
+    // ───────────────────────────────────────────────────────────────────
+    //  LO QUE SE PUBLICA, SACADO DE LA GRILLA
+    //
+    //  Una reserva es de esta salida si es de la misma excursión y arranca el mismo día.
+    //  Es la definición de salida que usa TODO el sistema (ver Pages/Combi/Index y
+    //  Pages/Salidas): no hay una segunda cuenta de butacas.
+    // ───────────────────────────────────────────────────────────────────
+    public static int ButacasVendidas(Data.AppDbContext db, int excursionId, DateTime fecha) =>
+        db.Reservas
+          .Where(r => r.ExcursionId == excursionId && r.FechaDesde.Date == fecha.Date)
+          .Sum(r => (int?)r.CantidadPersonas) ?? 0;
+
+    public static int ButacasLibres(Data.AppDbContext db, SalidaCombi s) =>
+        Math.Max(0, s.Butacas - ButacasVendidas(db, s.ExcursionId, s.Fecha));
+
+    public static List<DestinoWeb> Armar(Data.AppDbContext db)
+    {
+        var hoy = DateTime.Today;
+
+        // Sólo lo que se puede vender: fechas de hoy en adelante y que no estén canceladas.
+        var salidas = db.SalidasCombi
+            .Where(s => s.Estado != SalidaCombi.EstadoCancelada && s.Fecha >= hoy)
+            .OrderBy(s => s.Fecha)
+            .ToList();
+        if (salidas.Count == 0) return new();
+
+        var ids = salidas.Select(s => s.ExcursionId).Distinct().ToList();
+        var excursiones = db.Excursiones
+            .Where(e => ids.Contains(e.Id) && e.Activa)
+            .ToDictionary(e => e.Id);
+
+        var destinos = new List<DestinoWeb>();
+        foreach (var s in salidas)
+        {
+            if (!excursiones.TryGetValue(s.ExcursionId, out var exc)) continue;
+
+            var libres = ButacasLibres(db, s);
+            if (libres <= 0) continue;   // llena: no se ofrece
+
+            var d = destinos.FirstOrDefault(x => x.ExcursionId == exc.Id);
+            if (d is null)
+            {
+                var (titulo, lugar) = ComoSeLlama(exc.Nombre);
+                d = new DestinoWeb
+                {
+                    ExcursionId = exc.Id,
+                    Titulo = titulo,
+                    Lugar = lugar,
+                    Precio = exc.PrecioPorPersona,
+                    Bajada = (exc.GuiaBreve ?? "").Replace("\r", " ").Replace("\n", " ").Trim()
+                };
+                destinos.Add(d);
+            }
+
+            d.Fechas.Add(new FechaWeb
+            {
+                SalidaId = s.Id,
+                Fecha = s.Fecha,
+                Libres = libres,
+                Texto = FechaLarga(s.Fecha)
+            });
+        }
+
+        // El destino que sale antes, primero: es el que más apura.
+        return destinos.OrderBy(d => d.Fechas.Min(f => f.Fecha)).ToList();
+    }
+
+    // ───────────────────────────────────────────────────────────────────
+    //  LA PÁGINA
+    // ───────────────────────────────────────────────────────────────────
+    public static string Pagina(List<DestinoWeb> destinos, string whatsapp)
+    {
+        var sb = new StringBuilder();
+
+        var datosJson = "[" + string.Join(",", destinos.Select(d =>
+            "{" +
+            $"\"id\":{d.ExcursionId}," +
+            $"\"titulo\":{Json(d.Titulo)}," +
+            $"\"lugar\":{Json(d.Lugar)}," +
+            $"\"precio\":{d.Precio.ToString("0", System.Globalization.CultureInfo.InvariantCulture)}," +
+            $"\"bajada\":{Json(d.Bajada)}," +
+            "\"fechas\":[" + string.Join(",", d.Fechas.Select(f =>
+                "{" +
+                $"\"id\":{f.SalidaId}," +
+                $"\"txt\":{Json(f.Texto)}," +
+                $"\"libres\":{f.Libres}" +
+                "}")) + "]" +
+            "}")) + "]";
+
+        sb.Append("""
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La Combi de Wamani · Excursiones regulares desde Jujuy</title>
+<meta name="description" content="Salidas regulares los sábados desde San Salvador de Jujuy a Salinas Grandes, las Yungas y la Quebrada de Humahuaca. Reservá tu butaca online: traslados, guía, kit de viaje, agua y seguro incluidos.">
+<link rel="canonical" href="https://wamaniturismo.com/la-combi/">
+<meta name="robots" content="index,follow">
+<meta property="og:type" content="website">
+<meta property="og:title" content="La Combi de Wamani">
+<meta property="og:description" content="Salidas regulares los sábados desde San Salvador de Jujuy. Reservá tu butaca online.">
+<meta property="og:url" content="https://wamaniturismo.com/la-combi/">
+<meta property="og:site_name" content="Wamani Turismo">
+<link rel="icon" href="/logo/wamani-icono-192.png">
+<link rel="preload" href="/fonts/wamani-titulo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/wamani-texto-400.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:"Wamani Titulo";src:url(/fonts/wamani-titulo.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Wamani Texto";src:url(/fonts/wamani-texto-300.woff2) format("woff2");font-weight:300;font-display:swap}
+@font-face{font-family:"Wamani Texto";src:url(/fonts/wamani-texto-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Wamani Texto";src:url(/fonts/wamani-texto-700.woff2) format("woff2");font-weight:700;font-display:swap}
+:root{
+  --crema:#efe5d6;--papel:#f8f2e8;--tinta:#2a211a;--tenue:#7a6a5a;--linea:#ddd0bb;
+  --naranja:#df903e;--coral:#c44a2f;--verde:#5c784d;--marron:#b08f70;--puna:#33304a;
+  --titulo:"Wamani Titulo",Impact,"Arial Narrow",sans-serif;
+  --texto:"Wamani Texto",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--crema);color:var(--tinta);font-family:var(--texto);
+  font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1140px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,.zona,.monto{font-family:var(--titulo);text-transform:uppercase;font-weight:400;
+  line-height:1.22;letter-spacing:.01em;transform:scaleX(.75);transform-origin:left center;
+  margin:0;width:133.34%}
+h1{font-size:clamp(42px,9vw,64px)}
+h2{font-size:clamp(40px,7vw,48px)}
+h3{font-family:var(--texto);font-weight:700;font-size:17px;margin:0 0 .3rem}
+p{margin:.4rem 0}
+.sub{color:var(--tenue);font-size:16px;margin:.5rem 0 0;max-width:54ch}
+.sm{font-size:14px;color:var(--tenue)}.xs{font-size:13px;color:var(--tenue)}
+.eti{font-weight:700;font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--naranja);margin:0 0 10px}
+.menu{background:var(--papel);border-bottom:1px solid var(--linea)}
+.menu .wrap{display:flex;align-items:center;gap:18px;padding-block:11px;flex-wrap:wrap}
+.menu img{width:92px;flex:none}
+.menu nav{display:flex;gap:16px;flex-wrap:wrap;flex:1}
+.menu a{color:var(--tinta);text-decoration:none;font-size:14px}
+.menu a:hover{color:var(--coral)}
+@media (max-width:640px){.menu nav{display:none}}
+.hero{position:relative;min-height:clamp(420px,62vw,580px);display:flex;align-items:flex-end;
+  overflow:hidden;background:var(--puna)}
+.hero img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 42%}
+.hero .velo{position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(18,14,10,.05) 0%,rgba(18,14,10,.12) 42%,rgba(18,14,10,.86) 100%)}
+.hero .wrap{position:relative;padding-top:34px;padding-bottom:28px}
+.hero img.logo{width:132px;display:block;margin-bottom:16px}
+.hero h1{color:#fdf6ea}
+.hero .sub{color:#efe2cf;max-width:46ch}
+.pant .wrap{padding-block:30px 48px}
+.volver{background:none;border:0;color:var(--coral);font:inherit;font-size:15px;padding:0;
+  cursor:pointer;margin-bottom:12px}
+.volver:hover{text-decoration:underline}
+.enc{border-bottom:2px solid var(--naranja);padding-bottom:16px;margin-bottom:22px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media (max-width:620px){.cards{grid-template-columns:1fr}}
+.card{position:relative;display:block;width:100%;text-align:left;padding:0;cursor:pointer;
+  background:var(--marron);border:1px solid var(--linea);border-radius:4px;overflow:hidden;
+  aspect-ratio:1;font-family:var(--texto);color:#fdf6ea}
+.card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .3s ease}
+.card .velo{position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(18,14,10,0) 46%,rgba(18,14,10,.9) 100%)}
+.card .cuerpo{position:absolute;left:14px;right:14px;bottom:12px}
+.card .zona{display:block;font-size:40px;color:#fdf6ea;margin-bottom:2px}
+.card .lugar{display:block;font-size:13px;letter-spacing:.04em;text-transform:uppercase;
+  color:#f0d9b4;margin-bottom:7px}
+.card .precio{font-weight:700;font-size:19px}
+.card .prov{font-size:12px;opacity:.85;display:block}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+.chip{font-size:12px;border:1px solid rgba(253,246,234,.45);border-radius:3px;padding:1px 7px;color:#fdf6ea}
+.card .ver{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;
+  background:var(--coral);color:#fff6ee;font-weight:700;font-size:14px;padding:7px 12px;
+  border-radius:3px;transition:background .2s ease}
+.card:hover .ver,.card:focus-visible .ver{background:#a93d26}
+.card:hover img,.card:focus-visible img{transform:scale(1.04)}
+.card:hover{border-color:var(--coral)}
+.card:focus-visible{outline:3px solid var(--naranja);outline-offset:2px}
+.tira{margin-top:14px;border:1px solid var(--linea);border-radius:4px;background:var(--papel);
+  padding:14px 18px;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.btn{font-family:var(--texto);font-weight:700;font-size:16px;padding:13px 22px;border-radius:3px;
+  border:2px solid var(--coral);background:var(--coral);color:#fff6ee;cursor:pointer}
+.btn:hover{background:#a93d26;border-color:#a93d26}
+.btn.sec{background:transparent;color:var(--coral)}
+.btn.chico{font-size:15px;padding:9px 16px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.fila{background:var(--papel);border:1px solid var(--linea);border-radius:3px;padding:14px 16px;
+  display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.fila+.fila{margin-top:10px}
+.fecha{font-weight:700;font-size:17px}
+.cupo{font-size:14px;color:var(--tenue)}
+.cupo.poco{color:var(--coral);font-weight:700}
+.acciones{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:22px}
+.acciones .btn{flex:1;min-width:210px}
+.caja{background:var(--papel);border:1px solid var(--linea);border-radius:4px;padding:20px}
+.contador{display:flex;align-items:center;gap:18px}
+.redondo{width:46px;height:46px;border-radius:50%;border:2px solid var(--linea);background:transparent;
+  color:var(--tinta);font-size:24px;line-height:1;cursor:pointer;font-family:var(--texto)}
+.redondo:hover:not(:disabled){border-color:var(--coral);color:var(--coral)}
+.num{font-weight:700;font-size:30px;min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
+.total{display:flex;justify-content:space-between;align-items:center;margin-top:18px;
+  padding-top:16px;border-top:1px solid var(--linea)}
+.monto{font-size:44px;color:var(--coral);transform-origin:right center;width:auto;text-align:right}
+.grupo{border-top:1px solid var(--linea);margin-top:20px;padding-top:18px}
+.grupo:first-of-type{border-top:0;margin-top:0;padding-top:0}
+.campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}
+label{display:block;font-size:13.5px;color:var(--tenue);margin-bottom:4px}
+input[type=text]{width:100%;min-width:0;font-family:var(--texto);font-size:16px;padding:11px 12px;
+  border:1px solid var(--linea);border-radius:3px;background:var(--crema);color:var(--tinta)}
+input[type=text]:focus{outline:2px solid var(--naranja);outline-offset:1px}
+input.mal{border-color:var(--coral);background:rgba(196,74,47,.06)}
+.error{color:var(--coral);font-size:14px;font-weight:700;margin:.7rem 0 0}
+.acepto{display:flex;gap:9px;align-items:flex-start;margin-top:20px;font-size:12.5px;color:var(--tenue)}
+.acepto input{margin-top:3px;accent-color:var(--coral);width:16px;height:16px}
+.acepto a{color:var(--coral)}
+.ok{background:var(--papel);border:1px solid var(--linea);border-left:5px solid var(--verde);
+  border-radius:0 4px 4px 0;padding:20px}
+.aviso{background:rgba(223,144,62,.16);border-radius:3px;padding:12px 14px;margin:14px 0;font-size:15px}
+.datos{background:var(--crema);border:1px solid var(--linea);border-radius:3px;padding:15px 17px;margin-top:14px}
+.datos dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:15px}
+.datos dt{color:var(--tenue)}.datos dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.pie{margin-top:14px;padding-top:11px;border-top:1px solid var(--linea);font-size:12px;color:var(--tenue)}
+.firma{margin-top:46px;padding-top:28px;border-top:1px solid var(--linea);text-align:center}
+.firma img{width:122px;opacity:.85}
+.flota{position:fixed;z-index:20;right:calc(16px + env(safe-area-inset-right,0px));
+  bottom:calc(18px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:10px}
+.flota .globo{background:var(--papel);border:1px solid var(--linea);border-radius:999px;
+  padding:7px 14px;font-size:13px;color:var(--tinta);box-shadow:0 2px 10px rgba(26,21,16,.14)}
+@media (max-width:560px){.flota .globo{display:none}}
+.wa{width:54px;height:54px;padding:0;display:inline-flex;align-items:center;justify-content:center;
+  color:#fff6ee;background:var(--verde);border:0;border-radius:50%;cursor:pointer;
+  box-shadow:0 3px 14px rgba(26,21,16,.3)}
+.wa:hover{background:#48603c}
+.wa svg{width:28px;height:28px;fill:currentColor}
+dialog{border:1px solid var(--linea);border-radius:4px;background:var(--papel);color:var(--tinta);
+  max-width:640px;width:calc(100% - 32px);padding:26px;font-size:15.5px;font-family:var(--texto)}
+dialog::backdrop{background:rgba(26,21,16,.66)}
+dialog h3{margin-top:18px;color:var(--coral)}
+dialog h3:first-of-type{margin-top:0}
+dialog ul{margin:.4rem 0;padding-left:20px}
+.vacio{background:var(--papel);border:1px solid var(--linea);border-radius:4px;padding:26px;text-align:center}
+</style>
+</head>
+<body>
+
+<div class="menu"><div class="wrap">
+  <a href="/"><img src="/web/img/logo-completo.webp" alt="Wamani Turismo"></a>
+  <nav aria-label="Navegación principal">
+    <a href="/#experiencias">Experiencias</a>
+    <a href="/la-combi/" style="color:var(--coral);font-weight:700">La Combi</a>
+    <a href="/#mapa">Mapa</a>
+    <a href="/blog/">Blog</a>
+    <a href="/#porque">Quiénes somos</a>
+  </nav>
+</div></div>
+
+<section class="pant" id="p-destinos">
+  <div class="hero">
+    <img class="bg" src="/web/img/combi-hero.jpg" alt="Vista desde adentro de la combi, camino a la Quebrada">
+    <div class="velo"></div>
+    <div class="wrap">
+      <img class="logo" src="/web/img/logo-completo.webp" alt="Wamani Turismo">
+      <h1>La Combi<br>de Wamani</h1>
+      <p class="sub">Salidas regulares los sábados desde San Salvador de Jujuy. Incluye traslados, guía, kit de viaje Wamani, agua y seguro de viaje.</p>
+    </div>
+  </div>
+  <div class="wrap" style="padding-block:30px 48px">
+    <p class="eti">Elegí tu destino y reservá directo</p>
+    <div class="cards" id="lista-destinos"></div>
+    <div class="tira">
+      <div style="flex:1;min-width:220px">
+        <h3 style="margin:0">¿Viajás en grupo o buscás otra fecha?</h3>
+        <p class="sm" style="margin:2px 0 0">Armamos la salida para ustedes solos, el día que quieran.</p>
+      </div>
+      <button class="btn chico sec" id="tira-wa">Escribinos</button>
+    </div>
+    <div class="firma"><img src="/web/img/logo-completo.webp" alt="Wamani Turismo"></div>
+  </div>
+</section>
+
+<section class="pant" id="p-fechas" hidden><div class="wrap">
+  <div class="enc">
+    <button class="volver" data-ir="p-destinos">← Todos los destinos</button>
+    <h2 id="f-titulo"></h2>
+    <p class="sub" id="f-bajada"></p>
+  </div>
+  <p class="eti">Fechas de salida</p>
+  <div id="f-lista"></div>
+</div></section>
+
+<section class="pant" id="p-butacas" hidden><div class="wrap">
+  <div class="enc">
+    <button class="volver" id="b-volver">← Otras fechas</button>
+    <h2 id="b-titulo"></h2>
+    <p class="sub" id="b-bajada"></p>
+  </div>
+  <div class="caja">
+    <div class="contador">
+      <div style="flex:1;min-width:150px"><h3>¿Cuántas butacas?</h3><p class="xs" style="margin:0" id="b-cupo"></p></div>
+      <button class="redondo" id="b-menos" aria-label="Quitar una butaca">−</button>
+      <span class="num" id="b-num">1</span>
+      <button class="redondo" id="b-mas" aria-label="Agregar una butaca">+</button>
+    </div>
+    <div class="total"><span class="sm" id="b-cuenta"></span><span class="monto" id="b-total"></span></div>
+  </div>
+  <div class="acciones"><button class="btn" id="b-seguir">Reservar mi lugar</button></div>
+</div></section>
+
+<section class="pant" id="p-datos" hidden><div class="wrap">
+  <div class="enc">
+    <button class="volver" id="d-volver">← Cambiar butacas</button>
+    <h2>Tus datos</h2>
+    <p class="sub" id="d-bajada"></p>
+  </div>
+  <div class="caja">
+    <div id="d-pasajeros"></div>
+    <div class="grupo">
+      <p class="eti">Contacto</p>
+      <div class="campos">
+        <div><label for="c-wa">WhatsApp</label><input type="text" id="c-wa" placeholder="+54 388 415 2290"></div>
+        <div><label for="c-mail">Mail</label><input type="text" id="c-mail" placeholder="nombre@mail.com"></div>
+      </div>
+    </div>
+    <p class="acepto"><input type="checkbox" id="d-acepto"><label for="d-acepto" style="margin:0;font-size:12.5px">Leí y acepto las <a href="#" id="ver-cond">condiciones de reserva y cancelación</a></label></p>
+    <p class="error" id="d-error" hidden></p>
+  </div>
+  <div class="acciones"><button class="btn" id="d-confirmar">Confirmar reserva</button></div>
+</div></section>
+
+<section class="pant" id="p-listo" hidden><div class="wrap">
+  <div class="enc">
+    <h2>Tu lugar<br>está guardado</h2>
+    <p class="sub" id="l-resumen"></p>
+  </div>
+  <div class="ok">
+    <div class="aviso" id="l-reloj"></div>
+    <h3 id="l-monto"></h3>
+    <div class="datos">
+      <dl id="l-datos"></dl>
+      <p class="pie">Wamani Turismo · San Salvador de Jujuy · Poné el número de reserva como referencia de la transferencia.</p>
+    </div>
+    <p class="sm" style="margin-top:14px">Te mandamos este mismo detalle por mail. Cuando veamos la transferencia te llega la confirmación.</p>
+  </div>
+  <div class="acciones"><button class="btn sec chico" data-ir="p-destinos" style="flex:none;min-width:0">Volver al inicio</button></div>
+  <div class="firma"><img src="/web/img/logo-completo.webp" alt="Wamani Turismo"></div>
+</div></section>
+
+<div class="flota">
+  <span class="globo">¿Necesitás asesoramiento?</span>
+  <button class="wa" id="wa-flota" aria-label="Escribirnos por WhatsApp">
+    <svg viewBox="0 0 24 24"><path d="M.06 24l1.69-6.16A11.87 11.87 0 010 11.9C0 5.33 5.34 0 11.9 0a11.82 11.82 0 018.41 3.49A11.82 11.82 0 0123.8 11.9c0 6.56-5.34 11.9-11.9 11.9a11.9 11.9 0 01-5.69-1.45L.06 24zm6.6-3.8c1.68 1 3.28 1.6 5.24 1.6 5.45 0 9.9-4.43 9.9-9.89A9.9 9.9 0 0011.9 2a9.9 9.9 0 00-9.9 9.9c0 2.05.6 3.58 1.6 5.18l-1 3.65 3.76-1a.98.98 0 01.3.47zm11.19-5.5c-.07-.12-.27-.2-.57-.35-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.96-.94 1.16-.17.2-.35.22-.65.07a8.1 8.1 0 01-2.39-1.47 8.98 8.98 0 01-1.65-2.06c-.17-.3-.02-.46.13-.6.14-.14.3-.36.45-.53.16-.18.2-.3.3-.5.1-.21.05-.38-.02-.53-.08-.15-.67-1.6-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.26.3-1.03 1.01-1.03 2.47 0 1.45 1.06 2.86 1.21 3.06.15.2 2.08 3.18 5.05 4.46.7.3 1.25.48 1.68.62.7.22 1.35.19 1.86.12.57-.09 1.75-.72 2-1.41.25-.7.25-1.29.17-1.41z"/></svg>
+  </button>
+</div>
+
+<dialog id="cond">
+  <h2 style="font-size:40px;margin-bottom:14px">Condiciones</h2>
+  <h3>Cómo se reserva</h3>
+  <p>Al completar el formulario, tu lugar queda reservado durante 24 horas. Dentro de ese plazo, tenés que realizar la transferencia por el importe total. Si no recibimos el pago dentro de ese período, el lugar vuelve a quedar disponible.</p>
+  <p>Una vez acreditado y verificado el pago, te enviamos por mail la confirmación con tu número de reserva. Ese será el único comprobante válido.</p>
+  <h3>Datos de los pasajeros</h3>
+  <p>El nombre completo, DNI y fecha de nacimiento de cada pasajero son obligatorios, ya que se utilizan para emitir el seguro. Sin estos datos, el pasajero no podrá realizar la excursión.</p>
+  <h3>Si decidís cancelar tu reserva</h3>
+  <p>Las cancelaciones no dan lugar a una devolución de dinero, sino a un crédito a favor válido por 2 meses, que podés utilizar para cualquier excursión o travesía de Wamani.</p>
+  <ul>
+    <li>Más de 7 días antes de la salida: crédito del 100% del importe abonado.</li>
+    <li>Entre 7 días y 48 horas antes de la salida: crédito del 50% del importe abonado.</li>
+    <li>Menos de 48 horas antes de la salida, o si no te presentás a la hora indicada: no corresponde crédito ni devolución.</li>
+  </ul>
+  <h3>Cambios</h3>
+  <p>Podés cambiar de fecha una vez, sin cargo, hasta una semana antes de la salida, sujeto a disponibilidad. Y podés cederle tu lugar a otra persona hasta 24 horas antes, sin costo, avisándonos sus datos para el seguro.</p>
+  <h3>Horarios</h3>
+  <p>Se recomienda estar en el punto de encuentro 15 minutos antes. El vehículo sale a horario: la demora de un pasajero no retrasa la salida y no genera derecho a crédito ni devolución.</p>
+  <h3>Clima y fuerza mayor</h3>
+  <p>Si Wamani suspende la salida por clima, cortes de ruta o fuerza mayor, se reprograma sin cargo o se devuelve el 100% del importe, a tu elección.</p>
+  <h3>Qué incluye</h3>
+  <p>Traslados, guía, kit de viaje Wamani, agua y seguro de viaje. No incluye almuerzo ni entradas a sitios o museos. Todas las unidades que opera Wamani cuentan con la cobertura de pasajeros transportados que exige la habilitación de transporte.</p>
+  <div style="margin-top:22px"><button class="btn chico" id="cond-cerrar">Cerrar</button></div>
+</dialog>
+
+<script>
+""");
+
+        sb.Append("var DESTINOS = ").Append(datosJson).Append(";\n");
+        sb.Append("var WA = 'https://wa.me/").Append(Esc(whatsapp)).Append("?text=';\n");
+        sb.Append("var ALIAS = ").Append(Json(Alias)).Append(";\n");
+        sb.Append("var CVU = ").Append(Json(Cvu ?? "")).Append(";\n");
+        sb.Append("var TITULAR = ").Append(Json(Titular ?? "")).Append(";\n");
+        sb.Append("var HORAS = ").Append(HorasParaPagar).Append(";\n");
+        sb.Append("var CORTE = ").Append(DesdeCuantosSeMuestra).Append(";\n");
+
+        sb.Append("""
+
+var est = { dest:null, fecha:null, butacas:1, ref:null };
+function pesos(n){ return '$' + n.toLocaleString('es-AR'); }
+function cupoTexto(l){ return l > CORTE ? 'lugares disponibles' : (l === 1 ? 'queda 1 lugar' : 'quedan ' + l + ' lugares'); }
+function ir(id){
+  var ps = document.querySelectorAll('.pant');
+  for (var i=0;i<ps.length;i++) ps[i].hidden = (ps[i].id !== id);
+  window.scrollTo({ top:0, behavior:'smooth' });
+}
+function duda(){
+  var t = 'Hola, necesito hablar con alguien de Wamani por La Combi';
+  if (est.dest) t += ' a ' + est.dest.titulo;
+  if (est.fecha) t += ' del ' + est.fecha.txt;
+  window.open(WA + encodeURIComponent(t + '.'), '_blank');
+}
+
+var cont = document.getElementById('lista-destinos');
+DESTINOS.forEach(function(d){
+  var chips = d.fechas.map(function(f){ return '<span class="chip">' + f.txt.replace(/^[a-zá-ú]+ /,'') + '</span>'; }).join('');
+  var el = document.createElement('button');
+  el.className = 'card';
+  el.setAttribute('data-dest', d.id);
+  el.innerHTML =
+    '<img src="/web/img/combi-' + d.id + '.jpg" alt="" onerror="this.style.display=\'none\'"><div class="velo"></div>' +
+    '<div class="cuerpo">' +
+      '<span class="zona">' + d.titulo + '</span>' +
+      '<span class="lugar">' + d.lugar + '</span>' +
+      '<span class="precio">' + pesos(d.precio) + '</span> <span class="prov">por persona</span>' +
+      '<div class="chips">' + chips + '</div>' +
+      '<span class="ver">Reservar →</span>' +
+    '</div>';
+  cont.appendChild(el);
+});
+
+function abrirDestino(id){
+  est.dest = DESTINOS.filter(function(d){ return d.id == id; })[0];
+  est.fecha = null;
+  document.getElementById('f-titulo').textContent = est.dest.titulo;
+  document.getElementById('f-bajada').textContent = est.dest.lugar + ' · ' + est.dest.bajada;
+  var l = document.getElementById('f-lista');
+  l.innerHTML = '';
+  est.dest.fechas.forEach(function(f, i){
+    var row = document.createElement('div');
+    row.className = 'fila';
+    row.innerHTML = '<span class="fecha">' + f.txt + '</span>' +
+      '<span class="cupo ' + (f.libres <= CORTE ? 'poco' : '') + '">' + cupoTexto(f.libres) + '</span>' +
+      '<span class="precio" style="font-weight:700">' + pesos(est.dest.precio) + '</span>' +
+      '<button class="btn chico" data-fecha="' + i + '">Elegir</button>';
+    l.appendChild(row);
+  });
+  ir('p-fechas');
+}
+
+function abrirButacas(i){
+  est.fecha = est.dest.fechas[i];
+  est.butacas = 1;
+  document.getElementById('b-titulo').textContent = est.dest.titulo;
+  document.getElementById('b-bajada').textContent = est.dest.lugar + ' · ' + est.fecha.txt;
+  document.getElementById('b-cupo').textContent = cupoTexto(est.fecha.libres);
+  pintarTotal();
+  ir('p-butacas');
+}
+function pintarTotal(){
+  document.getElementById('b-num').textContent = est.butacas;
+  document.getElementById('b-cuenta').textContent = est.butacas + ' × ' + pesos(est.dest.precio);
+  document.getElementById('b-total').textContent = pesos(est.butacas * est.dest.precio);
+  document.getElementById('b-menos').disabled = est.butacas <= 1;
+  document.getElementById('b-mas').disabled = est.butacas >= est.fecha.libres;
+}
+
+function abrirDatos(){
+  document.getElementById('d-bajada').textContent =
+    est.dest.titulo + ' · ' + est.fecha.txt + ' · ' + est.butacas + ' butaca' + (est.butacas===1?'':'s') +
+    ' · ' + pesos(est.butacas * est.dest.precio);
+  var c = document.getElementById('d-pasajeros');
+  c.innerHTML = '';
+  for (var i = 1; i <= est.butacas; i++){
+    var g = document.createElement('div');
+    g.className = 'grupo';
+    g.innerHTML = '<p class="eti">Datos para el seguro · pasajero ' + i + '</p>' +
+      '<div class="campos">' +
+      '<div><label for="n' + i + '">Nombre y apellido</label><input type="text" id="n' + i + '"></div>' +
+      '<div><label for="dn' + i + '">DNI</label><input type="text" id="dn' + i + '"></div>' +
+      '<div><label for="fn' + i + '">Fecha de nacimiento</label><input type="text" id="fn' + i + '" placeholder="14/06/1994"></div>' +
+      '</div>';
+    c.appendChild(g);
+  }
+  document.getElementById('d-acepto').checked = false;
+  document.getElementById('d-error').hidden = true;
+  ir('p-datos');
+}
+
+function validar(){
+  var faltan = 0, campos = document.querySelectorAll('#p-datos input[type=text]');
+  for (var i=0;i<campos.length;i++){
+    var vacio = campos[i].value.trim() === '';
+    campos[i].classList.toggle('mal', vacio);
+    if (vacio) faltan++;
+  }
+  var err = document.getElementById('d-error');
+  if (faltan){
+    err.textContent = 'Faltan ' + faltan + ' dato' + (faltan===1?'':'s') + '. El seguro necesita todos.';
+    err.hidden = false; return false;
+  }
+  if (!document.getElementById('d-acepto').checked){
+    err.textContent = 'Para reservar hay que aceptar las condiciones.';
+    err.hidden = false; return false;
+  }
+  err.hidden = true; return true;
+}
+
+var enviando = false;
+async function confirmarReserva(){
+  if (enviando || !validar()) return;
+  enviando = true;
+  var boton = document.getElementById('d-confirmar');
+  boton.disabled = true; boton.textContent = 'Guardando tu lugar…';
+  var pax = [];
+  for (var i = 1; i <= est.butacas; i++){
+    pax.push({
+      nombre: document.getElementById('n' + i).value.trim(),
+      dni: document.getElementById('dn' + i).value.trim(),
+      nacimiento: document.getElementById('fn' + i).value.trim()
+    });
+  }
+  try {
+    var r = await fetch('/web/combi-reserva', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        salidaId: est.fecha.id, butacas: est.butacas,
+        whatsapp: document.getElementById('c-wa').value.trim(),
+        email: document.getElementById('c-mail').value.trim(),
+        pasajeros: pax
+      })
+    });
+    var j = await r.json();
+    if (!j.ok){
+      var err = document.getElementById('d-error');
+      err.textContent = j.error || 'No se pudo guardar la reserva. Escribinos por WhatsApp.';
+      err.hidden = false;
+      boton.disabled = false; boton.textContent = 'Confirmar reserva'; enviando = false;
+      return;
+    }
+    mostrarListo(j);
+  } catch (e) {
+    var err2 = document.getElementById('d-error');
+    err2.textContent = 'No se pudo guardar la reserva. Escribinos por WhatsApp.';
+    err2.hidden = false;
+    boton.disabled = false; boton.textContent = 'Confirmar reserva'; enviando = false;
+  }
+}
+
+function mostrarListo(j){
+  var total = j.total;
+  document.getElementById('l-resumen').textContent =
+    'Reserva ' + j.referencia + ' · ' + est.dest.titulo + ' · ' + est.fecha.txt +
+    ' · ' + est.butacas + ' butaca' + (est.butacas===1?'':'s');
+  document.getElementById('l-monto').textContent = 'Transferí ' + pesos(total);
+  document.getElementById('l-reloj').innerHTML =
+    '<b>Tenés ' + HORAS + ' horas</b> para transferir. Después el lugar vuelve a quedar disponible.';
+  var filas = '<dt>Alias</dt><dd>' + ALIAS + '</dd>';
+  if (CVU) filas += '<dt>CVU</dt><dd>' + CVU + '</dd>';
+  if (TITULAR) filas += '<dt>Titular</dt><dd>' + TITULAR + '</dd>';
+  filas += '<dt>Referencia</dt><dd>' + j.referencia + '</dd>';
+  document.getElementById('l-datos').innerHTML = filas;
+  ir('p-listo');
+}
+
+document.addEventListener('click', function(e){
+  var t = e.target.closest ? (e.target.closest('[data-dest],[data-fecha],[data-ir]') || e.target) : e.target;
+  if (t.dataset && t.dataset.dest) abrirDestino(t.dataset.dest);
+  else if (t.dataset && t.dataset.fecha) abrirButacas(parseInt(t.dataset.fecha,10));
+  else if (t.dataset && t.dataset.ir) ir(t.dataset.ir);
+});
+document.getElementById('b-menos').onclick = function(){ if (est.butacas>1){ est.butacas--; pintarTotal(); } };
+document.getElementById('b-mas').onclick = function(){ if (est.butacas<est.fecha.libres){ est.butacas++; pintarTotal(); } };
+document.getElementById('b-volver').onclick = function(){ ir('p-fechas'); };
+document.getElementById('b-seguir').onclick = abrirDatos;
+document.getElementById('d-volver').onclick = function(){ ir('p-butacas'); };
+document.getElementById('d-confirmar').onclick = confirmarReserva;
+document.getElementById('wa-flota').onclick = duda;
+document.getElementById('tira-wa').onclick = duda;
+document.getElementById('ver-cond').onclick = function(e){ e.preventDefault(); document.getElementById('cond').showModal(); };
+document.getElementById('cond-cerrar').onclick = function(){ document.getElementById('cond').close(); };
+</script>
+</body>
+</html>
+""");
+
+        return sb.ToString();
+    }
+
+    // Texto a literal de JavaScript, con las comillas puestas.
+    private static string Json(string? s) =>
+        System.Text.Json.JsonSerializer.Serialize(s ?? "");
+
+    // La página cuando todavía no hay ninguna fecha cargada en la grilla. No se deja la
+    // página vacía: el que llegó de la publicidad tiene que poder escribir igual.
+    public static string SinFechas(string whatsapp) => """
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La Combi de Wamani</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/logo/wamani-icono-192.png">
+<style>body{margin:0;background:#efe5d6;color:#2a211a;font-family:system-ui,sans-serif;
+display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px;text-align:center}
+a{color:#c44a2f}</style></head><body><div>
+<h1>La Combi de Wamani</h1>
+<p>Por ahora no hay fechas abiertas. Escribinos y te avisamos apenas salgan.</p>
+<p><a href="https://wa.me/WPP">Escribinos por WhatsApp</a> · <a href="/">Volver al inicio</a></p>
+</div></body></html>
+""".Replace("WPP", whatsapp);
+}

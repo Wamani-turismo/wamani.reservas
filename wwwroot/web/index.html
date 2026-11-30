@@ -166,6 +166,30 @@ nav.menu a{
   transition:opacity .2s, color .2s;
 }
 nav.menu a:hover{opacity:1;color:var(--dorado)}
+/* La Combi es el producto que recibe la publicidad: si entra alguien desde un anuncio
+   y no lo encuentra en la barra, pagamos para perderlo. Por eso va en dorado. */
+nav.menu a.menu-combi{color:var(--dorado);opacity:1;font-weight:700}
+
+/* ── "Más": lo que no entra en la barra ───────────────────── */
+.mas{position:relative;display:flex;align-items:center}
+.mas-btn{
+  display:inline-flex;align-items:center;gap:4px;background:none;border:none;cursor:pointer;
+  color:#fff;opacity:.82;font-family:inherit;font-weight:600;font-size:.88rem;
+  margin:0 .35rem;padding:0;white-space:nowrap;transition:opacity .2s,color .2s;
+}
+.mas-btn:hover{opacity:1;color:var(--dorado)}
+.mas-btn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2;
+  stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+.mas.abierto .mas-btn svg{transform:rotate(180deg)}
+.mas-lista{
+  display:none;position:absolute;top:calc(100% + 14px);left:50%;transform:translateX(-50%);
+  z-index:60;flex-direction:column;min-width:160px;padding:6px;
+  background:var(--panel);border:1px solid var(--linea);border-radius:12px;
+  box-shadow:0 12px 30px rgba(0,0,0,.5);
+}
+.mas.abierto .mas-lista{display:flex}
+.mas-lista a{margin:0;padding:.5rem .8rem;border-radius:8px}
+.mas-lista a:hover{background:rgba(216,192,150,.12)}
 /* Con dos botones en la barra ya no sobra lugar: sin esto "Reservá ahora" y
    "Soy agencia" se parten en dos renglones y la barra se ve rota. */
 .barra .btn{display:none;white-space:nowrap;flex-shrink:0}
@@ -190,34 +214,31 @@ nav.menu a:hover{opacity:1;color:var(--dorado)}
 .sel-idioma button:hover{color:var(--dorado)}
 .sel-idioma button.on{color:var(--dorado);background:rgba(216,192,150,.14)}
 
-/* EN EL TELÉFONO, EL SELECTOR SE PLIEGA.
-   Con los cuatro idiomas a la vista no quedaba lugar para el logo: la cabecera
-   entraba justa y la marca se perdía. En pantalla chica se ve sólo el globito con
-   el idioma actual, y los cuatro se despliegan al tocarlo. En una pantalla grande
-   hay lugar de sobra, así que ahí siguen los cuatro a la vista: al que entra en
-   inglés le conviene ver que su idioma está, sin tener que buscarlo. */
+/* EL SELECTOR DE IDIOMA VA PLEGADO SIEMPRE.
+   Antes los cuatro códigos estaban a la vista en pantalla grande y sólo se plegaban
+   en el teléfono. Con La Combi sumada al menú ya no entraba: cuatro códigos ocupan
+   el lugar de un enlace entero, y lo único que podía ceder era el logo. Ahora, en
+   cualquier pantalla, se ve el globito con el idioma actual y los cuatro se
+   despliegan al tocarlo. El globito se entiende sin leer nada, en cualquier idioma:
+   por eso va el dibujo y no la palabra "Idioma". */
 .sel-idioma{position:relative}
-.idi-toggle{display:none}
-.idi-opciones{display:flex;align-items:center;gap:1px}
-@media (max-width:760px){
-  .idi-toggle{
-    display:inline-flex;align-items:center;gap:5px;background:none;border:none;
-    cursor:pointer;color:var(--dorado);font-family:"Wamani Texto",system-ui,-apple-system,"Segoe UI",sans-serif;
-    font-weight:700;font-size:.8rem;letter-spacing:.05em;padding:.34rem .4rem;
-    border-radius:8px;line-height:1;
-  }
-  .idi-toggle .ico-idioma{margin-right:0}
-  .sel-idioma .idi-opciones{
-    display:none;position:absolute;top:calc(100% + 10px);right:0;z-index:60;
-    flex-direction:column;gap:2px;padding:6px;background:var(--panel);
-    border:1px solid var(--linea);border-radius:12px;
-    box-shadow:0 12px 30px rgba(0,0,0,.5);
-  }
-  .sel-idioma.abierto .idi-opciones{display:flex}
-  .sel-idioma .idi-opciones .ico-idioma{display:none}
-  .sel-idioma .idi-opciones button{padding:.5rem .9rem;font-size:.82rem}
-  .sel-idioma .idi-opciones button + button{border-left:none}
+.idi-toggle{
+  display:inline-flex;align-items:center;gap:5px;background:none;border:none;
+  cursor:pointer;color:var(--dorado);font-family:"Wamani Texto",system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-weight:700;font-size:.8rem;letter-spacing:.05em;padding:.34rem .4rem;
+  border-radius:8px;line-height:1;
 }
+.idi-toggle .ico-idioma{margin-right:0}
+.sel-idioma .idi-opciones{
+  display:none;position:absolute;top:calc(100% + 10px);right:0;z-index:60;
+  flex-direction:column;gap:2px;padding:6px;background:var(--panel);
+  border:1px solid var(--linea);border-radius:12px;
+  box-shadow:0 12px 30px rgba(0,0,0,.5);
+}
+.sel-idioma.abierto .idi-opciones{display:flex}
+.sel-idioma .idi-opciones .ico-idioma{display:none}
+.sel-idioma .idi-opciones button{padding:.5rem .9rem;font-size:.82rem}
+.sel-idioma .idi-opciones button + button{border-left:none}
 
 .hamburguesa{display:flex;flex-direction:column;gap:5px;cursor:pointer;padding:.5rem}
 .hamburguesa span{width:26px;height:2.5px;background:var(--dorado);border-radius:2px;transition:.25s}
@@ -840,16 +861,32 @@ footer{background:#0f1714;color:#fff;margin-top:3rem;padding:2.4rem 0 1.4rem;bor
     <a href="#inicio" class="logo" aria-label="Wamani Turismo — inicio">
       <img src="/web/img/logo-completo.webp" alt="Wamani Turismo">
     </a>
+    <!-- CINCO A LA VISTA Y EL RESTO EN "MÁS".
+         Con La Combi eran ocho enlaces y la barra no daba: el logo es el único elemento
+         que podía ceder y llegó a medir 0 px (ver el comentario de .barra .logo). Arriba
+         quedan los cinco que venden; Videos, Receptivo y Contacto pasan al desplegable
+         porque ya tienen su propia puerta: Receptivo la tiene en "Soy agencia", y a
+         Contacto se llega por "Reservá ahora", por el WhatsApp y por el pie. -->
     <nav class="menu" aria-label="Navegación principal">
       <a href="#experiencias">Experiencias</a>
+      <a class="menu-combi" href="/la-combi/">La Combi</a>
       <a href="#mapa">Mapa</a>
-      <a href="#videos">Videos</a>
-      <a href="#porque">Quiénes somos</a>
-      <a href="#contacto">Contacto</a>
       <!-- "Blog" se escribe igual en los cuatro idiomas: no hace falta sumarlo al
            diccionario de idiomas.js. -->
       <a href="/blog/">Blog</a>
-      <a href="/receptivo/">Receptivo</a>
+      <a href="#porque">Quiénes somos</a>
+      <div class="mas">
+        <button type="button" class="mas-btn" aria-expanded="false"
+                onclick="var m=this.closest('.mas');var a=m.classList.toggle('abierto');this.setAttribute('aria-expanded',a)">
+          Más
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="mas-lista">
+          <a href="#videos">Videos</a>
+          <a href="#contacto">Contacto</a>
+          <a href="/receptivo/">Receptivo</a>
+        </div>
+      </div>
     </nav>
     <!-- Idioma: castellano, inglés, francés y portugués. Sin banderitas a propósito: una
          bandera representa un país, no un idioma (el francés no es sólo de Francia, y el
@@ -895,6 +932,17 @@ footer{background:#0f1714;color:#fff;margin-top:3rem;padding:2.4rem 0 1.4rem;bor
         document.addEventListener('click', function (e) {
           if (!sel.contains(e.target)) sel.classList.remove('abierto');
         });
+        /* Lo mismo para "Más": si se toca cualquier otra cosa, se cierra. Sin esto
+           quedaba abierto tapando la página hasta que volvías a tocar el botón. */
+        document.addEventListener('click', function (e) {
+          document.querySelectorAll('.mas.abierto').forEach(function (m) {
+            if (!m.contains(e.target)) {
+              m.classList.remove('abierto');
+              var b = m.querySelector('.mas-btn');
+              if (b) b.setAttribute('aria-expanded', 'false');
+            }
+          });
+        });
         setTimeout(sinc, 400);
         sinc();
       })();
@@ -918,6 +966,7 @@ footer{background:#0f1714;color:#fff;margin-top:3rem;padding:2.4rem 0 1.4rem;bor
     </label>
     <nav class="menu-movil" aria-label="Menú móvil">
       <a href="#experiencias" onclick="cerrarMenu()">Experiencias</a>
+      <a href="/la-combi/" onclick="cerrarMenu()">La Combi</a>
       <a href="#mapa" onclick="cerrarMenu()">Mapa</a>
       <a href="#videos" onclick="cerrarMenu()">Videos</a>
       <a href="#porque" onclick="cerrarMenu()">Quiénes somos</a>

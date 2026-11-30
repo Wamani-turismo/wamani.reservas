@@ -40,8 +40,12 @@ public static class Correo
     //
     // "adjunto" es opcional: si viene, el archivo va pegado al mail (por ejemplo, la
     // propuesta en PDF que sube una agencia en la landing de la FIT).
+    //
+    // "para" es a quién se le manda. Vacío = a la casilla de Wamani, que es lo que hace
+    // una consulta de la web. Con un mail adentro se le escribe a esa persona: lo usa La
+    // Combi para mandarle al pasajero su número de reserva y los datos de la cuenta.
     public static async Task<string?> EnviarAsync(string asunto, string cuerpo, string? responderA = null,
-        (string Nombre, byte[] Datos, string? Tipo)? adjunto = null)
+        (string Nombre, byte[] Datos, string? Tipo)? adjunto = null, string? para = null)
     {
         if (!Configurado) return "El envío de mails todavía no está configurado.";
 
@@ -54,7 +58,14 @@ public static class Correo
                 Body = cuerpo,
                 IsBodyHtml = false
             };
-            mensaje.To.Add(Destino);
+            // Si el mail de destino viene mal escrito, se manda igual a la casilla de
+            // Wamani en vez de perderse: el aviso siempre tiene que llegar a alguien.
+            var aQuien = Destino;
+            if (!string.IsNullOrWhiteSpace(para))
+            {
+                try { _ = new MailAddress(para); aQuien = para; } catch { }
+            }
+            mensaje.To.Add(aQuien);
 
             // Así, al apretar "Responder" se le contesta directo a quien consultó
             if (!string.IsNullOrWhiteSpace(responderA))

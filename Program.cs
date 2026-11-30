@@ -2794,6 +2794,185 @@ li{margin:7px 0}
 }).AllowAnonymous();
 
 // ═══════════════════════════════════════════════════════════════════════
+//  LA COMBI: la página donde el pasajero reserva solo.
+//
+//  Es la primera venta del sistema sin nadie del otro lado. No cobra: guarda el lugar 24
+//  horas y le da el alias para transferir. Todo lo que muestra (destinos, fechas, precio
+//  y lugares libres) sale de la grilla de La Combi, así que no hay nada que actualizar a
+//  mano cuando cambia un precio o se agrega una fecha.
+// ═══════════════════════════════════════════════════════════════════════
+app.MapGet("/la-combi", () => Results.Redirect("/la-combi/", permanent: true)).AllowAnonymous();
+
+app.MapGet("/la-combi/", (AppDbContext db) =>
+{
+    var c = db.ContenidoWeb.FirstOrDefault() ?? new Wamani.Reservas.Models.ContenidoWeb();
+    var wpp = string.IsNullOrWhiteSpace(c.Whatsapp) ? "5491178898516" : c.Whatsapp;
+
+    var destinos = Wamani.Reservas.Services.CombiWeb.Armar(db);
+    var html = destinos.Count == 0
+        ? Wamani.Reservas.Services.CombiWeb.SinFechas(wpp)
+        : Wamani.Reservas.Services.CombiWeb.Pagina(destinos, wpp);
+
+    return Results.Content(html, "text/html; charset=utf-8");
+}).AllowAnonymous();
+
+// Acá entra la reserva que hizo el pasajero solo. Queda como una reserva de siempre,
+// con origen "Web": Operativo, Finanzas y Rentabilidad la toman igual que cualquier otra.
+app.MapPost("/web/combi-reserva", async (
+    Wamani.Reservas.Services.CombiWeb.ReservaPost cuerpo, AppDbContext db) =>
+{
+  try
+  {
+    static object Mal(string m) => new { ok = false, error = m };
+
+    var salida = db.SalidasCombi.FirstOrDefault(s => s.Id == cuerpo.salidaId);
+    if (salida is null || !salida.SePuedeVender() || salida.Fecha.Date < DateTime.Today)
+        return Results.Json(Mal("Esa fecha ya no está disponible."));
+
+    var exc = db.Excursiones.FirstOrDefault(e => e.Id == salida.ExcursionId && e.Activa);
+    if (exc is null)
+        return Results.Json(Mal("Esa salida ya no está disponible."));
+
+    var butacas = cuerpo.butacas;
+    if (butacas < 1 || butacas > 40)
+        return Results.Json(Mal("Revisá cuántas butacas querés."));
+
+    // Se vuelve a contar acá, con la base en la mano: entre que cargó la página y apretó
+    // el botón pudo entrar otro. Sin esto se vende la misma butaca dos veces.
+    var libres = Wamani.Reservas.Services.CombiWeb.ButacasLibres(db, salida);
+    if (butacas > libres)
+        return Results.Json(Mal(libres <= 0
+            ? "Esa salida se llenó mientras completabas los datos."
+            : "Quedan " + libres + " lugar" + (libres == 1 ? "" : "es") + " en esa salida."));
+
+    var pax = cuerpo.pasajeros ?? new List<Wamani.Reservas.Services.CombiWeb.PasajeroPost>();
+    if (pax.Count != butacas)
+        return Results.Json(Mal("Faltan los datos de algún pasajero."));
+
+    string Lim(string? s, int tope)
+    {
+        var v = (s ?? "").Trim();
+        return v.Length > tope ? v.Substring(0, tope) : v;
+    }
+
+    var nombres = new List<(string Nombre, string Dni, DateTime Nac)>();
+    foreach (var p in pax)
+    {
+        var nom = Lim(p.nombre, 160);
+        var dni = Lim(p.dni, 30);
+        var nacTexto = Lim(p.nacimiento, 20);
+        if (nom.Length < 3 || dni.Length < 5)
+            return Results.Json(Mal("Faltan el nombre o el DNI de algún pasajero."));
+
+        // El seguro se emite con la fecha de nacimiento: si no se entiende, no se guarda
+        // a medias. Se aceptan 14/06/1994 y 1994-06-14.
+        var formatos = new[] { "d/M/yyyy", "dd/MM/yyyy", "d-M-yyyy", "dd-MM-yyyy", "yyyy-MM-dd" };
+        if (!DateTime.TryParseExact(nacTexto, formatos,
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var nac))
+            return Results.Json(Mal("Revisá la fecha de nacimiento: va como 14/06/1994."));
+        if (nac.Year < 1900 || nac > DateTime.Today)
+            return Results.Json(Mal("Revisá la fecha de nacimiento."));
+
+        nombres.Add((nom, dni, nac));
+    }
+
+    var telefono = Lim(cuerpo.whatsapp, 60);
+    var email = Lim(cuerpo.email, 160);
+    if (telefono.Length < 6 || !email.Contains('@'))
+        return Results.Json(Mal("Dejanos un WhatsApp y un mail para poder confirmarte."));
+
+    var reserva = new Wamani.Reservas.Models.Reserva
+    {
+        ExcursionId = exc.Id,
+        Excursion = exc.Nombre,
+        PrecioPorPersona = exc.PrecioPorPersona,
+        MinimoPersonas = exc.MinimoPersonas,
+        EsTravesia = exc.EsTravesia,
+        NombreCliente = nombres[0].Nombre,
+        CantidadPersonas = butacas,
+        Telefono = telefono,
+        Email = email,
+        FechaDesde = salida.Fecha.Date,
+        FechaHasta = salida.Fecha.Date,
+        Origen = "Web",
+        OrigenDetalle = "La Combi",
+        CreadaEl = Wamani.Reservas.Services.Reloj.AhoraJujuy()
+    };
+
+    db.Reservas.Add(reserva);
+    await db.SaveChangesAsync();
+
+    foreach (var p in nombres)
+        db.Pasajeros.Add(new Wamani.Reservas.Models.Pasajero
+        {
+            ReservaId = reserva.Id,
+            NombreCompleto = p.Nombre,
+            Dni = p.Dni,
+            FechaNacimiento = p.Nac
+        });
+    await db.SaveChangesAsync();
+
+    var referencia = Wamani.Reservas.Services.CombiWeb.Referencia(reserva.Id);
+    var total = exc.PrecioPorPersona * butacas;
+    var plata = total.ToString("N0", new System.Globalization.CultureInfo("es-AR"));
+    var (titulo, lugar) = Wamani.Reservas.Services.CombiWeb.ComoSeLlama(exc.Nombre);
+    var cuando = Wamani.Reservas.Services.CombiWeb.FechaLarga(salida.Fecha);
+
+    // El aviso para nosotros. Va con "responder a" puesto en el pasajero, así se le
+    // contesta directo desde el mail.
+    var detalle = string.Join("\n", nombres.Select(p =>
+        "  · " + p.Nombre + " — DNI " + p.Dni + " — " + p.Nac.ToString("dd/MM/yyyy")));
+    await Wamani.Reservas.Services.Correo.EnviarAsync(
+        "🚐 Reserva web de La Combi — " + referencia + " · " + titulo + " " + salida.Fecha.ToString("dd/MM"),
+        "Entró una reserva desde la página, todavía SIN PAGAR.\n\n" +
+        "Referencia: " + referencia + "   (reserva " + reserva.Id + " en el sistema)\n" +
+        "Salida: " + exc.Nombre + "\n" +
+        "Fecha: " + cuando + " (" + salida.Fecha.ToString("dd/MM/yyyy") + ")\n" +
+        "Butacas: " + butacas + "\n" +
+        "Total: $" + plata + "\n" +
+        "WhatsApp: " + telefono + "\n" +
+        "Mail: " + email + "\n\n" +
+        "Pasajeros:\n" + detalle + "\n\n" +
+        "Tiene 24 horas para transferir. Cuando entre la plata, cargale la seña o el pago " +
+        "en la reserva " + reserva.Id + ".",
+        email);
+
+    // Y el mail para el pasajero, con los datos para transferir.
+    var datosCuenta = "Alias: " + Wamani.Reservas.Services.CombiWeb.Alias + "\n";
+    if (!string.IsNullOrWhiteSpace(Wamani.Reservas.Services.CombiWeb.Cvu))
+        datosCuenta += "CVU: " + Wamani.Reservas.Services.CombiWeb.Cvu + "\n";
+    if (!string.IsNullOrWhiteSpace(Wamani.Reservas.Services.CombiWeb.Titular))
+        datosCuenta += "Titular: " + Wamani.Reservas.Services.CombiWeb.Titular + "\n";
+
+    await Wamani.Reservas.Services.Correo.EnviarAsync(
+        "Tu lugar en La Combi está guardado — " + referencia,
+        "¡Hola " + nombres[0].Nombre.Split(' ')[0] + "!\n\n" +
+        "Te guardamos " + butacas + " butaca" + (butacas == 1 ? "" : "s") + " en La Combi de Wamani.\n\n" +
+        "Reserva: " + referencia + "\n" +
+        "Salida: " + titulo + (string.IsNullOrEmpty(lugar) ? "" : " (" + lugar + ")") + "\n" +
+        "Fecha: " + cuando + "\n" +
+        "Total: $" + plata + "\n\n" +
+        "PARA CONFIRMARLO, transferí $" + plata + " dentro de las próximas 24 horas a:\n\n" +
+        datosCuenta +
+        "Referencia: " + referencia + "\n\n" +
+        "Cuando veamos la transferencia te mandamos la confirmación, que es el comprobante " +
+        "válido. Si no llega el pago en 24 horas, el lugar vuelve a quedar disponible.\n\n" +
+        "Cualquier duda, contestá este mail o escribinos por WhatsApp.\n\n" +
+        "Wamani Turismo · San Salvador de Jujuy",
+        null, null, email);
+
+    return Results.Json(new { ok = true, referencia, total });
+  }
+  catch (Exception ex)
+  {
+    // Al visitante nunca se le muestra una pantalla de error: el motivo queda en Render.
+    Console.WriteLine("[combi-reserva] FALLO: " + ex.GetBaseException().Message);
+    return Results.Json(new { ok = false, error = "No se pudo guardar la reserva. Escribinos por WhatsApp." });
+  }
+}).AllowAnonymous().DisableAntiforgery();
+
+// ═══════════════════════════════════════════════════════════════════════
 //  El mapa del sitio para los buscadores.
 //
 //  Antes era un archivo fijo en wwwroot con dos direcciones. Ahora se arma solo,
@@ -2810,7 +2989,8 @@ app.MapGet("/sitemap.xml", (AppDbContext db, IWebHostEnvironment env) =>
     sb.AppendLine("""<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">""");
 
     // Las dos páginas de siempre, cada una declarada en los cuatro idiomas.
-    foreach (var (ruta, freq, prio) in new[] { ("/", "weekly", "1.0"), ("/receptivo/", "monthly", "0.8") })
+    foreach (var (ruta, freq, prio) in new[] { ("/", "weekly", "1.0"), ("/la-combi/", "weekly", "0.9"),
+                                               ("/receptivo/", "monthly", "0.8") })
     {
         sb.AppendLine("  <url>");
         sb.AppendLine($"    <loc>{baseUrl}{ruta}</loc>");

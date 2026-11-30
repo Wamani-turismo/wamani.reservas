@@ -258,10 +258,20 @@ p{margin:.4rem 0}
 .menu{position:sticky;top:0;z-index:40;background:rgba(15,22,19,.92);
   -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
   border-bottom:1px solid rgba(216,192,150,.18)}
-.menu .wrap{display:flex;align-items:center;gap:14px;padding-block:.7rem}
-.menu .logo{flex:0 0 auto;display:block}
+.menu .wrap{display:flex;align-items:center;gap:10px;padding-block:.7rem}
+.menu .logo{flex:0 0 auto;display:block;margin-right:auto}
 .menu .logo img{height:44px;width:auto;display:block}
-.menu nav{display:flex;align-items:center;flex:1;justify-content:flex-end;flex-wrap:wrap}
+/* Los enlaces repartidos a lo ancho en vez de amontonados a un costado. */
+.menu nav{display:flex;align-items:center;flex:1;justify-content:space-evenly;flex-wrap:wrap}
+.btn-agencia{
+  display:inline-flex;align-items:center;gap:7px;flex:none;border-radius:999px;
+  border:1.5px solid rgba(216,192,150,.5);color:#d8c096;background:transparent;
+  padding:.5rem 1rem;font-family:inherit;font-weight:700;font-size:.85rem;cursor:pointer;
+  white-space:nowrap}
+.btn-agencia:hover{background:rgba(216,192,150,.2);color:#f3e7cd}
+.btn-agencia svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:760px){.btn-agencia{display:none}}
 .menu a{color:#fff;opacity:.82;text-decoration:none;font-size:.88rem;font-weight:700;
   margin:0 .45rem;white-space:nowrap;transition:opacity .2s,color .2s}
 .menu a:hover{opacity:1;color:var(--naranja)}
@@ -281,19 +291,24 @@ p{margin:.4rem 0}
 .mas.abierto .mas-lista{display:flex}
 .mas-lista a{margin:0;padding:.5rem .8rem;border-radius:8px}
 .mas-lista a:hover{background:rgba(216,192,150,.12)}
-.hero{position:relative;min-height:clamp(420px,62vw,580px);display:flex;align-items:flex-end;
+/* El logo arriba, sobre el cielo, que es la única parte de la foto donde no tapa nada.
+   El título y la bajada abajo y a la izquierda: el medio queda libre para los cerros. */
+.hero{position:relative;min-height:clamp(440px,64vw,600px);display:flex;align-items:stretch;
   overflow:hidden;background:var(--puna)}
 .hero img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 42%}
 .hero .velo{position:absolute;inset:0;
-  background:linear-gradient(180deg,rgba(18,14,10,.05) 0%,rgba(18,14,10,.12) 42%,rgba(18,14,10,.86) 100%)}
-.hero .wrap{position:relative;padding-top:34px;padding-bottom:28px}
-.hero img.logo{width:150px;display:block;margin:0 auto 20px}
+  background:linear-gradient(180deg,rgba(18,14,10,.22) 0%,rgba(18,14,10,.06) 32%,rgba(18,14,10,.84) 100%)}
+.hero .wrap{position:relative;width:100%;display:flex;flex-direction:column;
+  justify-content:space-between;padding-block:22px 30px}
+.hero img.logo{width:150px;display:block;margin:0 auto}
+.hero .texto{max-width:30ch}
 .hero h1{color:#fdf6ea}
 /* El texto pegado a la izquierda y angosto: así el medio de la foto queda despejado
    y se ve el paisaje, que es lo que vende. */
 .hero .sub{color:#efe2cf;max-width:38ch}
-.eti{display:flex;align-items:center;gap:9px}
-.ico-combi{width:30px;height:15px;fill:currentColor;flex:none}
+.eti{display:flex;align-items:center;gap:10px}
+/* La misma combi roja del tríptico, recortada del original. */
+.ico-combi{width:34px;height:auto;flex:none}
 .pant .wrap{padding-block:30px 48px}
 .volver{background:none;border:0;color:var(--coral);font:inherit;font-size:15px;padding:0;
   cursor:pointer;margin-bottom:12px}
@@ -416,6 +431,12 @@ dialog ul{margin:.4rem 0;padding-left:20px}
       </div>
     </div>
   </nav>
+  <button type="button" class="btn-agencia" id="btn-agencia">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3" y="7.5" width="18" height="12" rx="2"/><path d="M9 7.5V5.5h6v2"/><path d="M3 12.5h18"/>
+    </svg>
+    Soy agencia
+  </button>
 </div></div>
 
 <section class="pant" id="p-destinos">
@@ -424,19 +445,15 @@ dialog ul{margin:.4rem 0;padding-left:20px}
     <div class="velo"></div>
     <div class="wrap">
       <img class="logo" src="/web/img/logo-completo.webp" alt="Wamani Turismo">
-      <h1>La Combi<br>de Wamani</h1>
-      <p class="sub">Salidas regulares los sábados desde San Salvador de Jujuy. Incluye traslados, guía, kit de viaje Wamani, agua y seguro de viaje.</p>
+      <div class="texto">
+        <h1>La Combi<br>de Wamani</h1>
+        <p class="sub">Salidas regulares los sábados desde San Salvador de Jujuy. Incluye traslados, guía, kit de viaje Wamani, agua y seguro de viaje.</p>
+      </div>
     </div>
   </div>
   <div class="wrap" style="padding-block:30px 48px">
     <p class="eti">
-      <svg class="ico-combi" viewBox="0 0 40 20" aria-hidden="true">
-        <path d="M2 14V6.6C2 5.2 3.1 4 4.6 4h17.9c.6 0 1.2.2 1.7.6l6.6 5h5.3c1.1 0 2 .9 2 2V14c0 .7-.5 1.2-1.2 1.2h-2.1a3.6 3.6 0 0 0-7.1 0H13a3.6 3.6 0 0 0-7.1 0H3.2C2.5 15.2 2 14.7 2 14Z"/>
-        <rect x="5" y="6.4" width="5.6" height="4.2" rx=".7" fill="#efe5d6"/>
-        <rect x="12" y="6.4" width="5.6" height="4.2" rx=".7" fill="#efe5d6"/>
-        <path d="M19.4 6.4h2.8c.3 0 .6.1.8.3l4.4 3.3c.5.4.2 1-.4 1h-7.6a.7.7 0 0 1-.7-.7V7.1c0-.4.3-.7.7-.7Z" fill="#efe5d6"/>
-        <circle cx="9.4" cy="15.6" r="2.6"/><circle cx="29.4" cy="15.6" r="2.6"/>
-      </svg>
+      <img class="ico-combi" src="/web/img/combi-icono.png" alt="" width="34" height="31">
       Elegí tu destino y reservá directo</p>
     <div class="cards" id="lista-destinos"></div>
     <div class="tira">
@@ -788,6 +805,11 @@ document.getElementById('b-volver').onclick = function(){ history.back(); };
 document.getElementById('b-seguir').onclick = abrirDatos;
 document.getElementById('d-volver').onclick = function(){ history.back(); };
 document.getElementById('d-confirmar').onclick = confirmarReserva;
+/* El atajo de las agencias: el mensaje arranca siempre con "Soy una agencia de viajes",
+   igual que en la portada, para poder filtrarlas en el CRM buscando esa frase. */
+document.getElementById('btn-agencia').onclick = function(){
+  window.open(WA + encodeURIComponent('¡Hola! Soy una agencia de viajes, estaba viendo La Combi de Wamani y quisiera contactarme con ustedes para trabajar en conjunto.'), '_blank');
+};
 document.getElementById('wa-flota').onclick = duda;
 document.getElementById('tira-wa').onclick = duda;
 document.getElementById('ver-cond').onclick = function(e){ e.preventDefault(); document.getElementById('cond').showModal(); };

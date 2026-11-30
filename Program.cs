@@ -2939,7 +2939,13 @@ app.MapPost("/web/combi-reserva", async (
         "en la reserva " + reserva.Id + ".",
         email);
 
-    // Y el mail para el pasajero, con los datos para transferir.
+    // Y el mail para el pasajero. Corto y en orden: qué le guardamos, qué tiene que
+    // hacer, los datos, y cómo seguimos. Sin repetir el precio dos veces ni explicarle
+    // qué es un comprobante válido: eso ya lo leyó en las condiciones si quiso.
+    var cw = db.ContenidoWeb.FirstOrDefault();
+    var wppLink = "https://wa.me/" +
+        (string.IsNullOrWhiteSpace(cw?.Whatsapp) ? "5491178898516" : cw!.Whatsapp);
+
     var datosCuenta = Wamani.Reservas.Services.CombiWeb.Billetera + "\n" +
                       "Alias: " + Wamani.Reservas.Services.CombiWeb.Alias + "\n";
     if (!string.IsNullOrWhiteSpace(Wamani.Reservas.Services.CombiWeb.Cvu))
@@ -2948,19 +2954,20 @@ app.MapPost("/web/combi-reserva", async (
         datosCuenta += "Titular: " + Wamani.Reservas.Services.CombiWeb.Titular + "\n";
 
     await Wamani.Reservas.Services.Correo.EnviarAsync(
-        "Tu lugar en La Combi está guardado — " + referencia,
+        "Pre-reserva de combi — " + referencia,
         "¡Hola " + nombres[0].Nombre.Split(' ')[0] + "!\n\n" +
-        "Te guardamos " + butacas + " butaca" + (butacas == 1 ? "" : "s") + " en La Combi de Wamani.\n\n" +
+        "Te guardamos " + butacas + " butaca" + (butacas == 1 ? "" : "s") +
+        " en La Combi de Wamani. PARA CONFIRMARLO, tenés que transferir dentro de " +
+        "las próximas 24 horas.\n\n" +
         "Reserva: " + referencia + "\n" +
         "Salida: " + titulo + (string.IsNullOrEmpty(lugar) ? "" : " (" + lugar + ")") + "\n" +
         "Fecha: " + cuando + "\n" +
         "Total: $" + plata + "\n\n" +
-        "PARA CONFIRMARLO, transferí $" + plata + " dentro de las próximas 24 horas a:\n\n" +
         datosCuenta +
         "Referencia: " + referencia + "\n\n" +
-        "Cuando veamos la transferencia te mandamos la confirmación, que es el comprobante " +
-        "válido. Si no llega el pago en 24 horas, el lugar vuelve a quedar disponible.\n\n" +
-        "Cualquier duda, contestá este mail o escribinos por WhatsApp.\n\n" +
+        "Cuando nos llegue la transferencia, nos comunicamos a la brevedad por WhatsApp. " +
+        "Si no llega en 24 horas, el lugar vuelve a quedar disponible.\n\n" +
+        "Cualquier duda, contestá este mail o escribinos por WhatsApp: " + wppLink + "\n\n" +
         "Wamani Turismo · San Salvador de Jujuy",
         null, null, email);
 

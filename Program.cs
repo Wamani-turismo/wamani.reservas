@@ -2955,19 +2955,21 @@ app.MapPost("/web/combi-reserva", async (
 
     await Wamani.Reservas.Services.Correo.EnviarAsync(
         "Pre-reserva de combi — " + referencia,
-        "¡Hola " + nombres[0].Nombre.Split(' ')[0] + "!\n\n" +
+        "¡Hola " + nombres[0].Nombre.Split(' ')[0] + "! 👋\n\n" +
         "Te guardamos " + butacas + " butaca" + (butacas == 1 ? "" : "s") +
-        " en La Combi de Wamani. PARA CONFIRMARLO, tenés que transferir dentro de " +
-        "las próximas 24 horas.\n\n" +
+        " en La Combi de Wamani. 🚐\n\n" +
+        "PARA CONFIRMARLO, tenés que transferir dentro de las próximas 24 horas.\n\n" +
         "Reserva: " + referencia + "\n" +
         "Salida: " + titulo + (string.IsNullOrEmpty(lugar) ? "" : " (" + lugar + ")") + "\n" +
         "Fecha: " + cuando + "\n" +
         "Total: $" + plata + "\n\n" +
         datosCuenta +
         "Referencia: " + referencia + "\n\n" +
-        "Cuando nos llegue la transferencia, nos comunicamos a la brevedad por WhatsApp. " +
-        "Si no llega en 24 horas, el lugar vuelve a quedar disponible.\n\n" +
-        "Cualquier duda, contestá este mail o escribinos por WhatsApp: " + wppLink + "\n\n" +
+        "Una vez recibida la transferencia, te confirmaremos la reserva por WhatsApp a la " +
+        "brevedad. Si no recibimos el pago dentro de las próximas 24 horas, el lugar " +
+        "volverá a quedar disponible.\n\n" +
+        "Si tenés alguna duda, podés responder a este correo o escribirnos por WhatsApp: " +
+        wppLink + "\n\n" +
         "Wamani Turismo · San Salvador de Jujuy",
         null, null, email);
 

@@ -30,8 +30,13 @@ public static class CombiWeb
         Environment.GetEnvironmentVariable(n) is string v && !string.IsNullOrWhiteSpace(v) ? v.Trim() : null;
 
     public static string Alias => Var("COMBI_ALIAS") ?? "turismo-wamani";
-    public static string? Cvu => Var("COMBI_CVU");
-    public static string? Titular => Var("COMBI_TITULAR");
+    public static string? Cvu => Var("COMBI_CVU") ?? "0000003100051789373452";
+    public static string? Titular => Var("COMBI_TITULAR") ?? "Maria Teresa de Lassaletta";
+
+    // La cuenta está en Mercado Pago y a nombre de una persona, no de la agencia. Las dos
+    // cosas se dicen de frente, antes de que transfiera: la sorpresa al pegar el alias es
+    // lo que frena a alguien que está por mandar cien mil pesos.
+    public const string Billetera = "Mercado Pago";
 
     // Cuántas horas se le guarda el lugar al que reservó y todavía no transfirió.
     public const int HorasParaPagar = 24;
@@ -336,6 +341,10 @@ input.mal{border-color:var(--coral);background:rgba(196,74,47,.06)}
 .datos dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:15px}
 .datos dt{color:var(--tenue)}.datos dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .pie{margin-top:14px;padding-top:11px;border-top:1px solid var(--linea);font-size:12px;color:var(--tenue)}
+.billetera{margin:0 0 10px}
+.mp{display:inline-flex;align-items:center;gap:6px;background:#00b1ea;color:#fff;
+  font-weight:700;font-size:12.5px;padding:4px 11px 4px 7px;border-radius:999px}
+.mp svg{width:24px;height:16px}
 .firma{margin-top:46px;padding-top:28px;border-top:1px solid var(--linea);text-align:center}
 .firma img{width:122px;opacity:.85}
 .flota{position:fixed;z-index:20;right:calc(16px + env(safe-area-inset-right,0px));
@@ -452,6 +461,9 @@ dialog ul{margin:.4rem 0;padding-left:20px}
     <div class="aviso" id="l-reloj"></div>
     <h3 id="l-monto"></h3>
     <div class="datos">
+      <p class="billetera"><span class="mp">
+        <svg viewBox="0 0 24 16" aria-hidden="true"><ellipse cx="12" cy="8" rx="11.2" ry="7.2" fill="#fff"/><path d="M5.6 8.6c1.3-.5 2.2-1.6 3.4-2.3 1.1-.6 2.3-.5 3.4.1l2.6 1.5c.5.3.4 1-.2 1.1l-1.5.2.9.7c.4.3.2 1-.3 1l-.9.1.5.4c.4.3.2.9-.3 1l-1.2.1c-.6 0-1.1-.1-1.6-.4l-1.7-1-1.9.5c-.6.2-1.2-.1-1.4-.7l-.3-1c-.1-.5.1-1 .5-1.3z" fill="#00b1ea"/></svg>
+        Mercado Pago</span></p>
       <dl id="l-datos"></dl>
       <p class="pie">Wamani Turismo · San Salvador de Jujuy · Poné el número de reserva como referencia de la transferencia.</p>
     </div>

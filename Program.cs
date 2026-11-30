@@ -2801,8 +2801,9 @@ li{margin:7px 0}
 //  y lugares libres) sale de la grilla de La Combi, así que no hay nada que actualizar a
 //  mano cuando cambia un precio o se agrega una fecha.
 // ═══════════════════════════════════════════════════════════════════════
-app.MapGet("/la-combi", () => Results.Redirect("/la-combi/", permanent: true)).AllowAnonymous();
-
+// OJO: una sola ruta. "/la-combi" y "/la-combi/" son el MISMO patrón para el ruteo, así
+// que registrar las dos (como se hace con /receptivo, donde la otra es un archivo suelto
+// de wwwroot) deja dos caminos iguales y el pedido muere con un 500 de ambigüedad.
 app.MapGet("/la-combi/", (AppDbContext db) =>
 {
     var c = db.ContenidoWeb.FirstOrDefault() ?? new Wamani.Reservas.Models.ContenidoWeb();
@@ -2939,7 +2940,8 @@ app.MapPost("/web/combi-reserva", async (
         email);
 
     // Y el mail para el pasajero, con los datos para transferir.
-    var datosCuenta = "Alias: " + Wamani.Reservas.Services.CombiWeb.Alias + "\n";
+    var datosCuenta = Wamani.Reservas.Services.CombiWeb.Billetera + "\n" +
+                      "Alias: " + Wamani.Reservas.Services.CombiWeb.Alias + "\n";
     if (!string.IsNullOrWhiteSpace(Wamani.Reservas.Services.CombiWeb.Cvu))
         datosCuenta += "CVU: " + Wamani.Reservas.Services.CombiWeb.Cvu + "\n";
     if (!string.IsNullOrWhiteSpace(Wamani.Reservas.Services.CombiWeb.Titular))

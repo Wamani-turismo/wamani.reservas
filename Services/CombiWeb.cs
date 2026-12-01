@@ -226,6 +226,16 @@ public static class CombiWeb
 <link rel="icon" href="/logo/wamani-icono-192.png">
 <link rel="preload" href="/fonts/wamani-titulo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/wamani-texto-400.woff2" as="font" type="font/woff2" crossorigin>
+<!-- El mismo Analytics de la portada. Sin esto la página no existe para Google: no se
+     ve de dónde viene la gente ni cuántos llegan hasta el final, que es justo lo que
+     hay que medir cuando se le ponga plata de publicidad. -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-X04DXRSG6H"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-X04DXRSG6H');
+</script>
 <style>
 @font-face{font-family:"Wamani Titulo";src:url(/fonts/wamani-titulo.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Wamani Texto";src:url(/fonts/wamani-texto-300.woff2) format("woff2");font-weight:300;font-display:swap}
@@ -583,6 +593,13 @@ dialog ul{margin:.4rem 0;padding-left:20px}
         sb.Append("""
 
 var est = { dest:null, fecha:null, butacas:1, ref:null };
+
+/* Los pasos que importan, avisados a Analytics. Con esto se puede ver dónde se cae la
+   gente: cuántos miran un destino, cuántos llegan al formulario y cuántos reservan.
+   "reserva_combi" es el que después se marca como conversión en Google Ads. */
+function medir(evento, datos){
+  try { if (typeof gtag === 'function') gtag('event', evento, datos || {}); } catch (e) {}
+}
 function pesos(n){ return '$' + n.toLocaleString('es-AR'); }
 function cupoTexto(l){ return l > CORTE ? 'lugares disponibles' : (l === 1 ? 'queda 1 lugar' : 'quedan ' + l + ' lugares'); }
 /* EL BOTÓN "ATRÁS" DEL NAVEGADOR TIENE QUE FUNCIONAR.
@@ -652,6 +669,7 @@ function abrirDestino(id){
   est.dest = DESTINOS.filter(function(d){ return d.id == id; })[0];
   est.fecha = null;
   pintarFechas();
+  medir('ver_destino_combi', { destino: est.dest.titulo });
   ir('p-fechas');
 }
 
@@ -711,6 +729,9 @@ function abrirDatos(){
   }
   document.getElementById('d-acepto').checked = false;
   document.getElementById('d-error').hidden = true;
+  medir('empezar_datos_combi', {
+    destino: est.dest.titulo, fecha: est.fecha.txt, butacas: est.butacas
+  });
   ir('p-datos');
 }
 
@@ -776,6 +797,10 @@ async function confirmarReserva(){
 
 function mostrarListo(j){
   var total = j.total;
+  medir('reserva_combi', {
+    destino: est.dest.titulo, fecha: est.fecha.txt, butacas: est.butacas,
+    value: total, currency: 'ARS', transaction_id: j.referencia
+  });
   document.getElementById('l-resumen').textContent =
     'Reserva ' + j.referencia + ' · ' + est.dest.titulo + ' · ' + est.fecha.txt +
     ' · ' + est.butacas + ' butaca' + (est.butacas===1?'':'s');

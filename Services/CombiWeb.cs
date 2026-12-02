@@ -417,6 +417,52 @@ dialog h3{margin-top:18px;color:var(--coral)}
 dialog h3:first-of-type{margin-top:0}
 dialog ul{margin:.4rem 0;padding-left:20px}
 .vacio{background:var(--papel);border:1px solid var(--linea);border-radius:4px;padding:26px;text-align:center}
+/* ---- INFORMACIÓN DE LA EXCURSIÓN (nuevo) ---- */
+#f-info{margin-top:42px}
+#f-info .intro{font-size:1.06rem;line-height:1.65;margin:0 0 20px}
+#f-info .datos{display:flex;flex-wrap:wrap;gap:0;margin:0 0 22px;padding:0;border:0;
+  border-top:1px solid var(--linea);border-bottom:1px solid var(--linea)}
+#f-info .datos div{flex:0 0 auto;padding:10px 26px 10px 0;margin-right:26px;
+  border-right:1px solid var(--linea);display:flex;align-items:baseline;gap:9px}
+#f-info .datos div:last-child{border-right:0;margin-right:0;padding-right:0}
+#f-info .datos dt{font-family:var(--texto);font-weight:700;font-size:.74rem;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--tenue);margin:0}
+#f-info .datos dd{margin:0;font-weight:600}
+#f-info .enc-box{border:1px solid var(--linea);border-left:4px solid var(--naranja);
+  border-radius:3px;background:var(--papel);padding:16px 20px;margin:0 0 30px}
+#f-info .enc-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px}
+#f-info .enc-h .pin{width:9px;height:9px;border-radius:50%;background:var(--naranja);
+  box-shadow:0 0 0 4px rgba(223,144,62,.22);align-self:center;flex:none}
+#f-info .enc-t{font-family:var(--texto);font-weight:700;font-size:.78rem;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--tenue)}
+#f-info .enc-l{font-family:var(--texto);font-weight:700;font-size:1.06rem;letter-spacing:0;color:var(--tinta)}
+#f-info .enc-hr{font-weight:700;color:var(--coral)}
+#f-info .enc-hr:before{content:"· ";color:var(--tenue);font-weight:400}
+#f-info .enc-p{margin:8px 0 0;line-height:1.6;color:var(--tinta)}
+#f-info .kitx{font-family:var(--titulo);font-weight:400;letter-spacing:.03em;
+  font-size:1.06em;color:var(--coral)}
+#f-info h3{font-family:var(--texto);font-weight:700;font-size:1.22rem;letter-spacing:.01em;margin:0 0 14px;color:var(--tinta);display:flex;align-items:center;gap:10px}
+#f-info h3:after{content:"";flex:1;height:1px;background:var(--linea)}
+#f-info .cols{display:grid;grid-template-columns:1.35fr 1fr;gap:34px;align-items:start}
+#f-info .ruta{list-style:none;margin:0;padding:0}
+#f-info .ruta li{position:relative;padding:0 0 18px 26px;border-left:2px solid var(--linea)}
+#f-info .ruta li:last-child{border-left-color:transparent;padding-bottom:0}
+#f-info .ruta li:before{content:"";position:absolute;left:-7px;top:5px;width:12px;height:12px;
+  border-radius:50%;background:var(--crema);border:2px solid var(--naranja)}
+#f-info .ruta b{display:block;font-size:1.02rem}
+#f-info .ruta span{color:var(--tenue);line-height:1.55;display:block;margin-top:2px}
+#f-info .cierre{margin:4px 0 0 26px;color:var(--tenue);font-style:italic}
+#f-info .bloques{display:grid;gap:14px}
+#f-info .bq{background:var(--papel);border:1px solid var(--linea);border-radius:3px;padding:16px 18px}
+#f-info .bq h4{font-family:var(--texto);font-weight:700;font-size:.86rem;letter-spacing:.1em;text-transform:uppercase;margin:0 0 10px}
+#f-info .bq ul{margin:0;padding-left:18px}
+#f-info .bq li{margin-bottom:5px;line-height:1.5}
+#f-info .bq.si h4{color:var(--verde)}
+#f-info .bq.no h4{color:var(--coral)}
+#f-info .bq p{margin:0;line-height:1.55}
+#f-info .nota{margin-top:22px;padding:12px 16px;background:#fff;border:1px dashed var(--linea);
+  border-radius:3px;font-weight:600}
+@media (max-width:860px){#f-info .cols{grid-template-columns:1fr;gap:26px}}
 </style>
 </head>
 <body>
@@ -485,6 +531,7 @@ dialog ul{margin:.4rem 0;padding-left:20px}
   </div>
   <p class="eti">Fechas de salida</p>
   <div id="f-lista"></div>
+  <div id="f-info"></div>
 </div></section>
 
 <section class="pant" id="p-butacas" hidden><div class="wrap">
@@ -640,6 +687,84 @@ window.addEventListener('popstate', function (ev){
   else mostrar('p-destinos');
 });
 try { history.replaceState({ p:'p-destinos' }, '', location.pathname); } catch (e) {}
+/* ---- INFORMACIÓN DE CADA EXCURSIÓN (nuevo) ---- */
+var INFO = {
+27:{
+ intro:'Una jornada para descubrir los paisajes más impactantes de Jujuy. Desde los cerros multicolores de la Quebrada de Humahuaca hasta la inmensidad blanca de Salinas Grandes, recorremos caminos de montaña, pueblos tradicionales y miradores panorámicos de la Puna.',
+ datos:[['Duración','Aproximadamente 10 horas'],['Guía','En español']],
+ ruta:[['Tilcara','Primera parada para desayunar y realizar una pausa antes del ascenso a la Puna.'],
+  ['Purmamarca','Parada en el mirador del Cerro de los Siete Colores.'],
+  ['Cuesta de Lipán','Recorrido panorámico por uno de los caminos de montaña más imponentes del norte argentino.'],
+  ['Abra de Potrerillos (4.170 msnm)','Punto más alto del recorrido, con vistas espectaculares de la cordillera.'],
+  ['Salinas Grandes','Tiempo libre para caminar por el salar, tomar fotografías y conocer los piletones de extracción y los Ojos del Salar (sujetos a temporada y condiciones climáticas).'],
+  ['Purmamarca','Tiempo libre para almorzar, recorrer la feria artesanal o realizar la caminata opcional por el Paseo de los Colorados.']],
+ cierre:'Regreso a San Salvador de Jujuy por la tarde.',
+ si:['Traslado ida y vuelta en combi, con aire acondicionado y calefacción.','Wi-Fi a bordo.','Guía profesional en español durante todo el recorrido.','Coordinación y asistencia durante la excursión.','Seguro de pasajeros.','Paradas fotográficas en los principales miradores.','<b class="kitx">Kit de Wamani</b> para cada pasajero.'],
+ no:['Almuerzo.','Entradas a los Ojos del Salar y piletones de extracción.','Guía bilingüe (opcional, con reserva previa y costo adicional).','Gastos personales.'],
+ reco:'Llevar calzado cómodo, abrigo, protector solar, anteojos de sol, gorra o sombrero, agua y efectivo para el almuerzo y posibles entradas.',
+ nota:''
+},
+32:{
+ intro:'Una jornada para descubrir la exuberante selva de montaña de Jujuy. Viajamos desde San Salvador de Jujuy hacia las Yungas, atravesando los paisajes productivos del ramal jujeño, para recorrer dos circuitos del Parque Nacional Calilegua y conocer algunos de sus rincones más especiales: la Fuente del Jaguar, el Refugio del Tapir y el Cañón de los Loros.',
+ datos:[['Duración','Jornada completa'],['Guía','En español']],
+ ruta:[['Camino a las Yungas','Atravesamos la zona productiva del ramal jujeño, entre extensos cañaverales y paisajes característicos de la región.'],
+  ['Parque Nacional Calilegua · Primer circuito','Caminata interpretativa por senderos habilitados, acompañados por el guía de la excursión. Durante el recorrido descubrimos la flora y buscamos avistar aves y fauna autóctona.'],
+  ['Fuente del Jaguar, Refugio del Tapir y Cañón de los Loros','Visitamos estos atractivos naturales en un recorrido por el corazón de las Yungas, acompañados por un guía local de San Francisco, que nos acerca a la riqueza natural de la región.'],
+  ['San Francisco','Pausa en el pueblo para almorzar (almuerzo no incluido).'],
+  ['Parque Nacional Calilegua · Segundo circuito','Después del almuerzo regresamos al parque para realizar una segunda caminata guiada por un sendero diferente, acompañados por el guía de la excursión.']],
+ cierre:'Regreso a San Salvador de Jujuy al finalizar el recorrido.',
+ si:['Traslado ida y vuelta en combi desde San Salvador de Jujuy.','Wi-Fi a bordo.','Guía acompañante durante todo el recorrido.','Guía local de San Francisco para el circuito Fuente del Jaguar, Refugio del Tapir y Cañón de los Loros.','Coordinación y asistencia durante la excursión.','Seguro de pasajeros.','<b class="kitx">Kit de Wamani</b> para cada pasajero.'],
+ no:['Almuerzo y otras comidas.','Actividades opcionales.','Gastos personales.'],
+ reco:'Llevar calzado cerrado y cómodo para caminar, ropa liviana de manga larga, repelente, protector solar, piloto o campera impermeable liviana y gorra o sombrero. También se recomienda llevar cámara o binoculares para el avistaje de aves.',
+ nota:''
+},
+28:{
+ intro:'Una jornada para descubrir algunos de los paisajes y pueblos más emblemáticos del norte argentino. Recorremos la Quebrada de Humahuaca, entre formaciones geológicas sorprendentes, iglesias coloniales y ferias de artesanos, con el broche de oro en el Mirador del Hornocal y su impresionante Serranía de los 14 Colores.',
+ datos:[['Duración','Aproximadamente 10 horas'],['Guía','En español']],
+ ruta:[['Tilcara','Primera parada para desayunar, utilizar los servicios y realizar una pausa antes de continuar el recorrido.'],
+  ['Mesón de Yacoraite · La Pollera de la Coya','Parada fotográfica para contemplar esta particular formación geológica.'],
+  ['Uquía','Visita a la iglesia, donde se encuentran las pinturas de los Ángeles Arcabuceros, y caminata por la Quebrada de la Señorita, entre sus característicos paredones rojizos.'],
+  ['Humahuaca','Tiempo libre para almorzar, recorrer la plaza principal y visitar la feria de artesanos (almuerzo no incluido).'],
+  ['Mirador del Hornocal','Ascendemos hasta los 4.350 msnm para contemplar la imponente Serranía de los 14 Colores. Contamos con aproximadamente una hora para disfrutar del paisaje y tomar fotografías.'],
+  ['Trópico de Capricornio','Parada breve para fotografiar el hito y el reloj solar, con posibilidad de recorrer los puestos de recuerdos.']],
+ cierre:'Regreso a San Salvador de Jujuy por la tarde.',
+ si:['Traslado ida y vuelta en combi habilitada, con aire acondicionado y calefacción.','Wi-Fi a bordo.','Guía profesional en español durante todo el recorrido.','Coordinación y asistencia durante la excursión.','Seguro de pasajeros.','Paradas fotográficas en los principales miradores.','<b class="kitx">Kit de Wamani</b> para cada pasajero.'],
+ no:['Almuerzo.','Entrada al Hornocal (se abona en efectivo a la comunidad local).','Guía bilingüe (opcional, con reserva previa y costo adicional).','Gastos personales.'],
+ reco:'Llevar calzado cómodo, abrigo (en el Hornocal hace frío y viento durante todo el año), protector solar, anteojos de sol, gorra o sombrero, cámara o celular para fotografías, agua y efectivo para el almuerzo y la entrada al Hornocal.',
+ nota:'El orden de las paradas puede variar según las condiciones del día.'
+}};
+
+var ENC_LUGAR = 'Parque San Martín, San Salvador de Jujuy';
+var ENC_HORA  = '8:00 h';
+var ENC_TXT   = 'Al subir a la combi te entregamos el <b class="kitx">Kit de Wamani</b>: una botellita de agua, caramelos, snacks y un llavero de recuerdo para acompañarte durante todo el recorrido.';
+
+function pintarInfo(){
+  var c = document.getElementById('f-info');
+  if (!c) return;
+  var i = est.dest ? INFO[est.dest.id] : null;
+  if (!i){ c.innerHTML = ''; return; }
+  var html = '<p class="intro">' + i.intro + '</p><dl class="datos">';
+  for (var k=0;k<i.datos.length;k++)
+    html += '<div><dt>' + i.datos[k][0] + '</dt><dd>' + i.datos[k][1] + '</dd></div>';
+  html += '</dl>';
+  html += '<div class="enc-box"><div class="enc-h"><span class="pin" aria-hidden="true"></span>'
+        + '<span class="enc-t">Nos encontramos en</span>'
+        + '<span class="enc-l">' + ENC_LUGAR + '</span>'
+        + '<span class="enc-hr">' + ENC_HORA + '</span></div>'
+        + '<p class="enc-p">' + ENC_TXT + '</p></div>';
+  html += '<div class="cols"><div><h3>El recorrido</h3><ul class="ruta">';
+  for (var r=0;r<i.ruta.length;r++)
+    html += '<li><b>' + i.ruta[r][0] + '</b><span>' + i.ruta[r][1] + '</span></li>';
+  html += '</ul><p class="cierre">' + i.cierre + '</p></div>';
+  html += '<div class="bloques"><div class="bq si"><h4>Qué incluye</h4><ul>';
+  for (var s=0;s<i.si.length;s++) html += '<li>' + i.si[s] + '</li>';
+  html += '</ul></div><div class="bq no"><h4>No incluye</h4><ul>';
+  for (var n=0;n<i.no.length;n++) html += '<li>' + i.no[n] + '</li>';
+  html += '</ul></div><div class="bq"><h4>Recomendaciones</h4><p>' + i.reco + '</p></div></div></div>';
+  if (i.nota) html += '<p class="nota">' + i.nota + '</p>';
+  c.innerHTML = html;
+}
+
 function duda(){
   var t = 'Hola, necesito hablar con alguien de Wamani por La Combi';
   if (est.dest) t += ' a ' + est.dest.titulo;
@@ -687,6 +812,7 @@ function pintarFechas(){
       '<button class="btn chico" data-fecha="' + i + '">Elegir</button>';
     l.appendChild(row);
   });
+  pintarInfo();
 }
 
 function abrirButacas(i){

@@ -966,6 +966,25 @@ function mostrarListo(j){
     destino: est.dest.titulo, fecha: est.fecha.txt, butacas: est.butacas,
     value: total, currency: 'ARS', transaction_id: j.referencia
   });
+  /* Y ADEMAS el evento estandar de Google, "purchase".
+     Analytics solo deja marcar como evento clave los eventos que ya vio alguna vez, asi
+     que "reserva_combi" no se puede marcar hasta que entre la primera reserva. "purchase"
+     en cambio ya viene marcado de fabrica y no se puede desmarcar, y es el que entienden
+     Google Ads y los informes de ingresos. Mandamos los dos: "reserva_combi" para leer el
+     embudo en castellano, y "purchase" para que la venta cuente como conversion y con su
+     plata desde la primera. */
+  medir('purchase', {
+    transaction_id: j.referencia,
+    value: total,
+    currency: 'ARS',
+    items: [{
+      item_id: 'combi-' + est.dest.id,
+      item_name: est.dest.titulo,
+      item_category: 'La Combi',
+      price: est.dest.precio,
+      quantity: est.butacas
+    }]
+  });
   document.getElementById('l-resumen').textContent =
     'Reserva ' + j.referencia + ' · ' + est.dest.titulo + ' · ' + est.fecha.txt +
     ' · ' + est.butacas + ' butaca' + (est.butacas===1?'':'s');

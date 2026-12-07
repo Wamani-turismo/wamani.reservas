@@ -357,6 +357,17 @@ p{margin:.4rem 0}
   color:#f0d9b4;margin-bottom:7px}
 .card .precio{font-weight:700;font-size:19px}
 .card .prov{font-size:12px;opacity:.85;display:block}
+/* EL PRECIO ARRIBA A LA IZQUIERDA.
+   Antes iba abajo, chiquito y blanco sobre la foto: Analytics mostro que 7 de cada 10 se
+   iban de esta pantalla sin abrir ningun destino. Ahora va en una pastilla dorada sobre la
+   esquina, que es lo primero que se ve y se lee sobre cualquier foto (cielo, atardecer o
+   cerro colorado). Dorada y no coral, para no pelearse con el boton "Reservar". */
+.card .tag{position:absolute;top:12px;left:12px;z-index:2;display:flex;align-items:baseline;gap:7px;
+  background:var(--naranja);color:#2a211a;border-radius:999px;padding:8px 16px;
+  font-weight:700;font-size:20px;line-height:1;box-shadow:0 3px 14px rgba(26,21,16,.4)}
+.card .tag i{font-style:normal;font-weight:700;font-size:10.5px;letter-spacing:.09em;
+  text-transform:uppercase;opacity:.78}
+@media (max-width:620px){.card .tag{font-size:22px}}
 .chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
 .chip{font-size:12px;border:1px solid rgba(253,246,234,.45);border-radius:3px;padding:1px 7px;color:#fdf6ea}
 .card .ver{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;
@@ -784,10 +795,18 @@ function pintarInfo(){
   c.innerHTML = html;
 }
 
+/* A proposito el mismo nombre de evento que usa la portada ("clic_whatsapp"): ese ya esta
+   marcado como evento clave en Analytics, asi que los WhatsApp de esta pagina entran en la
+   misma cuenta y se pueden comparar con los del resto del sitio. El parametro "desde" dice
+   que salieron de aca. */
 function duda(){
   var t = 'Hola, necesito hablar con alguien de Wamani por La Combi';
   if (est.dest) t += ' a ' + est.dest.titulo;
   if (est.fecha) t += ' del ' + est.fecha.txt;
+  medir('clic_whatsapp', {
+    desde: 'combi',
+    excursion: est.dest ? est.dest.titulo : 'general'
+  });
   window.open(WA + encodeURIComponent(t + '.'), '_blank');
 }
 
@@ -799,10 +818,10 @@ DESTINOS.forEach(function(d){
   el.setAttribute('data-dest', d.id);
   el.innerHTML =
     '<img src="/web/img/combi-' + d.id + '.jpg" alt="" onerror="this.style.display=\'none\'"><div class="velo"></div>' +
+    '<span class="tag">' + pesos(d.precio) + '<i>por persona</i></span>' +
     '<div class="cuerpo">' +
       '<span class="zona">' + d.titulo + '</span>' +
       '<span class="lugar">' + d.lugar + '</span>' +
-      '<span class="precio">' + pesos(d.precio) + '</span> <span class="prov">por persona</span>' +
       '<div class="chips">' + chips + '</div>' +
       '<span class="ver">Reservar →</span>' +
     '</div>';
@@ -838,6 +857,7 @@ function abrirButacas(i){
   est.fecha = est.dest.fechas[i];
   est.butacas = 1;
   pintarButacas();
+  medir('elegir_fecha_combi', { destino: est.dest.titulo, fecha: est.fecha.txt });
   ir('p-butacas');
 }
 
@@ -978,11 +998,16 @@ document.getElementById('d-confirmar').onclick = confirmarReserva;
 /* El atajo de las agencias: el mensaje arranca siempre con "Soy una agencia de viajes",
    igual que en la portada, para poder filtrarlas en el CRM buscando esa frase. */
 document.getElementById('btn-agencia').onclick = function(){
+  medir('clic_whatsapp', { desde: 'agencia', excursion: 'agencia' });
   window.open(WA + encodeURIComponent('¡Hola! Soy una agencia de viajes, estaba viendo La Combi de Wamani y quisiera contactarme con ustedes para trabajar en conjunto.'), '_blank');
 };
 document.getElementById('wa-flota').onclick = duda;
 document.getElementById('tira-wa').onclick = duda;
-document.getElementById('ver-cond').onclick = function(e){ e.preventDefault(); document.getElementById('cond').showModal(); };
+document.getElementById('ver-cond').onclick = function(e){
+  e.preventDefault();
+  medir('ver_condiciones_combi', { destino: est.dest ? est.dest.titulo : '' });
+  document.getElementById('cond').showModal();
+};
 document.getElementById('cond-cerrar').onclick = function(){ document.getElementById('cond').close(); };
 </script>
 </body>

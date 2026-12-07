@@ -223,6 +223,25 @@ public static class CombiWeb
 <meta property="og:description" content="Salidas regulares los sábados desde San Salvador de Jujuy. Reservá tu butaca online.">
 <meta property="og:url" content="https://wamaniturismo.com/la-combi/">
 <meta property="og:site_name" content="Wamani Turismo">
+<meta property="og:locale" content="es_AR">
+<!-- LA PORTADA DEL LINK (lo que se ve al compartirlo por WhatsApp o Facebook).
+     Sin esta etiqueta, WhatsApp agarraba la primera imagen del código, que es el logo
+     del encabezado, y como el recuadro es casi cuadrado lo cortaba al medio: se leía
+     "WAMAN" y abajo asomaba la combi. Esta es una pieza hecha a propósito, de
+     1200x630, que es la medida que usan WhatsApp, Facebook e Instagram.
+     OJO: las dos redes guardan la vista previa en caché varios días. Si se cambia el
+     dibujo hay que cambiarle TAMBIÉN el nombre al archivo (og-la-combi-2.jpg y acá),
+     porque si no se sigue viendo el viejo. -->
+<meta property="og:image" content="https://wamaniturismo.com/web/img/og-la-combi.jpg">
+<meta property="og:image:secure_url" content="https://wamaniturismo.com/web/img/og-la-combi.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="La Combi de Wamani: el camino a la Quebrada de Humahuaca visto desde adentro de la combi">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="La Combi de Wamani">
+<meta name="twitter:description" content="Salidas regulares los sábados desde San Salvador de Jujuy. Reservá tu butaca online.">
+<meta name="twitter:image" content="https://wamaniturismo.com/web/img/og-la-combi.jpg">
 <link rel="icon" href="/logo/wamani-icono-192.png">
 <link rel="preload" href="/fonts/wamani-titulo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/wamani-texto-400.woff2" as="font" type="font/woff2" crossorigin>

@@ -214,6 +214,11 @@ figure.alta img{ max-height:620px; width:auto; margin:0 auto }
   padding:22px 20px 34px; text-align:center; color:var(--tinta-2); font-size:14px;
 }
 .pie a{ color:var(--tinta-2) }
+.pie .legal{
+  margin-top:14px; font-size:12.5px; line-height:1.7; opacity:.78;
+}
+.pie .legal svg{ width:12px; height:12px; vertical-align:-2px; margin-right:5px }
+.pie .legal i{ display:block; padding-left:17px; font-style:normal }
 
 /* ── El WhatsApp del final de la nota ──────────────────────────── */
 /* Va dentro del recuadro de cierre, ARRIBA de los botones de excursión.

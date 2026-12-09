@@ -224,6 +224,9 @@ a:hover{text-decoration:underline}
 footer{border-top:1px solid var(--linea); padding:30px 0 40px; text-align:center; color:var(--texto-suave); font-size:.9rem}
 footer img{height:44px; margin-bottom:14px}
 footer .datos{display:flex; flex-wrap:wrap; gap:8px 22px; justify-content:center}
+footer .pie-legal{margin-top:14px; font-size:.78rem; line-height:1.7; opacity:.75}
+footer .pie-legal svg{width:13px; height:13px; vertical-align:-2px; margin-right:5px; color:var(--dorado)}
+footer .pie-legal i{display:block; padding-left:18px; font-style:normal}
 </style>
   <!-- Google Analytics (G-X04DXRSG6H). El mismo código que la web principal, así las dos
        miden en la misma cuenta y se puede comparar cuánta gente llega por el QR de la FIT. -->
@@ -347,6 +350,10 @@ footer .datos{display:flex; flex-wrap:wrap; gap:8px 22px; justify-content:center
         <div><dt>Base de operaciones</dt><dd>San Salvador de Jujuy, Argentina</dd></div>
         <div><dt>Qué operamos</dt><dd>Excursiones de un día y travesías de 2 a 5 días en Yungas, Quebrada, Valle y Puna</dd></div>
         <div><dt>Cómo trabajamos</dt><dd>Grupos reducidos, con guías locales propios</dd></div>
+        <!-- Lo formal. Acá es donde de verdad lo buscan: la agencia que evalúa un
+             proveedor pide legajo y póliza antes que precio. -->
+        <div><dt>Registro</dt><dd>Prestador de turismo activo · Legajo PA-058-24 — Secretaría de Turismo de Jujuy (Ley 6041)</dd></div>
+        <div><dt>Seguros</dt><dd>Accidentes personales y responsabilidad civil · Evolución Seguros S.A., póliza N.º 17475</dd></div>
         <!-- El puntaje y la cantidad de opiniones salen del sistema (Web → Contenido). Los
              números van en su propio <span> a propósito: el traductor cambia textos sueltos
              buscándolos en el diccionario, así que si el número estuviera adentro de la
@@ -355,7 +362,7 @@ footer .datos{display:flex; flex-wrap:wrap; gap:8px 22px; justify-content:center
         <div><dt>Referencias</dt><dd><a href="https://www.google.com/maps?cid=3490477195889430940" target="_blank" rel="noopener"><span id="g-puntaje">5,0</span> ★ · <span id="g-cant">19</span> <span>opiniones en Google</span></a></dd></div>
         <div><dt>Sitio</dt><dd><a href="/" target="_blank" rel="noopener">wamaniturismo.com</a></dd></div>
       </dl>
-      <p class="ficha-pie">Razón social, CUIT, legajo y pólizas se envían junto con el tarifario.</p>
+      <p class="ficha-pie">Razón social y CUIT se envían junto con el tarifario.</p>
     </div>
 
     <a class="volver-arriba" href="#" onclick="volver(); return false;">← Volver</a>
@@ -373,6 +380,8 @@ footer .datos{display:flex; flex-wrap:wrap; gap:8px 22px; justify-content:center
     <div class="datos" id="pie-datos"></div>
     <div style="margin-top:10px">© <span id="anio"></span> Wamani Turismo · San Salvador de Jujuy, Argentina</div>
     <div style="margin-top:6px"><a href="/privacidad/" style="color:inherit">Política de privacidad</a></div>
+    <div class="pie-legal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 20 6v5.6c0 4.5-3.2 8.2-8 9.6-4.8-1.4-8-5.1-8-9.6V6z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></svg>Prestador de turismo activo — legajo PA-058-24, Secretaría de Turismo de Jujuy (Ley 6041).
+    <i>Seguro de accidentes personales y responsabilidad civil — Evolución Seguros S.A., póliza N.º 17475.</i></div>
   </div>
 </footer>
 

@@ -2659,6 +2659,9 @@ li{margin:7px 0}
 .btn-coral{background:var(--coral);color:#fff}
 .btn-borde{border:1px solid var(--linea);color:var(--texto)}
 .pie{border-top:1px solid var(--linea);margin-top:48px;padding-top:22px;font-size:.88rem;color:var(--texto-suave)}
+.pie-legal{margin-top:14px;font-size:.78rem;line-height:1.75;color:rgba(236,229,212,.42)}
+.pie-legal svg{width:13px;height:13px;vertical-align:-2px;margin-right:5px;color:var(--dorado)}
+.pie-legal i{display:block;padding-left:18px;font-style:normal}
 /* Las otras experiencias. En una sola columna en el celular y en dos o tres en pantallas
    grandes, sin fotos: pesan y acá lo que importa es que se vea la lista de un vistazo. */
 .otras{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:14px}
@@ -2758,6 +2761,8 @@ li{margin:7px 0}
   {{otrasBloque}}
   <p class="pie">Wamani Turismo — excursiones, trekking y travesías en Jujuy, Argentina.
   Guías locales y grupos reducidos.</p>
+  <p class="pie-legal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 20 6v5.6c0 4.5-3.2 8.2-8 9.6-4.8-1.4-8-5.1-8-9.6V6z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></svg>Prestador de turismo activo — legajo PA-058-24, Secretaría de Turismo de Jujuy (Ley 6041).
+  <i>Seguro de accidentes personales y responsabilidad civil — Evolución Seguros S.A., póliza N.º 17475.</i></p>
 </div>
 <script>
   // El mismo evento que mide la web grande, para que las consultas que salen de estas

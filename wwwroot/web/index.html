@@ -519,7 +519,8 @@ section{padding:3.4rem 0}
 
 /* El rótulo de la región: Moche Bold. La tipografía de títulos se empasta
    abajo de 40 px, y acá ninguna letra llega. */
-.mj-rot{font-weight:700;text-transform:uppercase;letter-spacing:.1em;text-anchor:middle;
+.mj-rot{font-weight:700;text-transform:uppercase;letter-spacing:.1em;
+  text-anchor:middle;dominant-baseline:central;      /* x,y = el centro de la palabra */
   pointer-events:none;font-size:17px;fill:#fff;fill-opacity:.42;
   transition:font-size .4s, fill-opacity .4s}
 .mj-rot.on{font-size:23px;fill-opacity:1}
@@ -1909,24 +1910,32 @@ document.addEventListener("keydown", function(e){
   document.getElementById("mj-molde").setAttribute("d",
     document.getElementById("mj-contorno").getAttribute("d"));
 
-  /* ── Las cuatro regiones ──────────────────────────────────────────── */
+  /* ── Las cuatro regiones ──────────────────────────────────────────────
+     lx, ly y rot son dónde va el NOMBRE de la región. No están puestos a ojo:
+     se calculó el centro de cada región YA RECORTADA contra el contorno de
+     Jujuy y se buscó el ángulo con el que la palabra entera entra adentro con
+     aire de sobra, incluso agrandada al pasar el mouse. La Quebrada va
+     inclinada porque es una cinta angosta; las otras tres van derechas. Y la
+     palabra esquiva los puntos de las experiencias, la ciudad y el cartel de
+     SALTA: por eso VALLES va abajo, que es el único lugar despejado que tiene
+     esa región. Si se mueve una frontera o un punto hay que recalcularlos. */
   const REGIONES = {
     puna:     { nombre:"Puna",     alt:"3.400 a 4.000 metros de altura", color:"#e3d2a8",
                 lema:"Salares, silencio y un cielo que no termina nunca.",
                 ter:"Llano de altura: se camina plano, pero a 3.800 metros.",
-                lx:138, ly:296, rot:0 },
+                lx:167, ly:277, rot:0 },
     quebrada: { nombre:"Quebrada", alt:"2.000 a 3.000 metros de altura", color:"#e0824c",
                 lema:"Los cerros de colores y los pueblos tradicionales.",
                 ter:"Cerros filosos y un río en el medio: subidas cortas y secas.",
-                lx:352, ly:244, rot:62 },
+                lx:320, ly:254, rot:88 },
     valles:   { nombre:"Valles",   alt:"1.200 a 1.800 metros de altura", color:"#afc67c",
                 lema:"Yala, las termas y el verde a media hora de la ciudad.",
                 ter:"Lomadas suaves, agua por todos lados.",
-                lx:404, ly:552, rot:0 },
+                lx:364, ly:543, rot:0 },
     yungas:   { nombre:"Yungas",   alt:"600 a 1.500 metros de altura",   color:"#5fb585",
                 lema:"Selva de montaña, ríos y vida por todos lados.",
                 ter:"Selva cerrada en pendiente: barro, raíces y calor.",
-                lx:470, ly:328, rot:72 }
+                lx:496, ly:464, rot:0 }
   };
 
   /* ── Dónde cae cada experiencia ───────────────────────────────────────
@@ -1934,7 +1943,19 @@ document.addEventListener("keydown", function(e){
      (/excursiones/loquesea). r2 + x2,y2 son para las travesías que cruzan de
      una región a la otra: se dibuja el punto de llegada y la línea punteada
      que los une. dias sirve para ordenar la lista y para separar las de un
-     día de las de varios.                                                */
+     día de las de varios.
+
+     PARA UBICAR UNA EXPERIENCIA NUEVA: agarrá la coordenada de Google Maps
+     (en el link son los números de atrás: !1d es la longitud y !2d la
+     latitud) y pasala a las coordenadas del mapa con
+         x = 14058.3 + 209.549 * longitud
+         y = -4773.4 - 218.70  * latitud
+     La escala sale de dos puntos que ya estaban bien: San Salvador de Jujuy
+     (375, 516) y la Finca la Fé (533, 545). Así se ubicaron el Especial La
+     Sala (Finca Carenzo, Lozano: -24.0661, -65.4143) y la ruta de Lagunas y
+     Termas, que va en el medio entre las lagunas de Yala y Termas de Reyes.
+     Si dos puntos quedan encimados se corre uno unos pocos kilómetros, y se
+     anota acá.                                                           */
   const LUGARES = [
     {id:"atardecer-en-las-salinas",        r:"puna",     dias:1, x:249, y:394},
     {id:"recorriendo-la-quebrada",         r:"quebrada", dias:1, x:365, y:305},
@@ -1944,9 +1965,9 @@ document.addEventListener("keydown", function(e){
     {id:"humahuaca-yungas",                r:"quebrada", dias:5, x:401, y:335, r2:"yungas", x2:452, y2:352},
     {id:"tilcara-calilegua",               r:"quebrada", dias:5, x:366, y:384, r2:"yungas", x2:496, y2:386},
     {id:"cascada-santuyoc-y-angosto-de-jaire", r:"valles", dias:1, x:349, y:470},
-    {id:"ruta-de-lagunas-y-termas",        r:"valles",   dias:1, x:338, y:496},
+    {id:"ruta-de-lagunas-y-termas",        r:"valles",   dias:1, x:343, y:507},
     {id:"especial-the-canuto-glamping",    r:"valles",   dias:3, x:322, y:474},
-    {id:"especial-la-sala",                r:"valles",   dias:3, x:362, y:462},
+    {id:"especial-la-sala",                r:"valles",   dias:3, x:351, y:490},
     {id:"termas-de-jordan",                r:"yungas",   dias:1, x:451, y:392},
     {id:"yungas-express",                  r:"yungas",   dias:2, x:465, y:408},
     {id:"conociendo-las-yungas",           r:"yungas",   dias:3, x:437, y:373},

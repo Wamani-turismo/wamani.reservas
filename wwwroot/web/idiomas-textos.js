@@ -19,6 +19,8 @@ window.WAMANI_IDIOMAS = {
 /* ══════════════════════════════ INGLÉS ══════════════════════════════════ */
 en: {
   bloques: {
+    /* ── Mapa interactivo de Jujuy ── */
+    "El mapa de tus aventuras en Jujuy": "The map of your <em>adventures in Jujuy</em>",
     /* -- Titulos de la portada que se reescribieron por SEO: las claves viejas
        quedaron sin usar y estos titulos se veian en castellano en los tres idiomas
        (revisado el 11/11/2026). -- */
@@ -46,6 +48,31 @@ en: {
   },
 
   textos: {
+    /* ── Mapa interactivo de Jujuy ── */
+    "Del salar al cerro de colores, y del cerro a la selva: elegí una región y mirá todo lo que tenemos ahí.": "From the salt flats to the hill of colours, and from the hill to the cloud forest: choose a region and see everything we run there.",
+    "Tocá una región del mapa y mirá todo lo que hay ahí.": "Tap a region on the map and see everything there is there.",
+    "Cuatro mundos en seis horas": "Four worlds in six hours",
+    "Jujuy no es un solo paisaje": "Jujuy is not a single landscape",
+    "En medio día de camino el paisaje cambia por completo. Elegí la región que te gustaría conocer y mirá todas nuestras propuestas.": "In half a day on the road the landscape changes completely. Choose the region you'd like to see and look through everything we offer there.",
+    "Valles": "Valleys",
+    "3.400 a 4.000 metros de altura": "3,400 to 4,000 metres above sea level",
+    "2.000 a 3.000 metros de altura": "2,000 to 3,000 metres above sea level",
+    "1.200 a 1.800 metros de altura": "1,200 to 1,800 metres above sea level",
+    "600 a 1.500 metros de altura": "600 to 1,500 metres above sea level",
+    "Salares, silencio y un cielo que no termina nunca.": "Salt flats, silence and a sky that never ends.",
+    "Los cerros de colores y los pueblos tradicionales.": "The hills of colours and the traditional villages.",
+    "Yala, las termas y el verde a media hora de la ciudad.": "Yala, the hot springs and the green half an hour from the city.",
+    "Selva de montaña, ríos y vida por todos lados.": "Mountain cloud forest, rivers and life everywhere you look.",
+    "Llano de altura: se camina plano, pero a 3.800 metros.": "High flat ground: the walking is level, but at 3,800 metres.",
+    "Cerros filosos y un río en el medio: subidas cortas y secas.": "Sharp hills with a river in between: short, dry climbs.",
+    "Lomadas suaves, agua por todos lados.": "Gentle rolling hills, water everywhere.",
+    "Selva cerrada en pendiente: barro, raíces y calor.": "Dense forest on a slope: mud, roots and heat.",
+    "Varios días": "Several days",
+    "Travesía a pie": "Trek on foot",
+    "Ver las cuatro regiones": "See the four regions",
+    "Volver a": "Back to",
+    "5 días": "5 days",
+    "Ver la guía completa": "View the full guide",
     /* -- Especial La Sala: el itinerario definitivo del folleto (11/11/2026).
        Las claves viejas (Jaire el dia 1, dos almuerzos) quedaron sin uso. -- */
     "Tres días con una casa como centro: La Sala de Yolanda, posta del Camino Real desde 1775 en Lozano. Las Lagunas de Yala y las Termas de Reyes, Purmamarca y las Salinas, y el Angosto de Jaire para cerrar, con las dos tardes de vuelta al parque con llamas, lagunas y piano.": "Three days with a house at the centre: La Sala de Yolanda, a staging post on the Camino Real since 1775 in Lozano. The Yala lagoons and the Termas de Reyes hot springs, Purmamarca and the salt flats, and the Angosto de Jaire to finish, with both afternoons back in the park among llamas, lagoons and piano music.",
@@ -745,6 +772,8 @@ en: {
 /* ══════════════════════════════ FRANCÉS ═════════════════════════════════ */
 fr: {
   bloques: {
+    /* ── Mapa interactivo de Jujuy ── */
+    "El mapa de tus aventuras en Jujuy": "La carte de vos <em>aventures à Jujuy</em>",
     /* -- Titulos de la portada que se reescribieron por SEO: las claves viejas
        quedaron sin usar y estos titulos se veian en castellano en los tres idiomas
        (revisado el 11/11/2026). -- */
@@ -772,6 +801,31 @@ fr: {
   },
 
   textos: {
+    /* ── Mapa interactivo de Jujuy ── */
+    "Del salar al cerro de colores, y del cerro a la selva: elegí una región y mirá todo lo que tenemos ahí.": "Des salines au cerro aux couleurs, et du cerro à la forêt : choisissez une région et découvrez tout ce que nous y proposons.",
+    "Tocá una región del mapa y mirá todo lo que hay ahí.": "Touchez une région de la carte et découvrez tout ce qu'il y a là-bas.",
+    "Cuatro mundos en seis horas": "Quatre mondes en six heures",
+    "Jujuy no es un solo paisaje": "Jujuy n'est pas un seul paysage",
+    "En medio día de camino el paisaje cambia por completo. Elegí la región que te gustaría conocer y mirá todas nuestras propuestas.": "En une demi-journée de route, le paysage change du tout au tout. Choisissez la région que vous aimeriez découvrir et parcourez toutes nos propositions.",
+    "Valles": "Vallées",
+    "3.400 a 4.000 metros de altura": "3 400 à 4 000 mètres d'altitude",
+    "2.000 a 3.000 metros de altura": "2 000 à 3 000 mètres d'altitude",
+    "1.200 a 1.800 metros de altura": "1 200 à 1 800 mètres d'altitude",
+    "600 a 1.500 metros de altura": "600 à 1 500 mètres d'altitude",
+    "Salares, silencio y un cielo que no termina nunca.": "Salines, silence et un ciel qui n'en finit jamais.",
+    "Los cerros de colores y los pueblos tradicionales.": "Les cerros aux couleurs et les villages traditionnels.",
+    "Yala, las termas y el verde a media hora de la ciudad.": "Yala, les thermes et le vert à une demi-heure de la ville.",
+    "Selva de montaña, ríos y vida por todos lados.": "Forêt de montagne, rivières et vie partout.",
+    "Llano de altura: se camina plano, pero a 3.800 metros.": "Plateau d'altitude : on marche à plat, mais à 3 800 mètres.",
+    "Cerros filosos y un río en el medio: subidas cortas y secas.": "Cerros acérés et une rivière au milieu : montées courtes et sèches.",
+    "Lomadas suaves, agua por todos lados.": "Collines douces, de l'eau partout.",
+    "Selva cerrada en pendiente: barro, raíces y calor.": "Forêt dense en pente : boue, racines et chaleur.",
+    "Varios días": "Plusieurs jours",
+    "Travesía a pie": "Traversée à pied",
+    "Ver las cuatro regiones": "Voir les quatre régions",
+    "Volver a": "Retour à",
+    "5 días": "5 jours",
+    "Ver la guía completa": "Voir le guide complet",
     /* -- Especial La Sala: el itinerario definitivo del folleto (11/11/2026).
        Las claves viejas (Jaire el dia 1, dos almuerzos) quedaron sin uso. -- */
     "Tres días con una casa como centro: La Sala de Yolanda, posta del Camino Real desde 1775 en Lozano. Las Lagunas de Yala y las Termas de Reyes, Purmamarca y las Salinas, y el Angosto de Jaire para cerrar, con las dos tardes de vuelta al parque con llamas, lagunas y piano.": "Trois jours avec une maison pour centre : La Sala de Yolanda, relais du Camino Real depuis 1775 à Lozano. Les lagunes de Yala et les thermes de Reyes, Purmamarca et les salines, et l'Angosto de Jaire pour finir, avec les deux après-midis de retour dans le parc, entre lamas, lagunes et piano.",
@@ -1462,6 +1516,8 @@ fr: {
 /* ════════════════════════════ PORTUGUÉS ═════════════════════════════════ */
 pt: {
   bloques: {
+    /* ── Mapa interactivo de Jujuy ── */
+    "El mapa de tus aventuras en Jujuy": "O mapa das suas <em>aventuras em Jujuy</em>",
     /* -- Titulos de la portada que se reescribieron por SEO: las claves viejas
        quedaron sin usar y estos titulos se veian en castellano en los tres idiomas
        (revisado el 11/11/2026). -- */
@@ -1489,6 +1545,31 @@ pt: {
   },
 
   textos: {
+    /* ── Mapa interactivo de Jujuy ── */
+    "Del salar al cerro de colores, y del cerro a la selva: elegí una región y mirá todo lo que tenemos ahí.": "Do salar ao cerro das cores, e do cerro à selva: escolha uma região e veja tudo o que temos ali.",
+    "Tocá una región del mapa y mirá todo lo que hay ahí.": "Toque numa região do mapa e veja tudo o que há ali.",
+    "Cuatro mundos en seis horas": "Quatro mundos em seis horas",
+    "Jujuy no es un solo paisaje": "Jujuy não é uma paisagem só",
+    "En medio día de camino el paisaje cambia por completo. Elegí la región que te gustaría conocer y mirá todas nuestras propuestas.": "Em meio dia de estrada a paisagem muda por completo. Escolha a região que gostaria de conhecer e veja todas as nossas propostas.",
+    "Valles": "Vales",
+    "3.400 a 4.000 metros de altura": "3.400 a 4.000 metros de altitude",
+    "2.000 a 3.000 metros de altura": "2.000 a 3.000 metros de altitude",
+    "1.200 a 1.800 metros de altura": "1.200 a 1.800 metros de altitude",
+    "600 a 1.500 metros de altura": "600 a 1.500 metros de altitude",
+    "Salares, silencio y un cielo que no termina nunca.": "Salares, silêncio e um céu que não termina nunca.",
+    "Los cerros de colores y los pueblos tradicionales.": "Os cerros das cores e os povoados tradicionais.",
+    "Yala, las termas y el verde a media hora de la ciudad.": "Yala, as termas e o verde a meia hora da cidade.",
+    "Selva de montaña, ríos y vida por todos lados.": "Selva de montanha, rios e vida por todo lado.",
+    "Llano de altura: se camina plano, pero a 3.800 metros.": "Planalto de altitude: caminha-se plano, mas a 3.800 metros.",
+    "Cerros filosos y un río en el medio: subidas cortas y secas.": "Cerros afiados e um rio no meio: subidas curtas e secas.",
+    "Lomadas suaves, agua por todos lados.": "Colinas suaves, água por todo lado.",
+    "Selva cerrada en pendiente: barro, raíces y calor.": "Selva fechada em declive: barro, raízes e calor.",
+    "Varios días": "Vários dias",
+    "Travesía a pie": "Travessia a pé",
+    "Ver las cuatro regiones": "Ver as quatro regiões",
+    "Volver a": "Voltar a",
+    "5 días": "5 dias",
+    "Ver la guía completa": "Ver o guia completo",
     /* -- Especial La Sala: el itinerario definitivo del folleto (11/11/2026).
        Las claves viejas (Jaire el dia 1, dos almuerzos) quedaron sin uso. -- */
     "Tres días con una casa como centro: La Sala de Yolanda, posta del Camino Real desde 1775 en Lozano. Las Lagunas de Yala y las Termas de Reyes, Purmamarca y las Salinas, y el Angosto de Jaire para cerrar, con las dos tardes de vuelta al parque con llamas, lagunas y piano.": "Três dias com uma casa como centro: La Sala de Yolanda, posta do Camino Real desde 1775, em Lozano. As lagoas de Yala e as Termas de Reyes, Purmamarca e as salinas, e o Angosto de Jaire para fechar, com as duas tardes de volta ao parque, entre lhamas, lagoas e piano.",

@@ -489,65 +489,152 @@ section{padding:3.4rem 0}
 .pista{ text-align:center;font-size:.82rem;color:var(--texto-suave);margin-top:.2rem }
 
 /* ── Mapa interactivo de Jujuy ────────────────────────────── */
+/*  CÓMO ESTÁ HECHO (importante para el que venga después)
+    El mapa no es una imagen. Lo único fijo es el contorno de la provincia
+    (el <path> del HTML). Las cuatro regiones y el relieve —las lomas apiladas
+    que le dan profundidad— se CALCULAN en el navegador con las mismas fórmulas
+    del generador de Python (WAMANI\mapas-propuesta\generador-relieve.py). Si se
+    escribieran las coordenadas una por una serían 600 KB de texto; así son 4 KB
+    de cuentas. Buscá "MAPA DE JUJUY" en el script del final.
+
+    Las clases del mapa van todas con prefijo mj- para no pisarse con el resto
+    de la página (.chip, .menu, .pista y .fila ya existen en otras secciones).  */
 .mapa-caja{
   background:var(--verde);color:#fff;border-radius:34px;
   padding:2.6rem 1.4rem;overflow:hidden;
-  background-image:radial-gradient(ellipse at bottom left, rgba(216,192,150,.12), transparent 55%);
+  background-image:radial-gradient(ellipse 90% 80% at 40% 6%, rgba(216,192,150,.13), transparent 62%);
   border:1px solid var(--linea);
 }
-.mapa-grid{display:grid;gap:1.6rem;align-items:center}
-.mapa-svg svg{width:100%;height:auto;display:block;max-width:520px;margin:0 auto}
-.mapa-svg .contorno{
-  fill:rgba(216,192,150,.07);stroke:var(--dorado);stroke-width:2;
-  stroke-linejoin:round;filter:drop-shadow(0 6px 18px rgba(0,0,0,.35));
+.mapa-grid{display:grid;gap:1.4rem}
+
+/* ── el dibujo ── */
+.mj-mapa{width:100%;height:auto;display:block;max-width:620px;margin:0 auto;overflow:visible;
+  transition:max-height .5s cubic-bezier(.4,0,.2,1)}
+.mj-mapa .contorno{fill:none;stroke:rgba(216,192,150,.55);stroke-width:1.8;
+  stroke-linejoin:round;pointer-events:none}
+.mj-ciudad{fill:#fff}
+.mj-ciudad-txt{fill:rgba(236,229,212,.72);font-size:12px;font-weight:600;letter-spacing:.04em}
+.mj-afuera{fill:#fff;fill-opacity:.26;font-size:12px;font-weight:700;letter-spacing:.16em}
+.mj-ciudad,.mj-ciudad-txt,.mj-afuera{pointer-events:none}
+
+/* El rótulo de la región: Moche Bold. La tipografía de títulos se empasta
+   abajo de 40 px, y acá ninguna letra llega. */
+.mj-rot{font-weight:700;text-transform:uppercase;letter-spacing:.1em;text-anchor:middle;
+  pointer-events:none;font-size:17px;fill:#fff;fill-opacity:.42;
+  transition:font-size .4s, fill-opacity .4s}
+.mj-rot.on{font-size:23px;fill-opacity:1}
+
+/* ── relieve apilado: cada loma tapa a la de atrás ── */
+.mj-zona{cursor:pointer}
+.mj-piso{fill:#0d1512;transition:fill-opacity .45s}
+.mj-loma{fill:var(--mj-sombra);fill-opacity:calc(.6 + var(--p) * .4);transition:fill .45s, fill-opacity .45s}
+.mj-cresta{fill:none;stroke:var(--mj-luz);stroke-width:1;stroke-linecap:round;
+  stroke-opacity:calc(.22 + var(--p) * .35);transition:stroke-opacity .45s, stroke-width .45s}
+.mj-relieve{transition:transform .45s cubic-bezier(.2,.8,.3,1)}
+.mj-mapa.hay .mj-zona:not(.on){opacity:.42}
+.mj-zona.on .mj-relieve{transform:translateY(-5px)}
+@media (min-width:860px){ .mj-zona.on .mj-relieve{filter:drop-shadow(0 10px 16px rgba(0,0,0,.6))} }
+.mj-zona.on .mj-loma{fill:var(--mj-medio);fill-opacity:calc(.5 + var(--p) * .5)}
+.mj-zona.on .mj-cresta{stroke-opacity:calc(.35 + var(--p) * .55);stroke-width:1.3}
+.mj-zona[data-r="puna"]    {--mj-sombra:#3e3626;--mj-luz:#e3d2a8;--mj-medio:#8e7c58}
+.mj-zona[data-r="quebrada"]{--mj-sombra:#452419;--mj-luz:#e0824c;--mj-medio:#8c3d23}
+.mj-zona[data-r="valles"]  {--mj-sombra:#2a3a1f;--mj-luz:#afc67c;--mj-medio:#5c7840}
+.mj-zona[data-r="yungas"]  {--mj-sombra:#17382a;--mj-luz:#5fb585;--mj-medio:#28604a}
+
+/* ── los puntos ── */
+.mj-marca{cursor:pointer}
+.mj-marca .mj-toque{pointer-events:all}
+.mj-marca .mj-aro{fill:none;stroke:#fff;stroke-opacity:.75;stroke-width:1.6;
+  transition:r .25s, stroke-opacity .3s, stroke-width .25s}
+.mj-marca .mj-centro{fill:#fff;transition:r .25s}
+.mj-marca.selecta .mj-aro{stroke:var(--dorado)}
+.mj-marca.selecta .mj-centro{fill:var(--dorado)}
+.mj-mapa.hay .mj-marca:not(.viva){opacity:.18}
+.mj-marca.elegida .mj-aro{r:12;stroke-width:2.4;stroke-opacity:1}
+.mj-marca.elegida .mj-centro{r:4.4}
+/* travesía que une dos regiones: la línea y el punto del otro extremo */
+.mj-marca .mj-ruta{fill:none;stroke-width:1.7;stroke-dasharray:3.5 5;stroke-linecap:round;
+  opacity:0;transition:opacity .35s}
+.mj-marca.elegida .mj-ruta{opacity:.9}
+.mj-marca .mj-fin{opacity:0;transition:opacity .35s}
+.mj-marca.elegida .mj-fin{opacity:1}
+
+.mj-pista{text-align:center;color:var(--texto-suave);font-size:.84rem;margin-top:.7rem}
+
+/* ── el panel de al lado ── */
+.mj-ficha{min-height:390px;display:flex;flex-direction:column;justify-content:center}
+.mj-ficha .mj-alt{font-size:.74rem;font-weight:700;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--dorado)}
+.mj-ficha h3{font-size:clamp(1.6rem,3.6vw,2.1rem);line-height:1.1;margin:.25rem 0 .5rem;color:#fff}
+.mj-ficha .mj-lema{color:var(--texto-suave);font-size:.95rem;margin-bottom:.55rem}
+.mj-ficha .mj-ter{font-size:.84rem;color:var(--texto-suave);
+  border-left:2px solid var(--linea);padding-left:.8rem;margin-bottom:1rem}
+
+/* inicio: las cuatro regiones */
+.mj-regiones{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1.1rem}
+.mj-reg{display:inline-flex;align-items:center;gap:.5rem;cursor:pointer;
+  border:1px solid var(--linea);background:transparent;color:inherit;
+  border-radius:999px;padding:.55rem 1rem;font-family:inherit;font-size:.95rem;font-weight:700;
+  transition:border-color .2s, background .2s, transform .2s}
+.mj-reg:hover{border-color:var(--dorado);background:rgba(216,192,150,.08);transform:translateY(-1px)}
+.mj-reg .mj-sw{width:11px;height:11px;border-radius:50%;flex:none}
+
+/* región abierta: saltar a otra sin volver atrás */
+.mj-saltos{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.9rem}
+.mj-salto{display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;
+  border:1px solid var(--linea);background:transparent;color:inherit;
+  border-radius:999px;padding:.34rem .8rem;font-family:inherit;font-size:.8rem;font-weight:600;
+  transition:border-color .2s, background .2s, opacity .2s}
+.mj-salto:hover{border-color:var(--dorado)}
+.mj-salto .mj-sw{width:9px;height:9px;border-radius:50%;flex:none}
+.mj-salto.aqui{opacity:.45;pointer-events:none;background:rgba(236,229,212,.06)}
+
+/* la lista de experiencias de la región */
+.mj-lista{display:flex;flex-direction:column}
+.mj-grupo{display:block;font-size:.64rem;font-weight:700;letter-spacing:.18em;
+  text-transform:uppercase;color:var(--texto-suave);opacity:.7;margin:.95rem 0 .25rem}
+.mj-lista .mj-grupo:first-child{margin-top:.2rem}
+.mj-fila{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.7rem;width:100%;
+  background:none;border:none;border-bottom:1px solid var(--linea);padding:.6rem .2rem;
+  color:inherit;font-family:inherit;font-size:.94rem;text-align:left;cursor:pointer;
+  transition:background .18s, padding-left .18s}
+.mj-fila:hover,.mj-fila.elegida{background:rgba(236,229,212,.06);padding-left:.55rem}
+.mj-fila .mj-pto{width:8px;height:8px;border-radius:50%;flex:none}
+.mj-fila .mj-du{color:var(--dorado);font-size:.76rem;font-weight:700;white-space:nowrap}
+.mj-fila.oro .mj-nm{color:var(--dorado)}
+
+/* la ficha de una experiencia */
+.mj-foto{aspect-ratio:16/9;overflow:hidden;border-radius:14px;margin-bottom:.8rem}
+.mj-foto img{width:100%;height:100%;object-fit:cover}
+.mj-chips{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.7rem}
+.mj-chip{font-size:.74rem;font-weight:700;letter-spacing:.04em;
+  border:1px solid var(--linea);border-radius:999px;padding:.26rem .8rem;color:var(--texto-suave)}
+.mj-chip.oro{border-color:var(--dorado);color:var(--dorado)}
+.mj-datos{font-size:.84rem;color:var(--dorado);font-weight:600;margin-bottom:.5rem}
+.mj-botones{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.7rem}
+.mj-volver{margin-top:1.1rem;background:none;border:none;color:var(--dorado);cursor:pointer;
+  font-family:inherit;font-size:.84rem;font-weight:700;padding:0;text-align:left}
+.mj-volver:hover{text-decoration:underline}
+
+/* ══ El mapa en el celular ═══════════════════════════════════
+   Acá no hay lugar para poner la lista al costado: el mapa se queda ARRIBA,
+   pegado (sticky) y más chico, y las experiencias de la región aparecen
+   DEBAJO. Al elegir una región el mapa se achica un poco más para que entren
+   las dos cosas en la pantalla sin tener que ir y venir.
+   El corte es 859 px, el mismo donde la página pasa a escritorio.          */
+@media (max-width:859px){
+  .mapa-grid{display:block}
+  /* El mapa NO va pegado arriba (sticky): la página entera lleva
+     overflow-x:hidden en el body y eso convierte al body en el que scrollea,
+     así que un sticky adentro se pega a destiempo. Se probó y quedaba el mapa
+     cortado contra la barra de arriba. */
+  .mj-mapa{max-width:none;max-height:58vh}
+  body.mj-abierta .mj-mapa{max-height:42vh}
+  body.mj-abierta .mj-pista{display:none}
+  .mj-ficha{min-height:0;padding-top:.6rem;scroll-margin-top:84px}
+  .mj-fila{padding-top:.8rem;padding-bottom:.8rem}
+  .mj-botones .btn{width:100%}
 }
-.mapa-svg .region{
-  fill:rgba(245,242,234,.28);font-family:"Wamani Texto",system-ui,-apple-system,"Segoe UI",sans-serif;font-weight:700;
-  font-size:15px;letter-spacing:.35em;text-transform:uppercase;pointer-events:none;
-}
-.punto{cursor:pointer}
-.punto .halo{fill:rgba(210,103,58,.35);transform-origin:center;transform-box:fill-box;animation:pulso 2s ease-out infinite}
-.punto.travesia .halo{fill:rgba(216,192,150,.35)}
-.punto .centro{fill:var(--coral);stroke:#fff;stroke-width:2;transition:.2s}
-.punto.travesia .centro{fill:var(--dorado)}
-.punto:hover .centro{stroke-width:3}
-.punto.activo .centro{stroke:var(--dorado);stroke-width:3.5;fill:#fff}
-.punto.activo.travesia .centro{stroke:var(--coral)}
-/* Wamani Selecta en el mapa: relleno oscuro con anillo dorado, como las tarjetas.
-   Además de distinguir la línea premium, ayuda a separarlas de un punto vecino. */
-.punto.selecta .halo{fill:rgba(216,192,150,.28)}
-.punto.selecta .centro{fill:#14201b;stroke:var(--dorado);stroke-width:2.5}
-.punto.selecta:hover .centro{stroke-width:3.5}
-.punto.activo.selecta .centro{fill:var(--dorado);stroke:#14201b}
-@keyframes pulso{0%{transform:scale(.6);opacity:1}80%{transform:scale(1.8);opacity:0}100%{transform:scale(1.8);opacity:0}}
-.pto-salida{fill:#fff;stroke:var(--verde);stroke-width:1.5}
-.lbl-salida{fill:rgba(245,242,234,.85);font-family:"Wamani Texto",system-ui,-apple-system,"Segoe UI",sans-serif;font-weight:600;font-size:13px}
-.mapa-leyenda{display:flex;gap:1.4rem;justify-content:center;flex-wrap:wrap;margin-top:1rem;font-size:.85rem;opacity:.9}
-.mapa-leyenda span{display:inline-flex;align-items:center;gap:.45rem}
-.mapa-leyenda i{width:12px;height:12px;border-radius:50%;display:inline-block}
-.mapa-panel{
-  background:rgba(245,242,234,.07);border:1px solid rgba(216,192,150,.25);
-  border-radius:var(--radio);overflow:hidden;min-height:340px;
-  display:flex;flex-direction:column;
-}
-.mapa-panel .mp-vacio{
-  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:.9rem;padding:2.5rem 1.5rem;text-align:center;opacity:.85;
-}
-.mapa-panel .mp-vacio img{height:44px;opacity:.9}
-.mapa-panel .mp-foto{aspect-ratio:16/9;overflow:hidden}
-.mapa-panel .mp-foto img{width:100%;height:100%;object-fit:cover}
-.mapa-panel .mp-cuerpo{padding:1.2rem 1.3rem 1.4rem;display:flex;flex-direction:column;gap:.55rem}
-.mapa-panel .mp-chip{
-  align-self:flex-start;background:rgba(210,103,58,.9);color:#fff;
-  padding:.28rem .85rem;border-radius:999px;font-size:.76rem;font-weight:700;
-}
-.mapa-panel .mp-chip.travesia{background:var(--dorado);color:var(--verde)}
-.mapa-panel .mp-chip.selecta{background:transparent;border:1px solid var(--dorado);color:var(--dorado);letter-spacing:.06em}
-.mapa-panel h3{font-size:1.35rem;color:#fff}
-.mapa-panel .mp-datos{font-size:.85rem;color:var(--dorado);font-weight:600}
-.mapa-panel p{font-size:.93rem;opacity:.85}
-.mapa-panel .mp-botones{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.5rem}
 
 /* ── Quiénes somos ────────────────────────────────────────── */
 .quienes{display:grid;gap:1.8rem;align-items:center;margin-bottom:2rem}
@@ -801,7 +888,7 @@ footer{background:#0f1714;color:#fff;margin-top:3rem;padding:2.4rem 0 1.4rem;bor
   .quienes{grid-template-columns:1.25fr .75fr}
   .integrantes{grid-template-columns:repeat(3,1fr)}
   .tarjeta{flex-basis:300px}
-  .mapa-grid{grid-template-columns:1.05fr .95fr}
+  .mapa-grid{grid-template-columns:1.3fr .9fr;align-items:center;gap:1.3rem}
   .mapa-caja{padding:3rem 2.6rem}
   .testimonios{grid-template-columns:repeat(3,1fr)}
 }
@@ -824,9 +911,8 @@ footer{background:#0f1714;color:#fff;margin-top:3rem;padding:2.4rem 0 1.4rem;bor
   .tarjeta{flex-basis:80vw;max-width:360px}
   .tarjeta .pie-tarjeta h3{font-size:1.35rem}
 
-  /* mapa: el panel de info aparece cómodo debajo */
+  /* mapa: caja más angosta (el resto del mapa en el celular está en su bloque) */
   .mapa-caja{border-radius:26px;padding:2rem 1.1rem}
-  .mapa-svg svg{max-width:400px}
 
   /* MODAL como hoja que sube desde abajo (estilo app) */
   .modal-fondo{align-items:flex-end;padding:0}
@@ -1091,60 +1177,33 @@ footer{background:#0f1714;color:#fff;margin-top:3rem;padding:2.4rem 0 1.4rem;bor
 </section>
 
 <!-- ═════════════ MAPA INTERACTIVO DE JUJUY ═════════════ -->
+<!-- El dibujo se completa solo: las regiones, el relieve y los puntos los arma
+     el script del final (buscá "MAPA DE JUJUY"). Lo único escrito a mano acá es
+     el contorno real de la provincia, que además es el molde con el que se
+     recortan las cuatro regiones para que nunca se salgan del borde. -->
 <section id="mapa" style="padding-top:.5rem">
   <div class="contenedor rev">
     <div class="mapa-caja">
       <div class="encabezado-seccion">
         <span class="mini">Explorá la provincia</span>
         <h2>El mapa de tus <em>aventuras en Jujuy</em></h2>
-        <p>Tocá cada punto y descubrí qué te espera en cada rincón de Jujuy.</p>
+        <p>Del salar al cerro de colores, y del cerro a la selva: elegí una región y mirá todo lo que tenemos ahí.</p>
       </div>
       <div class="mapa-grid">
-        <div class="mapa-svg">
-          <svg viewBox="0 0 600 604" role="img" aria-label="Mapa de Jujuy con las excursiones de Wamani">
-            <path class="contorno" d="M0.0,407.9 42.3,448.8 53.3,469.7 58.3,466.7 65.1,467.6 65.2,471.8 73.6,488.1 81.4,493.6 86.3,491.6 92.7,492.8 96.8,495.7 99.8,501.3 105.1,503.4 110.8,510.0 121.2,513.0 128.5,513.1 131.1,517.3 139.7,515.4 143.0,518.5 145.8,515.4 144.1,512.1 155.2,507.6 156.5,501.9 155.8,498.3 158.1,497.3 160.5,500.3 162.1,499.6 166.3,491.9 165.1,490.5 165.5,482.1 168.7,477.4 168.3,473.0 171.1,469.7 166.5,469.6 165.6,466.9 167.6,447.6 163.5,441.0 163.4,437.0 167.8,435.6 167.5,430.6 163.4,419.6 165.3,415.2 165.1,407.9 172.6,400.0 173.4,387.1 175.6,382.2 181.4,382.2 186.5,378.6 189.5,367.3 197.3,358.2 197.6,352.2 201.5,348.4 215.3,352.4 225.0,360.3 228.9,361.7 236.3,369.1 240.1,368.6 236.0,431.8 233.3,443.6 235.5,451.4 234.4,455.6 237.3,457.9 239.1,468.7 241.5,468.8 245.4,466.0 249.0,466.1 250.1,467.8 247.2,473.0 248.2,474.7 263.7,473.8 276.0,480.1 279.5,484.8 287.2,486.0 286.3,488.8 289.9,491.0 292.3,496.4 290.4,503.8 293.4,508.7 291.5,512.7 296.9,517.9 297.0,522.0 302.1,527.0 299.8,538.7 305.1,548.8 305.6,554.1 311.6,554.3 316.0,562.0 321.7,563.1 327.7,569.3 331.6,568.2 334.4,570.1 335.7,565.6 338.0,564.2 342.6,564.9 348.4,571.6 350.3,569.1 361.1,572.2 363.3,571.4 364.8,573.5 363.5,575.8 364.3,577.7 369.1,579.7 388.7,576.7 388.6,573.1 395.7,570.9 413.8,585.7 418.1,592.9 430.4,596.4 434.1,595.9 447.8,600.9 452.2,600.1 454.4,596.7 455.6,597.1 456.2,593.8 454.6,592.7 457.2,585.4 456.0,584.1 458.1,581.9 457.7,579.8 460.7,578.4 461.7,573.4 463.8,572.5 477.7,580.3 480.8,584.1 487.3,586.0 491.1,592.6 496.1,595.6 495.6,599.0 499.2,602.6 503.3,603.7 513.2,597.4 519.8,596.1 524.4,581.3 531.6,581.0 535.1,572.2 540.3,571.8 544.0,567.4 543.9,564.0 546.9,558.8 553.1,559.6 559.3,563.2 567.2,564.1 571.0,559.6 573.7,559.9 579.6,551.3 581.3,544.7 585.4,543.3 586.6,539.1 592.2,532.8 597.8,520.2 595.2,518.4 600.0,502.1 599.3,489.6 598.0,488.4 598.9,370.5 560.4,370.2 561.6,373.2 558.0,372.4 555.7,378.5 552.8,379.4 554.6,382.8 550.7,386.6 552.0,388.2 549.9,391.1 550.8,393.4 548.1,393.5 547.8,396.1 543.3,394.4 541.8,396.6 541.8,393.8 538.4,392.7 539.8,390.2 535.8,389.7 532.5,381.0 524.7,374.5 525.0,370.8 522.8,371.4 518.2,368.0 516.8,369.5 514.6,368.9 508.0,364.4 501.3,363.3 495.8,356.3 484.8,359.5 484.4,362.0 480.6,361.0 475.1,365.7 465.0,363.4 462.4,364.4 458.3,360.7 459.3,355.0 454.2,353.6 451.8,350.1 452.4,347.0 451.1,345.3 454.7,336.5 452.3,335.4 453.2,331.4 451.2,326.1 447.6,324.1 443.9,317.3 440.5,320.9 431.6,320.7 429.9,315.9 426.6,313.7 425.7,307.9 423.4,308.8 419.2,306.4 419.5,302.9 424.8,293.1 419.5,289.2 421.4,285.2 420.3,269.5 416.0,265.5 410.6,264.2 407.4,260.3 396.6,259.5 396.9,253.9 394.1,253.3 394.6,251.0 390.8,251.1 384.0,243.9 384.8,236.5 384.1,233.2 382.1,233.0 382.7,229.6 379.5,220.9 379.9,215.1 374.4,209.8 375.3,204.5 373.6,202.4 380.4,184.9 365.2,175.6 366.1,171.2 365.0,161.8 365.6,157.4 373.7,146.2 375.8,136.1 378.4,134.8 377.8,129.9 382.1,118.8 389.2,115.1 386.5,106.2 390.4,82.9 391.7,78.7 395.6,77.6 395.3,69.7 397.0,64.9 340.9,65.6 338.8,67.1 321.0,63.0 318.2,67.7 314.7,66.9 301.3,70.5 293.4,67.5 291.5,69.5 287.0,70.0 278.0,62.7 275.9,62.8 252.4,32.6 228.2,29.5 229.2,19.4 222.7,11.5 194.4,0.0 190.1,2.7 191.4,15.2 188.4,25.6 186.7,26.7 186.4,33.0 183.8,34.9 184.3,39.7 182.0,44.2 183.3,51.7 180.5,53.9 181.7,55.7 180.6,57.8 182.1,57.5 180.2,60.2 181.9,61.3 181.1,65.3 177.4,66.9 175.5,64.8 174.0,65.5 172.7,71.9 169.6,72.2 169.5,74.0 115.6,88.8 112.6,94.8 103.2,91.4 92.8,97.5 88.4,120.5 84.0,132.4 84.3,140.1 55.7,151.6 47.0,162.0 36.4,161.9 39.0,186.3 16.7,200.7 6.4,220.3 43.6,260.0 0.0,407.9 Z"/>
-            <text class="region" x="120" y="290">Puna</text>
-            <text class="region" x="330" y="240" transform="rotate(62 330 240)">Quebrada</text>
-            <text class="region" x="468" y="330" transform="rotate(75 468 330)">Yungas</text>
-            <circle class="pto-salida" cx="375" cy="516" r="5"/>
-            <text class="lbl-salida" x="300" y="545">San Salvador de Jujuy</text>
-            <g class="punto" data-id="atardecer-en-las-salinas" transform="translate(249,394)"><circle class="halo" r="11"/><circle class="centro" r="7"/><title>Atardecer en las Salinas</title></g>
-            <g class="punto" data-id="recorriendo-la-quebrada" transform="translate(365,305)"><circle class="halo" r="11"/><circle class="centro" r="7"/><title>Recorriendo la Quebrada</title></g>
-            <g class="punto" data-id="conociendo-la-quebrada" transform="translate(330,345)"><circle class="halo" r="11"/><circle class="centro" r="7"/><title>Conociendo la Quebrada</title></g>
-            <g class="punto" data-id="inca-cueva-express" transform="translate(340,268)"><circle class="halo" r="11"/><circle class="centro" r="7"/><title>Inca Cueva Express</title></g>
-            <g class="punto" data-id="termas-de-jordan" transform="translate(451,392)"><circle class="halo" r="11"/><circle class="centro" r="7"/><title>Termas de Jordán</title></g>
-            <g class="punto" data-id="ruta-de-lagunas-y-termas" transform="translate(338,494)"><circle class="halo" r="11"/><circle class="centro" r="7"/><title>Ruta de Lagunas y Termas</title></g>
-            <g class="punto" data-id="cascada-santuyoc-y-angosto-de-jaire" transform="translate(349,468)"><circle class="halo" r="11"/><circle class="centro" r="7"/><title>Cascada Santuyoc y Angosto de Jaire</title></g>
-            <g class="punto" data-id="conociendo-las-yungas" transform="translate(437,373)"><circle class="halo" r="11"/><circle class="centro" r="7"/><title>Conociendo las Yungas</title></g>
-            <g class="punto" data-id="yungas-express" transform="translate(465,408)"><circle class="halo" r="11"/><circle class="centro" r="7"/><title>Yungas Express</title></g>
-            <g class="punto travesia" data-id="humahuaca-yungas" transform="translate(414,335)"><circle class="halo" r="11"/><circle class="centro" r="7"/><title>Humahuaca – Yungas</title></g>
-            <g class="punto travesia" data-id="tilcara-calilegua" transform="translate(371,384)"><circle class="halo" r="11"/><circle class="centro" r="7"/><title>Tilcara – Calilegua</title></g>
-            <g class="punto travesia" data-id="iruya-nazareno" transform="translate(391,215)"><circle class="halo" r="11"/><circle class="centro" r="7"/><title>Iruya – Nazareno</title></g>
-            <!-- Wamani Selecta. La posición sale de las coordenadas reales de cada lugar,
-                 con la misma escala que el resto del mapa. Las dos primeras están corridas
-                 unos pocos kilómetros para que no se pisen con el punto de al lado. -->
-            <!-- Canuto: -23,9646 -65,4632 · Ecolodge: -24,1417 -65,2925 · Finca: -24,3184 -64,5455 -->
-            <g class="punto selecta" data-id="especial-ecolodge-de-la-selva" transform="translate(396,498)"><circle class="halo" r="11"/><circle class="centro" r="7"/><title>Especial Ecolodge de la Selva</title></g>
-            <g class="punto selecta" data-id="especial-the-canuto-glamping" transform="translate(320,470)"><circle class="halo" r="11"/><circle class="centro" r="7"/><title>Especial The Canuto Glamping</title></g>
-            <!-- La Sala: Lozano, -24,0834 -65,4032. El lugar exacto cae a 10 px del punto
-                 de las Lagunas de Yala y se pisarían, así que va 2 km al sudeste, sobre la
-                 traza de la Ruta 9, que es la que une Lozano con la ciudad. -->
-            <g class="punto selecta" data-id="especial-la-sala" transform="translate(357,487)"><circle class="halo" r="11"/><circle class="centro" r="7"/><title>Especial La Sala</title></g>
-            <g class="punto selecta" data-id="especial-finca-la-fe" transform="translate(533,545)"><circle class="halo" r="11"/><circle class="centro" r="7"/><title>Especial Finca la Fé</title></g>
+        <div class="mj-col">
+          <svg class="mj-mapa" id="mj-svg" viewBox="0 0 600 604" role="img" aria-label="Mapa de Jujuy con las cuatro regiones y las excursiones de Wamani">
+            <defs><clipPath id="mj-recorte"><path id="mj-molde" d=""/></clipPath></defs>
+            <g id="mj-zonas" clip-path="url(#mj-recorte)"></g>
+            <path class="contorno" id="mj-contorno" d="M0.0,407.9 42.3,448.8 53.3,469.7 58.3,466.7 65.1,467.6 65.2,471.8 73.6,488.1 81.4,493.6 86.3,491.6 92.7,492.8 96.8,495.7 99.8,501.3 105.1,503.4 110.8,510.0 121.2,513.0 128.5,513.1 131.1,517.3 139.7,515.4 143.0,518.5 145.8,515.4 144.1,512.1 155.2,507.6 156.5,501.9 155.8,498.3 158.1,497.3 160.5,500.3 162.1,499.6 166.3,491.9 165.1,490.5 165.5,482.1 168.7,477.4 168.3,473.0 171.1,469.7 166.5,469.6 165.6,466.9 167.6,447.6 163.5,441.0 163.4,437.0 167.8,435.6 167.5,430.6 163.4,419.6 165.3,415.2 165.1,407.9 172.6,400.0 173.4,387.1 175.6,382.2 181.4,382.2 186.5,378.6 189.5,367.3 197.3,358.2 197.6,352.2 201.5,348.4 215.3,352.4 225.0,360.3 228.9,361.7 236.3,369.1 240.1,368.6 236.0,431.8 233.3,443.6 235.5,451.4 234.4,455.6 237.3,457.9 239.1,468.7 241.5,468.8 245.4,466.0 249.0,466.1 250.1,467.8 247.2,473.0 248.2,474.7 263.7,473.8 276.0,480.1 279.5,484.8 287.2,486.0 286.3,488.8 289.9,491.0 292.3,496.4 290.4,503.8 293.4,508.7 291.5,512.7 296.9,517.9 297.0,522.0 302.1,527.0 299.8,538.7 305.1,548.8 305.6,554.1 311.6,554.3 316.0,562.0 321.7,563.1 327.7,569.3 331.6,568.2 334.4,570.1 335.7,565.6 338.0,564.2 342.6,564.9 348.4,571.6 350.3,569.1 361.1,572.2 363.3,571.4 364.8,573.5 363.5,575.8 364.3,577.7 369.1,579.7 388.7,576.7 388.6,573.1 395.7,570.9 413.8,585.7 418.1,592.9 430.4,596.4 434.1,595.9 447.8,600.9 452.2,600.1 454.4,596.7 455.6,597.1 456.2,593.8 454.6,592.7 457.2,585.4 456.0,584.1 458.1,581.9 457.7,579.8 460.7,578.4 461.7,573.4 463.8,572.5 477.7,580.3 480.8,584.1 487.3,586.0 491.1,592.6 496.1,595.6 495.6,599.0 499.2,602.6 503.3,603.7 513.2,597.4 519.8,596.1 524.4,581.3 531.6,581.0 535.1,572.2 540.3,571.8 544.0,567.4 543.9,564.0 546.9,558.8 553.1,559.6 559.3,563.2 567.2,564.1 571.0,559.6 573.7,559.9 579.6,551.3 581.3,544.7 585.4,543.3 586.6,539.1 592.2,532.8 597.8,520.2 595.2,518.4 600.0,502.1 599.3,489.6 598.0,488.4 598.9,370.5 560.4,370.2 561.6,373.2 558.0,372.4 555.7,378.5 552.8,379.4 554.6,382.8 550.7,386.6 552.0,388.2 549.9,391.1 550.8,393.4 548.1,393.5 547.8,396.1 543.3,394.4 541.8,396.6 541.8,393.8 538.4,392.7 539.8,390.2 535.8,389.7 532.5,381.0 524.7,374.5 525.0,370.8 522.8,371.4 518.2,368.0 516.8,369.5 514.6,368.9 508.0,364.4 501.3,363.3 495.8,356.3 484.8,359.5 484.4,362.0 480.6,361.0 475.1,365.7 465.0,363.4 462.4,364.4 458.3,360.7 459.3,355.0 454.2,353.6 451.8,350.1 452.4,347.0 451.1,345.3 454.7,336.5 452.3,335.4 453.2,331.4 451.2,326.1 447.6,324.1 443.9,317.3 440.5,320.9 431.6,320.7 429.9,315.9 426.6,313.7 425.7,307.9 423.4,308.8 419.2,306.4 419.5,302.9 424.8,293.1 419.5,289.2 421.4,285.2 420.3,269.5 416.0,265.5 410.6,264.2 407.4,260.3 396.6,259.5 396.9,253.9 394.1,253.3 394.6,251.0 390.8,251.1 384.0,243.9 384.8,236.5 384.1,233.2 382.1,233.0 382.7,229.6 379.5,220.9 379.9,215.1 374.4,209.8 375.3,204.5 373.6,202.4 380.4,184.9 365.2,175.6 366.1,171.2 365.0,161.8 365.6,157.4 373.7,146.2 375.8,136.1 378.4,134.8 377.8,129.9 382.1,118.8 389.2,115.1 386.5,106.2 390.4,82.9 391.7,78.7 395.6,77.6 395.3,69.7 397.0,64.9 340.9,65.6 338.8,67.1 321.0,63.0 318.2,67.7 314.7,66.9 301.3,70.5 293.4,67.5 291.5,69.5 287.0,70.0 278.0,62.7 275.9,62.8 252.4,32.6 228.2,29.5 229.2,19.4 222.7,11.5 194.4,0.0 190.1,2.7 191.4,15.2 188.4,25.6 186.7,26.7 186.4,33.0 183.8,34.9 184.3,39.7 182.0,44.2 183.3,51.7 180.5,53.9 181.7,55.7 180.6,57.8 182.1,57.5 180.2,60.2 181.9,61.3 181.1,65.3 177.4,66.9 175.5,64.8 174.0,65.5 172.7,71.9 169.6,72.2 169.5,74.0 115.6,88.8 112.6,94.8 103.2,91.4 92.8,97.5 88.4,120.5 84.0,132.4 84.3,140.1 55.7,151.6 47.0,162.0 36.4,161.9 39.0,186.3 16.7,200.7 6.4,220.3 43.6,260.0 0.0,407.9 Z"/>
+            <g id="mj-rotulos"></g>
+            <g id="mj-marcas"></g>
+            <text class="mj-afuera" x="430" y="196">SALTA</text>
+            <circle class="mj-ciudad" cx="375" cy="516" r="3.6"/>
+            <text class="mj-ciudad-txt" x="386" y="513">San Salvador de Jujuy</text>
           </svg>
-          <div class="mapa-leyenda">
-            <span><i style="background:var(--coral)"></i> Excursión de un día</span>
-            <span><i style="background:var(--dorado)"></i> Travesía</span>
-            <span><i style="background:#14201b;border:2px solid var(--dorado)"></i> ✦ Wamani Selecta</span>
-            <span><i style="background:#fff"></i> Salida: S. S. de Jujuy</span>
-          </div>
+          <p class="mj-pista">Tocá una región del mapa y mirá todo lo que hay ahí.</p>
         </div>
-        <div class="mapa-panel" id="mapa-panel">
-          <div class="mp-vacio">
-            <img src="/web/img/montana.png" alt="">
-            <p><b>Tocá un punto del mapa</b><br>y acá vas a ver toda la info de esa aventura.</p>
-          </div>
-        </div>
+        <div class="mj-ficha" id="mj-ficha"></div>
       </div>
     </div>
   </div>
@@ -1809,30 +1868,365 @@ document.addEventListener("keydown", function(e){
   if (e.key === "ArrowRight") moverGaleria(1);
 });
 
-/* ═══ Mapa: panel lateral (usa los mismos datos de GUIAS) ═══ */
-const panelMapa = document.getElementById("mapa-panel");
-document.querySelectorAll(".punto").forEach(function(p){
-  // Si no hay una excursión activa para este punto, no lo mostramos
-  if (!GUIAS[p.dataset.id]) { p.style.display = "none"; return; }
-  p.addEventListener("click", function(){
-    const g = GUIAS[p.dataset.id];
-    if (!g) return;
-    document.querySelectorAll(".punto.activo").forEach(a => a.classList.remove("activo"));
-    p.classList.add("activo");
-    panelMapa.innerHTML =
-      '<div class="mp-foto"><img src="' + g.img + '" alt="' + g.n + '" loading="lazy" decoding="async"></div>' +
-      '<div class="mp-cuerpo">' +
-        '<span class="mp-chip' + (g.t ? " travesia" : "") + '">' + g.chip + '</span>' +
-        (g.sel ? '<span class="mp-chip selecta">✦ Wamani Selecta</span>' : '') +
-        '<h3>' + g.n + '</h3>' +
-        '<div class="mp-datos">' + g.datos.join(" · ") + '</div>' +
-        '<p>' + g.resumen + '</p>' +
-        '<div class="mp-botones">' +
-          '<button class="btn btn-coral btn-chico" onclick="abrirGuia(\'' + p.dataset.id + '\')">📖 Ver guía completa</button>' +
-        '</div>' +
-      '</div>';
+/* ═══════════════════════════════════════════════════════════════════════
+   MAPA DE JUJUY  ·  cuatro regiones con relieve y las experiencias de cada una
+   ───────────────────────────────────────────────────────────────────────
+   CÓMO FUNCIONA (importante para el que venga después)
+
+   1. Nada de esto es una imagen. El contorno de la provincia está escrito en
+      el HTML; las cuatro regiones y el relieve (las lomas apiladas que dan la
+      sensación de profundidad) se CALCULAN acá con las mismas fórmulas del
+      generador de Python (WAMANI\mapas-propuesta\generador-relieve.py).
+      Escribir las coordenadas una por una serían 600 KB de texto: son 4 KB
+      de cuentas. Si alguna vez hay que retocar la forma de una región, se
+      mueven los puntos de las fronteras (B1a, B1b, B2, B3, B4) y listo.
+
+   2. Cada región es un polígono grande RECORTADO contra el contorno real
+      (clipPath). Por eso el borde de afuera siempre coincide con la provincia
+      y ninguna frontera entre regiones queda recta.
+
+   3. Lo único que se escribe a mano por experiencia es dónde cae en el mapa
+      (LUGARES: región y coordenadas). El nombre, la foto, la duración y el
+      resumen salen del sistema (GUIAS), así que lo que se edita en el panel
+      aparece acá solo. Una experiencia que no está publicada no se dibuja.
+
+   4. Las tres reglas de la interacción, que son lo que se pidió:
+        · pasar el mouse por una región la ilumina SIEMPRE, abierta o no;
+        · tocar un punto abre TODA la región (no la excursión suelta), con esa
+          experiencia marcada en la lista;
+        · volver a tocar una región la muestra entera otra vez, desde cero.
+   ═══════════════════════════════════════════════════════════════════════ */
+(function(){
+  const svg = document.getElementById("mj-svg");
+  if (!svg || typeof GUIAS === "undefined") return;
+  const NS = "http://www.w3.org/2000/svg";
+  const gZonas = document.getElementById("mj-zonas");
+  const gRot   = document.getElementById("mj-rotulos");
+  const gMarca = document.getElementById("mj-marcas");
+  const ficha  = document.getElementById("mj-ficha");
+
+  // el contorno es además el molde con el que se recortan las regiones
+  document.getElementById("mj-molde").setAttribute("d",
+    document.getElementById("mj-contorno").getAttribute("d"));
+
+  /* ── Las cuatro regiones ──────────────────────────────────────────── */
+  const REGIONES = {
+    puna:     { nombre:"Puna",     alt:"3.400 a 4.000 metros de altura", color:"#e3d2a8",
+                lema:"Salares, silencio y un cielo que no termina nunca.",
+                ter:"Llano de altura: se camina plano, pero a 3.800 metros.",
+                lx:138, ly:296, rot:0 },
+    quebrada: { nombre:"Quebrada", alt:"2.000 a 3.000 metros de altura", color:"#e0824c",
+                lema:"Los cerros de colores y los pueblos tradicionales.",
+                ter:"Cerros filosos y un río en el medio: subidas cortas y secas.",
+                lx:352, ly:244, rot:62 },
+    valles:   { nombre:"Valles",   alt:"1.200 a 1.800 metros de altura", color:"#afc67c",
+                lema:"Yala, las termas y el verde a media hora de la ciudad.",
+                ter:"Lomadas suaves, agua por todos lados.",
+                lx:404, ly:552, rot:0 },
+    yungas:   { nombre:"Yungas",   alt:"600 a 1.500 metros de altura",   color:"#5fb585",
+                lema:"Selva de montaña, ríos y vida por todos lados.",
+                ter:"Selva cerrada en pendiente: barro, raíces y calor.",
+                lx:470, ly:328, rot:72 }
+  };
+
+  /* ── Dónde cae cada experiencia ───────────────────────────────────────
+     La clave es la misma con la que el sistema publica la ficha
+     (/excursiones/loquesea). r2 + x2,y2 son para las travesías que cruzan de
+     una región a la otra: se dibuja el punto de llegada y la línea punteada
+     que los une. dias sirve para ordenar la lista y para separar las de un
+     día de las de varios.                                                */
+  const LUGARES = [
+    {id:"atardecer-en-las-salinas",        r:"puna",     dias:1, x:249, y:394},
+    {id:"recorriendo-la-quebrada",         r:"quebrada", dias:1, x:365, y:305},
+    {id:"inca-cueva-express",              r:"quebrada", dias:2, x:383, y:252},
+    {id:"conociendo-la-quebrada",          r:"quebrada", dias:3, x:347, y:277},
+    {id:"iruya-nazareno",                  r:"quebrada", dias:5, x:409, y:200},
+    {id:"humahuaca-yungas",                r:"quebrada", dias:5, x:401, y:335, r2:"yungas", x2:452, y2:352},
+    {id:"tilcara-calilegua",               r:"quebrada", dias:5, x:366, y:384, r2:"yungas", x2:496, y2:386},
+    {id:"cascada-santuyoc-y-angosto-de-jaire", r:"valles", dias:1, x:349, y:470},
+    {id:"ruta-de-lagunas-y-termas",        r:"valles",   dias:1, x:338, y:496},
+    {id:"especial-the-canuto-glamping",    r:"valles",   dias:3, x:322, y:474},
+    {id:"especial-la-sala",                r:"valles",   dias:3, x:362, y:462},
+    {id:"termas-de-jordan",                r:"yungas",   dias:1, x:451, y:392},
+    {id:"yungas-express",                  r:"yungas",   dias:2, x:465, y:408},
+    {id:"conociendo-las-yungas",           r:"yungas",   dias:3, x:437, y:373},
+    {id:"especial-ecolodge-de-la-selva",   r:"yungas",   dias:3, x:437, y:508},
+    {id:"especial-finca-la-fe",            r:"yungas",   dias:4, x:533, y:545}
+  ];
+
+  /* ── Las fronteras, a mano, siguiendo la geografía ──────────────────── */
+  const B1a=[[272,-40],[286,35],[266,96],[289,154],[306,212],[292,268],[313,322],[297,378],[316,428],[309,452]];
+  const B1b=[[309,452],[323,498],[310,546],[327,660]];
+  const B2 =[[452,-40],[439,42],[423,102],[438,162],[419,218],[434,272],[407,322],[419,372],[398,428],[396,448]];
+  const B3 =[[309,452],[331,436],[354,452],[375,432],[396,448]];
+  const B4 =[[396,448],[415,482],[404,518],[430,552],[438,594],[461,660]];
+  const al = n => Math.round(n*10)/10;
+
+  // Catmull-Rom pasado a bezier: puntos sueltos → curva suave
+  function suave(p, cerrar){
+    const ult=p[p.length-1], e=[p[0]].concat(p,[ult,ult]);
+    let d="M "+al(p[0][0])+","+al(p[0][1]);
+    for(let i=1;i<e.length-2;i++){
+      const a=e[i-1], b=e[i], c=e[i+1], f=e[i+2];
+      d+=" C "+al(b[0]+(c[0]-a[0])/6)+","+al(b[1]+(c[1]-a[1])/6)
+        +" "+al(c[0]-(f[0]-b[0])/6)+","+al(c[1]-(f[1]-b[1])/6)
+        +" "+al(c[0])+","+al(c[1]);
+    }
+    return d+(cerrar?" Z":"");
+  }
+  const rev = a => a.slice().reverse();
+  const POLI = {
+    puna:     suave([[-70,-40]].concat(B1a, B1b.slice(1), [[-70,660]]), true),
+    quebrada: suave(B1a.concat(B3.slice(1), rev(B2).slice(1)), true),
+    valles:   suave(B3.concat(B4.slice(1), [[327,660]], rev(B1b).slice(1)), true),
+    yungas:   suave(B2.concat(B4.slice(1), [[700,660],[700,-40]]), true)
+  };
+
+  /* ── El relieve: lomas cerradas, cada una tapa a la de atrás ──────────
+     Eso es lo que da profundidad de verdad; las líneas sueltas no la dan.
+     Y el color de una región encendida sale de las crestas: con menos lomas
+     se apaga, así que se dibujan las mismas en el celular que en la compu. */
+  const TERRENO = {
+    puna:     {amp:6,  frec:.010, paso:21, s:11},  // mesa de altura
+    quebrada: {amp:21, frec:.029, paso:15, s:23},  // cerros filosos
+    valles:   {amp:12, frec:.017, paso:17, s:37},  // lomadas
+    yungas:   {amp:16, frec:.023, paso:12, s:53}   // selva apretada
+  };
+  function lomas(t){
+    const out=[], paso=t.paso;
+    let fila=0;
+    for(let y=-30; y<660; y+=paso, fila++){
+      const pts=[];
+      for(let x=-60; x<=720; x+=18){
+        pts.push([x, y + t.amp*Math.sin(x*t.frec+t.s+fila*.5)
+                     + t.amp*.55*Math.sin(x*t.frec*2.3+t.s*1.7+fila*.9)
+                     + t.amp*.30*Math.sin(x*t.frec*4.1+t.s*2.9-fila*.4)]);
+      }
+      out.push(suave(pts,false));
+    }
+    return out;
+  }
+
+  /* ── Dibujar las regiones ─────────────────────────────────────────── */
+  Object.keys(REGIONES).forEach(function(k){
+    const R=REGIONES[k];
+    const g=document.createElementNS(NS,"g");
+    g.setAttribute("class","mj-zona"); g.dataset.r=k;
+    const cr=lomas(TERRENO[k]), N=cr.length;
+    let s='<defs><clipPath id="mj-cl-'+k+'"><path d="'+POLI[k]+'"/></clipPath></defs>'
+        + '<path class="mj-piso" d="'+POLI[k]+'"/>'
+        + '<g clip-path="url(#mj-cl-'+k+')" class="mj-relieve">';
+    cr.forEach(function(c,i){
+      const p=(N>1 ? i/(N-1) : 1).toFixed(3);   // 0 = lejos · 1 = cerca
+      s+='<path class="mj-loma" d="'+c+' L 720,700 L -60,700 Z" style="--p:'+p+'"/>'
+       + '<path class="mj-cresta" d="'+c+'" style="--p:'+p+'"/>';
+    });
+    g.innerHTML=s+'</g>';
+    gZonas.appendChild(g);
+    g.addEventListener("mouseenter", function(){ pintar([k]); });
+    g.addEventListener("mouseleave", comoEstaba);
+    g.addEventListener("click", function(){ abrirRegion(k); });
+
+    const t=document.createElementNS(NS,"text");
+    t.setAttribute("class","mj-rot"); t.dataset.r=k;
+    t.setAttribute("x",R.lx); t.setAttribute("y",R.ly);
+    if(R.rot) t.setAttribute("transform","rotate("+R.rot+" "+R.lx+" "+R.ly+")");
+    t.textContent=R.nombre;
+    gRot.appendChild(t);
   });
-});
+
+  /* ── Los datos de cada experiencia salen del sistema ──────────────── */
+  function clave(id){
+    if (GUIAS[id]) return id;
+    const ks=Object.keys(GUIAS);
+    for (let i=0;i<ks.length;i++) if (GUIAS[ks[i]].w===id) return ks[i];
+    return null;
+  }
+  function guia(id){ const k=clave(id); return k ? GUIAS[k] : null; }
+  // sólo las que están publicadas
+  const LISTA = LUGARES.filter(function(L){ return !!guia(L.id); });
+  const lugar = id => LISTA.filter(L => L.id===id)[0];
+  const zonasDe = L => L.r2 ? [L.r,L.r2] : [L.r];
+
+  const ETIQUETA = {dia:"Excursión de un día", varios:"Varios días",
+                    travesia:"Travesía a pie", selecta:"Wamani Selecta"};
+  const ORDEN_T  = {dia:0, varios:1, travesia:2, selecta:3};
+  function tipo(L){
+    const g=guia(L.id);
+    return g.sel ? "selecta" : (g.t ? "travesia" : (L.dias>1 ? "varios" : "dia"));
+  }
+  function color(L){ return tipo(L)==="selecta" ? "var(--dorado)" : REGIONES[L.r].color; }
+  // la duración, tal como está cargada en el panel. "Travesía · 5 días" se
+  // muestra como "5 días": que es travesía ya lo dice el título del grupo.
+  function duracion(L){ return (guia(L.id).chip||"").replace(/^Traves[ií]a\s*·\s*/,""); }
+  function deZona(k){
+    return LISTA.filter(L => L.r===k || L.r2===k)
+                .sort((a,b) => (ORDEN_T[tipo(a)]-ORDEN_T[tipo(b)]) || (a.dias-b.dias));
+  }
+
+  /* ── Los puntos ───────────────────────────────────────────────────── */
+  LISTA.forEach(function(L){
+    const g=document.createElementNS(NS,"g");
+    g.setAttribute("class","mj-marca"+(tipo(L)==="selecta"?" selecta":""));
+    g.dataset.r=zonasDe(L).join(" "); g.dataset.id=L.id;
+    const c=color(L);
+    g.innerHTML=(L.x2
+        ? '<path class="mj-ruta" style="stroke:'+c+'" d="M'+L.x+','+L.y+' Q'
+            +((L.x+L.x2)/2)+','+(Math.min(L.y,L.y2)-26)+' '+L.x2+','+L.y2+'"/>'
+         +'<circle class="mj-fin mj-aro" cx="'+L.x2+'" cy="'+L.y2+'" r="8"/>'
+         +'<circle class="mj-fin mj-centro" cx="'+L.x2+'" cy="'+L.y2+'" r="3.2"/>' : '')
+      + '<circle class="mj-toque" cx="'+L.x+'" cy="'+L.y+'" r="13" fill="transparent"/>'
+      + '<circle class="mj-aro" cx="'+L.x+'" cy="'+L.y+'" r="8"/>'
+      + '<circle class="mj-centro" cx="'+L.x+'" cy="'+L.y+'" r="3.2"/>'
+      + '<title>'+guia(L.id).n+'</title>';
+    gMarca.appendChild(g);
+    g.addEventListener("mouseenter", function(){ pintar(zonasDe(L)); marcar(L.id); });
+    g.addEventListener("mouseleave", comoEstaba);
+    // Tocar un punto abre TODA la región, con esta experiencia marcada.
+    g.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      abrirRegion(zonasDe(L).indexOf(abierta)>=0 ? abierta : L.r, L.id);
+    });
+  });
+
+  /* ── Encendido y apagado ──────────────────────────────────────────── */
+  let abierta = null;   // la región que se está mirando
+  let viendo  = null;   // la experiencia cuya ficha está abierta
+
+  function pintar(ks){
+    ks = ks || [];
+    svg.classList.toggle("hay", ks.length>0);
+    svg.querySelectorAll(".mj-zona").forEach(function(z){
+      z.classList.toggle("on", ks.indexOf(z.dataset.r)>=0); });
+    svg.querySelectorAll(".mj-rot").forEach(function(t){
+      t.classList.toggle("on", ks.indexOf(t.dataset.r)>=0); });
+    svg.querySelectorAll(".mj-marca").forEach(function(m){
+      m.classList.toggle("viva", m.dataset.r.split(" ").some(r => ks.indexOf(r)>=0)); });
+  }
+  function marcar(id){
+    svg.querySelectorAll(".mj-marca").forEach(function(m){
+      m.classList.toggle("elegida", m.dataset.id===id); });
+    ficha.querySelectorAll(".mj-fila").forEach(function(f){
+      f.classList.toggle("elegida", f.dataset.id===id); });
+  }
+  // volver a lo que corresponde al estado actual (se usa al salir del mouse)
+  function comoEstaba(){
+    pintar(viendo ? zonasDe(lugar(viendo)) : (abierta ? [abierta] : []));
+    marcar(viendo);
+  }
+  svg.addEventListener("mouseleave", comoEstaba);
+
+  /* ── Pantalla 1: elegir región ────────────────────────────────────── */
+  function inicio(){
+    abierta=null; viendo=null;
+    document.body.classList.remove("mj-abierta");
+    pintar([]); marcar(null);
+    ficha.innerHTML =
+      '<span class="mj-alt">Cuatro mundos en seis horas</span>'
+      + '<h3>Jujuy no es un solo paisaje</h3>'
+      + '<p class="mj-lema">En medio día de camino el paisaje cambia por completo. '
+      + 'Elegí la región que te gustaría conocer y mirá todas nuestras propuestas.</p>'
+      + '<div class="mj-regiones">'
+      + Object.keys(REGIONES).map(function(k){
+          return '<button type="button" class="mj-reg" data-r="'+k+'">'
+               + '<span class="mj-sw" style="background:'+REGIONES[k].color+'"></span>'
+               + REGIONES[k].nombre + '</button>'; }).join("")
+      + '</div>';
+    ficha.querySelectorAll(".mj-reg").forEach(function(b){
+      b.addEventListener("mouseenter", function(){ pintar([b.dataset.r]); });
+      b.addEventListener("mouseleave", comoEstaba);
+      b.addEventListener("click", function(){ abrirRegion(b.dataset.r); });
+    });
+  }
+
+  /* ── Pantalla 2: toda la región ───────────────────────────────────────
+     Se arma SIEMPRE de cero: volver a tocar una región la muestra entera
+     otra vez, nunca la última experiencia que se había mirado.           */
+  function abrirRegion(k, resaltar){
+    abierta=k; viendo=null;
+    document.body.classList.add("mj-abierta");
+    pintar([k]);
+    const R=REGIONES[k], ex=deZona(k);
+    ficha.innerHTML =
+      '<div class="mj-saltos">'
+      + Object.keys(REGIONES).map(function(z){
+          return '<button type="button" class="mj-salto'+(z===k?" aqui":"")+'" data-r="'+z+'">'
+               + '<span class="mj-sw" style="background:'+REGIONES[z].color+'"></span>'
+               + REGIONES[z].nombre + '</button>'; }).join("")
+      + '</div>'
+      + '<span class="mj-alt">'+R.alt+'</span>'
+      + '<h3 style="color:'+R.color+'">'+R.nombre+'</h3>'
+      + '<p class="mj-lema">'+R.lema+'</p>'
+      + '<p class="mj-ter">'+R.ter+'</p>'
+      + '<div class="mj-lista">'
+      + ex.map(function(L,i){
+          const t=tipo(L), g=guia(L.id);
+          return ((i===0 || tipo(ex[i-1])!==t) ? '<span class="mj-grupo">'+ETIQUETA[t]+'</span>' : '')
+               + '<button type="button" class="mj-fila'+(t==="selecta"?" oro":"")+'" data-id="'+L.id+'">'
+               + '<span class="mj-pto" style="background:'+color(L)+'"></span>'
+               + '<span class="mj-nm">'+g.n+'</span>'
+               + '<span class="mj-du">'+duracion(L)+'</span></button>'; }).join("")
+      + '</div>'
+      + '<button type="button" class="mj-volver">← Ver las cuatro regiones</button>';
+    ficha.querySelectorAll(".mj-fila").forEach(function(b){
+      const L=lugar(b.dataset.id);
+      b.addEventListener("mouseenter", function(){ pintar(zonasDe(L)); marcar(L.id); });
+      b.addEventListener("mouseleave", comoEstaba);
+      b.addEventListener("click", function(){ verExperiencia(L.id); });
+    });
+    ficha.querySelectorAll(".mj-salto").forEach(function(b){
+      b.addEventListener("mouseenter", function(){ pintar([b.dataset.r]); });
+      b.addEventListener("mouseleave", comoEstaba);
+      b.addEventListener("click", function(){ abrirRegion(b.dataset.r); });
+    });
+    ficha.querySelector(".mj-volver").addEventListener("click", inicio);
+    marcar(resaltar || null);
+    acercar();
+  }
+
+  /* ── Pantalla 3: una experiencia ──────────────────────────────────── */
+  function verExperiencia(id){
+    const L=lugar(id), g=guia(id), zs=zonasDe(L);
+    const vuelta = zs.indexOf(abierta)>=0 ? abierta : L.r;
+    abierta=vuelta; viendo=id;
+    pintar(zs); marcar(id);
+    const R=REGIONES[vuelta], t=tipo(L);
+    const msg="¡Hola! Me interesa "+g.n+". ¿Me pasan fechas y precio?";
+    ficha.innerHTML =
+      '<span class="mj-alt">'+(zs.length>1
+          ? zs.map(z => REGIONES[z].nombre).join(" + ")
+          : R.nombre+" · "+R.alt)+'</span>'
+      + '<h3 style="color:'+(t==="selecta"?"var(--dorado)":R.color)+'">'+g.n+'</h3>'
+      + (g.img ? '<div class="mj-foto"><img src="'+g.img+'" alt="'+g.n+'" loading="lazy" decoding="async"></div>' : '')
+      + '<div class="mj-chips"><span class="mj-chip'+(t==="selecta"?" oro":"")+'">'+ETIQUETA[t]+'</span>'
+      + '<span class="mj-chip">'+duracion(L)+'</span></div>'
+      + (g.datos && g.datos.length ? '<div class="mj-datos">'+g.datos.slice(0,2).join(" · ")+'</div>' : '')
+      + '<p class="mj-lema">'+(g.resumen||"")+'</p>'
+      + '<div class="mj-botones">'
+      +   '<button type="button" class="btn btn-coral btn-chico mj-ver">📖 Ver la guía completa</button>'
+      +   '<a class="btn btn-borde btn-chico" target="_blank" rel="noopener" href="https://wa.me/'
+      +     NUMERO_WHATSAPP+'?text='+encodeURIComponent(msg)+'">💬 Consultar por WhatsApp</a>'
+      + '</div>'
+      + '<button type="button" class="mj-volver">← Volver a <b>'+R.nombre+'</b></button>';
+    ficha.querySelector(".mj-ver").addEventListener("click", function(){ abrirGuia(clave(id)); });
+    ficha.querySelector(".mj-volver").addEventListener("click", function(){ abrirRegion(vuelta); });
+    acercar();
+  }
+
+  /* ── En el celular, que la lista se vea al tocar ──────────────────── */
+  let primera=true;
+  function acercar(){
+    if (window.matchMedia("(min-width:860px)").matches) return;
+    const r=ficha.getBoundingClientRect();
+    // sólo se mueve la página si lo que se acaba de abrir no se ve: si quedó
+    // muy abajo, o si quedó arriba de todo tapado por la barra
+    if (r.top > window.innerHeight*.78 || r.top < 70)
+      ficha.scrollIntoView({behavior: primera ? "auto" : "smooth", block:"start"});
+    primera=false;
+  }
+
+  inicio();
+})();
 
 /* ═══ WhatsApp en todos los botones .wsp ═══ */
 document.querySelectorAll(".wsp").forEach(function(el){

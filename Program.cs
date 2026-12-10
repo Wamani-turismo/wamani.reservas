@@ -2019,7 +2019,7 @@ app.MapGet("/web/contenido.js", (AppDbContext db) =>
     var exc = db.ExcursionesWeb.Where(e => e.Activa).OrderBy(e => e.Orden).ToList()
         .Select(e => new
         {
-            clave = e.Clave, n = NombreWeb(e.Clave, e.Nombre), chip = e.Chip, t = e.EsTravesia, sel = e.EsSelecta, c = e.Color, img = e.Foto,
+            clave = e.Clave, n = NombreWeb(e.Clave, e.Nombre), chip = e.Chip, t = e.EsTravesia, sel = e.EsSelecta, c = e.Color, img = FotoTarjetaWeb(e.Clave, e.Foto),
             // galería: la foto principal primero y después las adicionales (sin repetir)
             fotos = new[] { e.Foto }.Concat(Lineas(e.Fotos)).Where(f => !string.IsNullOrWhiteSpace(f)).Distinct().ToArray(),
             resumen = ResumenWeb(e.Clave, e.Resumen), epoca = CambiaPorEpoca(e.Clave), datos = Lineas(e.Datos), itinerario = Lineas(e.Itinerario),
@@ -2094,8 +2094,13 @@ static bool CambiaPorEpoca(string clave)
 // puede ser la pileta de las Termas de Jordan, porque de diciembre a mayo no se
 // visita. Va una foto de la region. Es SOLO la tapa de esta ficha: la tarjeta
 // del mapa y la foto que Lautaro carga en el panel no se tocan.
+// La usan las dos: la tapa de la ficha (con la carpeta adelante) y la tarjeta
+// del mapa (que arma la ruta sola, por eso va el nombre pelado).
 static string FotoWeb(string clave, string foto)
     => clave == "termas-de-jordan" ? "/web/img/yungas-portada.jpg" : foto;
+
+static string FotoTarjetaWeb(string clave, string foto)
+    => clave == "termas-de-jordan" ? "yungas-portada.jpg" : foto;
 
 app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext ctx) =>
 {
@@ -2630,7 +2635,7 @@ a{color:var(--dorado)}
 /* ENTERA, nunca recortada. Antes tenía un alto fijo con object-fit:cover y se
    comía la mitad de la foto. Ahora manda la foto: ocupa todo el ancho y el alto
    sale solo. */
-.tapa img{display:block;width:100%;height:auto;max-height:76vh;object-fit:contain}
+.tapa img{display:block;width:100%;height:auto}
 /* La foto de cada epoca, entera y a todo el ancho como todas. El tope de alto es
    para las verticales: a todo el ancho taparian la pantalla entera. Con contain
    se la ve COMPLETA sobre el fondo oscuro, nunca recortada; a una apaisada este

@@ -2019,7 +2019,7 @@ app.MapGet("/web/contenido.js", (AppDbContext db) =>
     var exc = db.ExcursionesWeb.Where(e => e.Activa).OrderBy(e => e.Orden).ToList()
         .Select(e => new
         {
-            clave = e.Clave, n = e.Nombre, chip = e.Chip, t = e.EsTravesia, sel = e.EsSelecta, c = e.Color, img = e.Foto,
+            clave = e.Clave, n = NombreWeb(e.Clave, e.Nombre), chip = e.Chip, t = e.EsTravesia, sel = e.EsSelecta, c = e.Color, img = e.Foto,
             // galería: la foto principal primero y después las adicionales (sin repetir)
             fotos = new[] { e.Foto }.Concat(Lineas(e.Fotos)).Where(f => !string.IsNullOrWhiteSpace(f)).Distinct().ToArray(),
             resumen = e.Resumen, datos = Lineas(e.Datos), itinerario = Lineas(e.Itinerario),
@@ -2063,6 +2063,16 @@ app.MapGet("/web/contenido.js", (AppDbContext db) =>
 //  NO reemplazan a la web: son la puerta de entrada desde el buscador. El visitante
 //  lee, y de ahí va a WhatsApp o a la web completa.
 // ═══════════════════════════════════════════════════════════════════════
+// En la web publica la excursion de un dia se muestra como "Las Yungas" y no
+// como "Termas de Jordan": de diciembre a mayo las termas cierran y el
+// recorrido pasa a la Fuente del Jaguar, el Refugio del Tapir y el Cañon de
+// los Loros, asi que la ficha no puede llamarse como una sola parada.
+// OJO: esto es SOLO el rotulo de la web. En el sistema de reservas, en el
+// operativo y en la base la excursion sigue llamandose igual, para no tocar
+// las salidas ya cargadas.
+static string NombreWeb(string clave, string nombre)
+    => clave == "termas-de-jordan" ? "Las Yungas" : nombre;
+
 app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext ctx) =>
 {
     var e = db.ExcursionesWeb.FirstOrDefault(x => x.Activa && x.Clave == clave);
@@ -2277,6 +2287,11 @@ app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext c
     var durTxt = (e.Chip ?? "").Replace("Travesía · ", "").Replace("Travesía", "").Trim();
     if (durTxt.Length == 0) durTxt = esTrav ? "varios días" : "un día";
     durTxt = char.ToLower(durTxt[0]) + durTxt.Substring(1);
+    // El resumen de la de un dia habla de la region y no de las termas, por lo
+    // mismo que el nombre. Solo en castellano: las traducciones siguen su curso.
+    if (clave == "termas-de-jordan" && idioma == "es")
+        resumen = "La selva de montaña de Jujuy en un solo día: nuboselva, ríos de agua clara y senderos entre vegetación cerrada, a dos horas de San Salvador de Jujuy. El recorrido cambia según la época del año: elegí abajo cuándo viajás.";
+
     var subtitulo = (esTrav ? "Travesía" : "Excursión") + " de " + durTxt +
         " en " + zona + ", Argentina";
     // Subtítulos escritos a mano, uno por experiencia. Un texto propio por página
@@ -2305,7 +2320,7 @@ app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext c
         ["especial-la-sala"]                   = "Escapada de 3 días en una casona histórica de Lozano, Jujuy",
     };
     if (subManual.TryGetValue(e.Clave ?? "", out var subPropio)) subtitulo = subPropio;
-    var nomSpan      = " <span class=\"h2-nom\">" + Esc(e.Nombre) + "</span>";
+    var nomSpan      = " <span class=\"h2-nom\">" + Esc(NombreWeb(clave, e.Nombre)) + "</span>";
     var h2Itinerario = "Itinerario de " + art + nomSpan;
 
     // --- Las tres de las Yungas cambian de circuito segun la epoca del año ---
@@ -2433,7 +2448,7 @@ app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext c
     // Los enlaces a las demás, armados acá afuera para no complicar el texto de la página.
     var otrasHtml = string.Concat(otras.Select(o =>
         "<a class=\"otra\" href=\"/excursiones/" + Uri.EscapeDataString(o.Clave) + "\">" +
-        "<span class=\"otra-n\">" + Esc(o.Nombre) + "</span>" +
+        "<span class=\"otra-n\">" + Esc(NombreWeb(o.Clave, o.Nombre)) + "</span>" +
         "<span class=\"otra-c\">" + Esc(o.Chip) + "</span></a>"));
     var otrasBloque = otras.Count == 0 ? "" :
         "<h2>" + Esc(h2Otras) + "</h2><div class=\"otras\">" + otrasHtml + "</div>";
@@ -2776,7 +2791,7 @@ li{margin:7px 0}
 {{tapa}}
 <div class="envoltorio">
   <span class="chip">{{Esc(e.Chip)}}</span>
-  <h1><span class="h1-nom">{{Esc(e.Nombre)}}</span><span class="h1-sub">{{Esc(subtitulo)}}</span></h1>
+  <h1><span class="h1-nom">{{Esc(NombreWeb(clave, e.Nombre))}}</span><span class="h1-sub">{{Esc(subtitulo)}}</span></h1>
   <p class="resumen">{{Esc(resumen)}}</p>
   <div class="datos">{{chips}}</div>
   {{itinerarioBloque}}

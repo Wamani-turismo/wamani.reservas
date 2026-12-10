@@ -3028,6 +3028,16 @@ app.MapGet("/sitemap.xml", (AppDbContext db, IWebHostEnvironment env) =>
     sb.AppendLine("    <priority>0.9</priority>");
     sb.AppendLine("  </url>");
 
+    // La pagina de las Yungas (wwwroot/yungas) es estatica igual que la de
+    // arriba y tambien existe solo en castellano. Agrupa las excursiones de la
+    // region y cambia las tres primeras segun la epoca del ano.
+    sb.AppendLine("  <url>");
+    sb.AppendLine($"    <loc>{baseUrl}/yungas/</loc>");
+    sb.AppendLine($"    <lastmod>{hoy}</lastmod>");
+    sb.AppendLine("    <changefreq>monthly</changefreq>");
+    sb.AppendLine("    <priority>0.9</priority>");
+    sb.AppendLine("  </url>");
+
     // La política de privacidad. Prioridad baja: no la buscamos posicionar, pero tiene que
     // estar indexada porque es la dirección que piden Meta y Google para los formularios.
     sb.AppendLine("  <url>");

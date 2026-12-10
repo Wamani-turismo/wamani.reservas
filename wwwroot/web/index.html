@@ -612,6 +612,11 @@ section{padding:3.4rem 0}
   border:1px solid var(--linea);border-radius:999px;padding:.26rem .8rem;color:var(--texto-suave)}
 .mj-chip.oro{border-color:var(--dorado);color:var(--dorado)}
 .mj-datos{font-size:.94rem;color:var(--dorado);font-weight:600;margin-bottom:.5rem}
+/* Aviso de epoca: lo llevan las excursiones cuyo recorrido cambia segun el mes
+   (hoy las tres de las Yungas, porque de diciembre a mayo cierran las Termas de
+   Jordan). No dice que algo no se hace: dice que hay que elegir cuando viaja. */
+.mj-epoca{font-size:.89rem;line-height:1.35;color:#F3E6C6;background:rgba(201,162,39,.15);
+  border-left:3px solid var(--dorado);border-radius:8px;padding:.5rem .7rem;margin:0 0 .6rem}
 .mj-botones{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.7rem}
 .mj-volver{margin-top:1.1rem;background:none;border:none;color:var(--dorado);cursor:pointer;
   font-family:inherit;font-size:.92rem;font-weight:700;padding:0;text-align:left}
@@ -1578,7 +1583,7 @@ let GUIAS = {
     incluye:["Traslado ida y vuelta desde San Salvador de Jujuy", "Todos los traslados durante los tres días", "Dos noches en La Sala, con desayuno", "Dos almuerzos: día 2 en Purmamarca y día 3 en La Sala", "Dos cenas en la mesa larga de La Sala", "Guía de Wamani para todas las actividades", "Snacks y refrigerio durante los traslados", "Seguro para pasajeros y asistencia permanente", "Botiquín de primeros auxilios y coordinación única de principio a fin"],
     llevar:"Calzado cómodo para caminatas, campera rompeviento y abrigo (la Puna es fría aun en verano), ropa cómoda y muda de recambio, gorro para el sol, anteojos de sol y protector solar, mochila pequeña y recipiente para agua, elementos de higiene personal, binoculares si te interesan las aves del parque y traje de baño en temporada de pileta. No están incluidas las bebidas de los almuerzos y las cenas; el almuerzo del día 1 se resuelve en el recorrido de Jaire y Yala." },
   "jordan": { w:"termas-de-jordan", n:"Las Yungas", chip:"Día completo", img:"/web/img/termas-jordan-1.webp", c:"58,110,90",
-    resumen:"La nuboselva de Jujuy en un solo día: senderos entre vegetación cerrada, ríos de agua clara y aire húmedo. El recorrido cambia según la época del año.",
+    resumen:"Día completo en las Yungas, la selva de montaña de Jujuy. Traslado ida y vuelta, entrada, guía local y seguro. Grupos chicos y todo resuelto.", epoca:true,
     datos:["🕐 14-16 hs","🚌 Salida 5:00 · SSJ","👥 2 a 12 (grupos más grandes, consultar) · Dif. moderada/alta"],
     itinerario:["Traslado a San Francisco, puerta del Parque Nacional Calilegua (3:30 hs)","Trekking de 5-6 hs por selva, ríos y montaña","Tiempo libre en las piscinas termales turquesas","Almuerzo y paseo por San Francisco","Regreso en horas de la noche"],
     incluye:["Traslado ida y vuelta","Entrada a la excursión","Guía toda la jornada","Snacks y refrigerios","Asistencia permanente"],
@@ -1595,13 +1600,13 @@ let GUIAS = {
     itinerario:["Camino de montaña por Yala, Lozano y León (RP 29)","Angosto de Jaire: cañón de helechos, arroyos y cascadas","Caminata a la Cascada Santuyoc (80 m)","Almuerzo regional en Canuto Glamping (incluido)","Regreso 17-18 hs"],
     incluye:["Traslado ida y vuelta","Guía y caminatas guiadas","Almuerzo (sin bebida)","Snacks y botiquín"],
     llevar:"Calzado de trekking, ropa liviana + abrigo, protector y agua." },
-  "yungas": { w:"conociendo-las-yungas", n:"Conociendo las Yungas", chip:"Travesía · 3 días", t:true, img:"/web/img/yungas-1.webp", c:"47,95,80",
+  "yungas": { epoca:true, w:"conociendo-las-yungas", n:"Conociendo las Yungas", chip:"Travesía · 3 días", t:true, img:"/web/img/yungas-1.webp", c:"47,95,80",
     resumen:"Tres días en el corazón de la selva: cuevas, termas turquesas y rincones que casi nadie conoce.",
     datos:["🗓️ 3 días / 2 noches","🚌 Salida 8:00 · SSJ","👥 2 a 10 personas","🥾 Dificultad moderada/alta"],
     itinerario:["Día 1 · Llegada a San Francisco y trekking a las Cuevas del Toro","Día 2 · Trekking a las Termas del Jordán (5-6 hs, la joya de la travesía)","Día 3 · Fuente del Jaguar, Refugio del Tapir y Cañón de los Loros"],
     incluye:["Traslado ida y vuelta","2 noches de hospedaje en San Francisco","Desayunos y cenas (media pensión)","Guía local, entrada a las termas, snacks y botiquín"],
     llevar:"2 calzados de trekking, traje de baño, repelente y mochila chica. Almuerzos y bebidas no incluidos." },
-  "yungas-express": { w:"yungas-express", n:"Yungas Express", chip:"Travesía · 2 días", t:true, img:"/web/img/yungas-express-1.webp", c:"104,138,74",
+  "yungas-express": { epoca:true, w:"yungas-express", n:"Yungas Express", chip:"Travesía · 2 días", t:true, img:"/web/img/yungas-express-1.webp", c:"104,138,74",
     resumen:"La versión intensa de la selva: senderos, cena gourmet y las termas turquesas, todo en un fin de semana.",
     datos:["🗓️ 2 días / 1 noche","🚌 Salida 8:00 · SSJ","👥 2 a 10 personas","🥾 Dificultad moderada/alta"],
     itinerario:["Día 1 · Refugio del Tapir, Fuente del Jaguar y Cañón de los Loros + cena gourmet en El Puesto","Día 2 · Trekking a las Termas del Jordán (5-6 hs) y regreso"],
@@ -1645,7 +1650,7 @@ if (D && D.excursiones && D.excursiones.length){
     // tenga siempre de dónde sacarla, venga del sistema o del respaldo de más arriba.
     GUIAS[e.clave] = { w:e.clave, n:e.n, chip:e.chip, t:e.t, sel:e.sel, c:e.c, img:"/web/img/"+e.img,
       fotos:(e.fotos && e.fotos.length ? e.fotos : [e.img]).map(function(f){ return "/web/img/"+f; }),
-      resumen:e.resumen, datos:e.datos, itinerario:e.itinerario, incluye:e.incluye, llevar:e.llevar };
+      resumen:e.resumen, epoca:e.epoca, datos:e.datos, itinerario:e.itinerario, incluye:e.incluye, llevar:e.llevar };
     ORDEN.push(e.clave);
   });
 }
@@ -2288,13 +2293,22 @@ document.addEventListener("keydown", function(e){
       + '<span class="mj-chip">'+duracion(L)+'</span></div>'
       + (g.datos && g.datos.length ? '<div class="mj-datos">'+g.datos.slice(0,2).join(" · ")+'</div>' : '')
       + '<p class="mj-lema">'+(g.resumen||"")+'</p>'
+      + (g.epoca ? '<p class="mj-epoca">La actividad depende de la época del año. En la info completa elegís cuándo viajás y ves el recorrido que te toca.</p>' : '')
       + '<div class="mj-botones">'
-      +   '<button type="button" class="btn btn-coral btn-chico mj-ver">📖 Ver la guía completa</button>'
+      /* Antes este boton abria la ventanita con la guia, y de ahi habia que
+         apretar OTRA VEZ "Ver la info completa" para llegar a la ficha: dos
+         pasos para lo mismo. Ahora va derecho a la ficha. La ventanita sigue
+         existiendo para el carrusel de arriba y para lo que todavia no tiene
+         ficha propia (sin g.w). */
+      +   (g.w
+            ? '<a class="btn btn-coral btn-chico" href="/excursiones/'+encodeURIComponent(g.w)+'">📖 Ver la info completa</a>'
+            : '<button type="button" class="btn btn-coral btn-chico mj-ver">📖 Ver la guía completa</button>')
       +   '<a class="btn btn-borde btn-chico" target="_blank" rel="noopener" href="https://wa.me/'
       +     NUMERO_WHATSAPP+'?text='+encodeURIComponent(msg)+'">💬 Consultar por WhatsApp</a>'
       + '</div>'
       + '<button type="button" class="mj-volver">← Volver a <b>'+R.nombre+'</b></button>';
-    ficha.querySelector(".mj-ver").addEventListener("click", function(){ abrirGuia(clave(id)); });
+    const btnVer = ficha.querySelector(".mj-ver");
+    if (btnVer) btnVer.addEventListener("click", function(){ abrirGuia(clave(id)); });
     ficha.querySelector(".mj-volver").addEventListener("click", function(){ abrirRegion(vuelta); });
     acercar();
   }

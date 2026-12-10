@@ -2022,7 +2022,7 @@ app.MapGet("/web/contenido.js", (AppDbContext db) =>
             clave = e.Clave, n = NombreWeb(e.Clave, e.Nombre), chip = e.Chip, t = e.EsTravesia, sel = e.EsSelecta, c = e.Color, img = e.Foto,
             // galería: la foto principal primero y después las adicionales (sin repetir)
             fotos = new[] { e.Foto }.Concat(Lineas(e.Fotos)).Where(f => !string.IsNullOrWhiteSpace(f)).Distinct().ToArray(),
-            resumen = e.Resumen, datos = Lineas(e.Datos), itinerario = Lineas(e.Itinerario),
+            resumen = ResumenWeb(e.Clave, e.Resumen), epoca = CambiaPorEpoca(e.Clave), datos = Lineas(e.Datos), itinerario = Lineas(e.Itinerario),
             incluye = Lineas(e.Incluye), llevar = e.Llevar
         });
     var test = db.TestimoniosWeb.Where(t => t.Activo).OrderBy(t => t.Orden).ToList()
@@ -2072,6 +2072,23 @@ app.MapGet("/web/contenido.js", (AppDbContext db) =>
 // las salidas ya cargadas.
 static string NombreWeb(string clave, string nombre)
     => clave == "termas-de-jordan" ? "Las Yungas" : nombre;
+
+// Mismo motivo: el resumen que carga Lautaro en el panel nombra las termas, y
+// de diciembre a mayo no se visitan. En la web la de un dia se presenta por la
+// region. Es SOLO el texto de la tarjeta y de la ficha: en el panel y en el
+// sistema el resumen sigue siendo el que el escribio.
+// Este es el unico lugar donde vive ese texto: lo usan la tarjeta del mapa y
+// la ficha. Si hay que cambiarlo, se cambia aca y listo.
+static string ResumenWeb(string clave, string resumen)
+    => clave == "termas-de-jordan"
+        ? "Día completo en las Yungas, la selva de montaña de Jujuy. Traslado ida y vuelta, entrada, guía local y seguro. Grupos chicos y todo resuelto."
+        : resumen;
+
+// Las tres de las Yungas cambian de recorrido segun el mes. La tarjeta del mapa
+// lo avisa para que nadie llegue a la ficha esperando algo que esa fecha no se
+// hace. Si manana le pasa lo mismo a otra excursion, se agrega aca.
+static bool CambiaPorEpoca(string clave)
+    => clave is "termas-de-jordan" or "yungas-express" or "conociendo-las-yungas";
 
 app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext ctx) =>
 {
@@ -2289,8 +2306,7 @@ app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext c
     durTxt = char.ToLower(durTxt[0]) + durTxt.Substring(1);
     // El resumen de la de un dia habla de la region y no de las termas, por lo
     // mismo que el nombre. Solo en castellano: las traducciones siguen su curso.
-    if (clave == "termas-de-jordan" && idioma == "es")
-        resumen = "La selva de montaña de Jujuy en un solo día: nuboselva, ríos de agua clara y senderos entre vegetación cerrada, a dos horas de San Salvador de Jujuy. El recorrido cambia según la época del año: elegí abajo cuándo viajás.";
+    if (idioma == "es") resumen = ResumenWeb(clave, resumen);
 
     var subtitulo = (esTrav ? "Travesía" : "Excursión") + " de " + durTxt +
         " en " + zona + ", Argentina";
@@ -2338,10 +2354,18 @@ app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext c
         "conociendo-las-yungas" => string.Join("\n", new[]{ "Día 1 · Salida 8:00 hacia San Francisco por la Ruta Provincial 83, con snacks en el camino.", "Día 1 · Fuente del Jaguar, Refugio del Tapir y Cañón de los Loros. De 3 a 4 horas de trekking, dificultad moderada.", "Día 1 · Almuerzo, check-in y tarde libre. Cena regional incluida en el puesto.", "Día 2 · Mirador de la Cruz y Toma de Agua por la mañana.", "Día 2 · 15:30 · Cueva del Toro, alrededor de 3 horas con guía local. Cena incluida.", "Día 3 · Parque Nacional Calilegua: Nuestra Selva, Somos Selva, Seres Fantásticos y Bosque del Cielo. 2 h 15 de caminatas.", "Día 3 · Regreso a San Salvador de Jujuy, con llegada alrededor de las 19:30." }),
         _ => ""
     };
+    // Se puede compartir la ficha ya abierta en una epoca:
+    //   /excursiones/termas-de-jordan?epoca=humeda
+    // Sirve para contestarle a alguien que ya dijo cuando viaja. El canonical
+    // sigue apuntando a la direccion limpia, asi que para Google es UNA sola
+    // pagina y no dos, y no se parte el posicionamiento.
+    var epocaQ = ctx.Request.Query["epoca"].ToString();
+    var epocaPedida = (epocaQ == "humeda" || epocaQ == "seca") ? epocaQ : "";
+
     var itinSeco = string.IsNullOrWhiteSpace(e.ItinerarioLargo) ? e.Itinerario : e.ItinerarioLargo;
     var itinerarioBloque = string.IsNullOrWhiteSpace(itinHumedo)
         ? Bloque(h2Itinerario, Items(itinSeco))
-        : "<div class=\"epocas\">"
+        : "<div class=\"epocas\" data-inicial=\"" + epocaPedida + "\">"
         + "<p class=\"epocas-tit\">¿Cuándo viajás?</p>"
         + "<div class=\"epocas-pills\">"
         + "<button type=\"button\" class=\"ep\" data-ep=\"seca\">Mayo a diciembre<small>Época seca</small></button>"
@@ -2861,9 +2885,12 @@ li{margin:7px 0}
     history.replaceState(null,'','#'+t);
   }
   pills.forEach(function(b){ b.onclick=function(){ poner(b.dataset.ep); }; });
+  var cont=document.querySelector('.epocas');
+  var pedida=cont ? (cont.getAttribute('data-inicial')||'') : '';
   var h=(location.hash||'').replace('#','');
+  var elegida=pedida || ((h==='humeda'||h==='seca') ? h : '');
   var m=new Date().getMonth();
-  poner(h==='humeda'||h==='seca' ? h : ((m>=11||m<=3) ? 'humeda' : 'seca'));
+  poner(elegida || ((m>=11||m<=3) ? 'humeda' : 'seca'));
 })();
 </script>
 </body>
@@ -3102,15 +3129,6 @@ app.MapGet("/sitemap.xml", (AppDbContext db, IWebHostEnvironment env) =>
     sb.AppendLine("    <priority>0.9</priority>");
     sb.AppendLine("  </url>");
 
-    // La pagina de las Yungas (wwwroot/yungas) es estatica igual que la de
-    // arriba y tambien existe solo en castellano. Agrupa las excursiones de la
-    // region y cambia las tres primeras segun la epoca del ano.
-    sb.AppendLine("  <url>");
-    sb.AppendLine($"    <loc>{baseUrl}/yungas/</loc>");
-    sb.AppendLine($"    <lastmod>{hoy}</lastmod>");
-    sb.AppendLine("    <changefreq>monthly</changefreq>");
-    sb.AppendLine("    <priority>0.9</priority>");
-    sb.AppendLine("  </url>");
 
     // La política de privacidad. Prioridad baja: no la buscamos posicionar, pero tiene que
     // estar indexada porque es la dirección que piden Meta y Google para los formularios.

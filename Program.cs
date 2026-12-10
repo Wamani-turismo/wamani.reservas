@@ -2335,7 +2335,7 @@ app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext c
         ["recorriendo-la-quebrada"]            = "Excursión de día completo por la Quebrada de Humahuaca, Jujuy",
         ["conociendo-la-quebrada"]             = "Excursión de 3 días por la Quebrada de Humahuaca y la Puna",
         ["inca-cueva-express"]                 = "Excursión de 2 días a las pinturas rupestres de Inca Cueva, Jujuy",
-        ["termas-de-jordan"]                   = "Excursión de día completo a las Termas del Río Jordán, Jujuy",
+        ["termas-de-jordan"]                   = "Excursión de día completo a las Yungas de Jujuy",
         ["ruta-de-lagunas-y-termas"]           = "Excursión de día completo a las Lagunas de Yala y Termas de Reyes",
         ["humahuaca-yungas"]                   = "Travesía de 5 días de la Quebrada de Humahuaca a las Yungas",
         ["atardecer-en-las-salinas"]           = "Excursión de día completo a las Salinas Grandes y la Quebrada",

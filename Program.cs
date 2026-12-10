@@ -2307,6 +2307,34 @@ app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext c
     if (subManual.TryGetValue(e.Clave ?? "", out var subPropio)) subtitulo = subPropio;
     var nomSpan      = " <span class=\"h2-nom\">" + Esc(e.Nombre) + "</span>";
     var h2Itinerario = "Itinerario de " + art + nomSpan;
+
+    // --- Las tres de las Yungas cambian de circuito segun la epoca del año ---
+    // De mayo a diciembre funcionan las Termas de Jordan. De diciembre a mayo
+    // llueve fuerte y cierran, asi que el recorrido pasa a la Fuente del Jaguar,
+    // el Refugio del Tapir y el Cañon de los Loros. Es la misma excursion, los
+    // mismos dias y el mismo precio: lo unico que cambia es por donde se camina,
+    // y por eso va en la misma ficha y no como una excursion aparte.
+    // El itinerario de epoca humeda vive aca y NO en la base: si manana hay que
+    // tocarlo, se toca en este diccionario.
+    var itinHumedo = clave switch
+    {
+        "termas-de-jordan" => string.Join("\n", new[]{ "Salida 8:00 desde San Salvador de Jujuy, con snacks en el camino por la Ruta Provincial 83.", "11:30 · Llegada a San Francisco y caminata guiada por la Fuente del Jaguar, el Refugio del Tapir y el Cañón de los Loros.", "Tres circuitos sobre el lecho del río Jordán, en un radio de unos 800 metros. Alrededor de 3 horas de trekking, dificultad media a baja.", "14:30 · Almuerzo en San Francisco. No incluido.", "16:00 · Regreso, con llegada entre las 19:30 y las 20:00." }),
+        "yungas-express" => string.Join("\n", new[]{ "Día 1 · Salida 8:00 y traslado a San Francisco por la Ruta Provincial 83.", "Día 1 · Fuente del Jaguar, Refugio del Tapir y Cañón de los Loros: tres circuitos sobre el lecho del río Jordán.", "Día 1 · Almuerzo en San Francisco, check-in y por la tarde trekking al Ojo de Agua. Cena incluida en restaurante local.", "Día 2 · Desayuno y regreso por la Ruta Provincial 83.", "Día 2 · Parque Nacional Calilegua: senderos Nuestra Selva, Somos Selva, Seres Fantásticos y Bosque del Cielo. 2 h 30 de caminatas.", "Día 2 · Llegada a San Salvador de Jujuy a las 17:30." }),
+        "conociendo-las-yungas" => string.Join("\n", new[]{ "Día 1 · Salida 8:00 hacia San Francisco por la Ruta Provincial 83, con snacks en el camino.", "Día 1 · Fuente del Jaguar, Refugio del Tapir y Cañón de los Loros. De 3 a 4 horas de trekking, dificultad moderada.", "Día 1 · Almuerzo, check-in y tarde libre. Cena regional incluida en el puesto.", "Día 2 · Mirador de la Cruz y Toma de Agua por la mañana.", "Día 2 · 15:30 · Cueva del Toro, alrededor de 3 horas con guía local. Cena incluida.", "Día 3 · Parque Nacional Calilegua: Nuestra Selva, Somos Selva, Seres Fantásticos y Bosque del Cielo. 2 h 15 de caminatas.", "Día 3 · Regreso a San Salvador de Jujuy, con llegada alrededor de las 19:30." }),
+        _ => ""
+    };
+    var itinSeco = string.IsNullOrWhiteSpace(e.ItinerarioLargo) ? e.Itinerario : e.ItinerarioLargo;
+    var itinerarioBloque = string.IsNullOrWhiteSpace(itinHumedo)
+        ? Bloque(h2Itinerario, Items(itinSeco))
+        : "<div class=\"epocas\">"
+        + "<p class=\"epocas-tit\">¿Cuándo viajás?</p>"
+        + "<div class=\"epocas-pills\">"
+        + "<button type=\"button\" class=\"ep\" data-ep=\"seca\">Mayo a diciembre<small>Época seca</small></button>"
+        + "<button type=\"button\" class=\"ep\" data-ep=\"humeda\">Diciembre a mayo<small>Época húmeda</small></button>"
+        + "</div><p class=\"epocas-aviso\" id=\"ep-aviso\"></p></div>"
+        + "<div class=\"ep-cont\" data-ep=\"seca\">" + Bloque(h2Itinerario, Items(itinSeco)) + "</div>"
+        + "<div class=\"ep-cont\" data-ep=\"humeda\">" + Bloque(h2Itinerario, Items(itinHumedo)) + "</div>";
+
     var h2Incluye    = "Qué incluye " + art;
     var h2Llevar     = "Qué llevar a " + (esTrav ? "una travesía" : "una excursión") + " en " + zona;
     var h2Faq        = "Preguntas frecuentes sobre " + art + nomSpan;
@@ -2641,6 +2669,16 @@ h2{font-family:"Wamani Texto",system-ui,-apple-system,"Segoe UI",sans-serif;font
 .dato{background:var(--panel);border:1px solid var(--linea);padding:7px 14px;border-radius:12px;font-size:.9rem}
 ul{padding-left:22px}
 li{margin:7px 0}
+.epocas{background:#F2F7F4;border:1px solid #DCE8E1;border-radius:14px;padding:16px 16px 14px;margin:26px 0 18px}
+.epocas-tit{font-weight:700;margin:0 0 9px;font-size:15px}
+.epocas-pills{display:flex;gap:8px}
+.epocas-pills .ep{flex:1;border:0;cursor:pointer;font-family:inherit;border-radius:10px;padding:11px 8px;
+  background:#fff;color:#6B7C74;font-weight:700;font-size:14.5px;line-height:1.25;transition:.18s}
+.epocas-pills .ep small{display:block;font-weight:400;font-size:11.5px;opacity:.85}
+.epocas-pills .ep[aria-selected=true]{background:#1C4535;color:#fff}
+.epocas-aviso{margin:11px 0 0;font-size:13.5px;color:#5A4A17;background:#FFF8E3;
+  border-left:3px solid #C9A227;border-radius:8px;padding:10px 12px}
+.ep-cont[hidden]{display:none}
 .condiciones{background:var(--panel);border:1px solid var(--linea);border-radius:16px;
              padding:18px 20px;margin-top:30px;font-size:.95rem;color:var(--texto-suave)}
 /* Las preguntas frecuentes. Se abren al tocarlas, pero el texto está siempre en el
@@ -2741,7 +2779,7 @@ li{margin:7px 0}
   <h1><span class="h1-nom">{{Esc(e.Nombre)}}</span><span class="h1-sub">{{Esc(subtitulo)}}</span></h1>
   <p class="resumen">{{Esc(resumen)}}</p>
   <div class="datos">{{chips}}</div>
-  {{Bloque(h2Itinerario, Items(string.IsNullOrWhiteSpace(e.ItinerarioLargo) ? e.Itinerario : e.ItinerarioLargo))}}
+  {{itinerarioBloque}}
   {{FotoSuelta(0)}}
   {{Bloque(h2Incluye, Items(e.Incluye))}}
   {{FotoSuelta(1)}}
@@ -2792,6 +2830,27 @@ li{margin:7px 0}
      queda en castellano; nunca vacío ni roto. -->
 <script src="/web/idiomas-textos.js"></script>
 <script src="/web/idiomas.js"></script>
+<script>
+/* La ficha de las tres excursiones de las Yungas trae los dos itinerarios y
+   muestra uno solo. Si no viene #seca o #humeda en el enlace, lo elige el mes:
+   diciembre a abril es epoca humeda. */
+(function(){
+  var pills=document.querySelectorAll('.epocas-pills .ep');
+  if(!pills.length) return;
+  var T={seca:'De mayo a diciembre es la época seca y las Termas de Jordán están abiertas.',
+         humeda:'De diciembre a mayo es la época húmeda: la selva está en su punto más verde y los ríos en su mejor momento. Las Termas de Jordán no operan, así que el recorrido cambia.'};
+  function poner(t){
+    pills.forEach(function(b){b.setAttribute('aria-selected', b.dataset.ep===t)});
+    document.querySelectorAll('.ep-cont').forEach(function(c){c.hidden = c.dataset.ep!==t});
+    document.getElementById('ep-aviso').textContent=T[t];
+    history.replaceState(null,'','#'+t);
+  }
+  pills.forEach(function(b){b.onclick=function(){poner(b.dataset.ep)}});
+  var h=(location.hash||'').replace('#','');
+  var m=new Date().getMonth();
+  poner(h==='humeda'||h==='seca' ? h : ((m>=11||m<=3) ? 'humeda' : 'seca'));
+})();
+</script>
 </body>
 </html>
 """;

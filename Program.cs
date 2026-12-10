@@ -2635,8 +2635,9 @@ a{color:var(--dorado)}
    para las verticales: a todo el ancho taparian la pantalla entera. Con contain
    se la ve COMPLETA sobre el fondo oscuro, nunca recortada; a una apaisada este
    tope no la toca porque nunca llega a ese alto. */
-.foto-epoca{margin:20px 0 6px;border-radius:14px;overflow:hidden;background:#0d1512;line-height:0}
-.foto-epoca img{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain}
+.foto-epoca{margin:20px auto 6px;border-radius:14px;overflow:hidden;line-height:0;
+  width:max-content;max-width:100%}
+.foto-epoca img{display:block;width:auto;max-width:100%;height:auto;max-height:70vh}
 /* Las verticales son el único caso que no puede ir a todo el ancho: a 1400 px de
    pantalla una foto 9:16 mediría más de dos metros de alto. Se centran con un
    ancho razonable, pero tampoco se recortan. La clase la pone el JS de más abajo

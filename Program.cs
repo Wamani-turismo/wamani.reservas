@@ -2845,7 +2845,7 @@ li{margin:7px 0}
     document.getElementById('ep-aviso').textContent=T[t];
     history.replaceState(null,'','#'+t);
   }
-  pills.forEach(function(b){b.onclick=function(){poner(b.dataset.ep)}});
+  pills.forEach(function(b){ b.onclick=function(){ poner(b.dataset.ep); }; });
   var h=(location.hash||'').replace('#','');
   var m=new Date().getMonth();
   poner(h==='humeda'||h==='seca' ? h : ((m>=11||m<=3) ? 'humeda' : 'seca'));

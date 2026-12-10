@@ -2090,6 +2090,13 @@ static string ResumenWeb(string clave, string resumen)
 static bool CambiaPorEpoca(string clave)
     => clave is "termas-de-jordan" or "yungas-express" or "conociendo-las-yungas";
 
+// Mismo motivo que el nombre y el resumen: la tapa de la ficha de un dia no
+// puede ser la pileta de las Termas de Jordan, porque de diciembre a mayo no se
+// visita. Va una foto de la region. Es SOLO la tapa de esta ficha: la tarjeta
+// del mapa y la foto que Lautaro carga en el panel no se tocan.
+static string FotoWeb(string clave, string foto)
+    => clave == "termas-de-jordan" ? "/web/img/yungas-portada.jpg" : foto;
+
 app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext ctx) =>
 {
     var e = db.ExcursionesWeb.FirstOrDefault(x => x.Activa && x.Clave == clave);
@@ -2142,7 +2149,7 @@ app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext c
     // La tapa de ESTA página puede ser distinta de la de la tarjeta: acá va a todo el
     // ancho y una foto vertical queda chica en el medio. Si no hay una cargada aparte,
     // se usa la de siempre.
-    var fotoTapa = string.IsNullOrWhiteSpace(e.FotoFicha) ? e.Foto : e.FotoFicha;
+    var fotoTapa = FotoWeb(clave, string.IsNullOrWhiteSpace(e.FotoFicha) ? e.Foto : e.FotoFicha);
     var foto = string.IsNullOrWhiteSpace(fotoTapa)
         ? "/logo/wamani-icono-512.png"
         : (fotoTapa.StartsWith("http") || fotoTapa.StartsWith("/")) ? fotoTapa : "/web/img/" + fotoTapa;
@@ -2371,8 +2378,17 @@ app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext c
         + "<button type=\"button\" class=\"ep\" data-ep=\"seca\">Mayo a diciembre<small>Época seca</small></button>"
         + "<button type=\"button\" class=\"ep\" data-ep=\"humeda\">Diciembre a mayo<small>Época húmeda</small></button>"
         + "</div><p class=\"epocas-aviso\" id=\"ep-aviso\"></p></div>"
-        + "<div class=\"ep-cont\" data-ep=\"seca\">" + Bloque(h2Itinerario, Items(itinSeco)) + "</div>"
-        + "<div class=\"ep-cont\" data-ep=\"humeda\">" + Bloque(h2Itinerario, Items(itinHumedo)) + "</div>";
+        // Cada epoca lleva su propia foto abajo del itinerario, para que se vea
+        // de que se esta hablando sin tener que leerlo todo: la pileta de las
+        // termas en la seca, el canon en la humeda.
+        + "<div class=\"ep-cont\" data-ep=\"seca\">" + Bloque(h2Itinerario, Items(itinSeco))
+        +   "<div class=\"foto-epoca\"><img src=\"/web/img/yungas-seca.jpg\""
+        +   " alt=\"Termas de Jordán, en las Yungas de Jujuy\" loading=\"lazy\" decoding=\"async\"></div>"
+        + "</div>"
+        + "<div class=\"ep-cont\" data-ep=\"humeda\">" + Bloque(h2Itinerario, Items(itinHumedo))
+        +   "<div class=\"foto-epoca\"><img src=\"/web/img/yungas-humeda.jpg\""
+        +   " alt=\"Cañón de los Loros, en las Yungas de Jujuy\" loading=\"lazy\" decoding=\"async\"></div>"
+        + "</div>";
 
     var h2Incluye    = "Qué incluye " + art;
     var h2Llevar     = "Qué llevar a " + (esTrav ? "una travesía" : "una excursión") + " en " + zona;
@@ -2614,7 +2630,13 @@ a{color:var(--dorado)}
 /* ENTERA, nunca recortada. Antes tenía un alto fijo con object-fit:cover y se
    comía la mitad de la foto. Ahora manda la foto: ocupa todo el ancho y el alto
    sale solo. */
-.tapa img{display:block;width:100%;height:auto}
+.tapa img{display:block;width:100%;height:auto;max-height:76vh;object-fit:contain}
+/* La foto de cada epoca, entera y a todo el ancho como todas. El tope de alto es
+   para las verticales: a todo el ancho taparian la pantalla entera. Con contain
+   se la ve COMPLETA sobre el fondo oscuro, nunca recortada; a una apaisada este
+   tope no la toca porque nunca llega a ese alto. */
+.foto-epoca{margin:20px 0 6px;border-radius:14px;overflow:hidden;background:#0d1512;line-height:0}
+.foto-epoca img{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain}
 /* Las verticales son el único caso que no puede ir a todo el ancho: a 1400 px de
    pantalla una foto 9:16 mediría más de dos metros de alto. Se centran con un
    ancho razonable, pero tampoco se recortan. La clase la pone el JS de más abajo

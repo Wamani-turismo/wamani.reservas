@@ -243,7 +243,19 @@ public class CargarModel : PageModel
         }
 
         // Si NO es precio manual, se toma el del catálogo. Si es manual, se respeta el escrito.
-        if (!Reserva.PrecioManual)
+        //
+        // OJO: sólo en el ALTA. En una reserva que YA EXISTE el precio quedó congelado el día
+        // que se cargó — es lo que se acordó con el cliente. Releerlo del catálogo acá hacía que
+        // abrir la reserva para corregir cualquier dato (un teléfono, un mail) le pegara el
+        // precio de HOY sin avisar: si entremedio se había actualizado el precio de la
+        // excursión, esa reserva vieja pasaba a valer el precio nuevo. Para actualizar precios
+        // a propósito está el botón "Ajustar precios" del listado de Reservas.
+        //
+        // Si en la pantalla se cambió la excursión de la reserva, el formulario ya manda el
+        // precio de la nueva (lo pone el JS de Cargar.cshtml), así que se respeta igual.
+        // El `<= 0` es la red: si por lo que sea llega vacío, se cae al precio del catálogo
+        // en vez de guardar una reserva en cero.
+        if (!Reserva.PrecioManual && (Reserva.Id == 0 || Reserva.PrecioPorPersona <= 0))
             Reserva.PrecioPorPersona = exc.PrecioPorPersona;
 
         // Normalizar estado manual: "" => null (automático)

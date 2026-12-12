@@ -321,7 +321,26 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    @{
+        // El precio de una reserva ya guardada no se vuelve a leer del catálogo (ver el
+        // comentario del bloque de precio en Cargar.cshtml.cs). Se precalculan acá para no
+        // meter expresiones de Razor adentro del JavaScript.
+        var esEdicionReserva = Model.Reserva.Id != 0;
+        var excursionOriginal = Model.Reserva.ExcursionId?.ToString() ?? "";
+    }
     <script>
+        /* ═══ Congelamiento del precio de la reserva ═══
+           En una reserva que ya existe, el precio que manda es el GUARDADO, no el del
+           catálogo de hoy: es el que se le cobró al cliente. Antes esta pantalla pisaba
+           el campo con el precio actual en cuanto se abría, y al guardar quedaba el nuevo.
+           Única excepción: si se cambia la excursión del desplegable, es otro producto y
+           ahí sí corresponde el precio del catálogo. */
+        const esEdicion = @(esEdicionReserva ? "true" : "false");
+        const excOriginal = "@excursionOriginal";
+        function precioCongelado() {
+            return esEdicion && document.getElementById("selExc").value === excOriginal;
+        }
+
         function money(n) {
             return "$ " + (isNaN(n) ? 0 : Math.round(n)).toLocaleString("es-AR");
         }
@@ -346,9 +365,11 @@
             // Precio manual vs precio del catálogo
             const manual = chkManual.checked;
             const inPrecio = document.getElementById("inPrecio");
+            const congelado = precioCongelado();
             inPrecio.readOnly = !manual;
-            if (!manual) inPrecio.value = precioExc;   // muestra el precio del catálogo (referencia)
-            const precio = manual ? (parseFloat(inPrecio.value) || 0) : precioExc;
+            // Con el precio congelado NO se pisa el campo: queda el de la reserva.
+            if (!manual && !congelado) inPrecio.value = precioExc;   // precio del catálogo (referencia)
+            const precio = (manual || congelado) ? (parseFloat(inPrecio.value) || 0) : precioExc;
             const desc   = parseFloat(document.getElementById("inDesc").value) || 0;
             const descM  = parseFloat(document.getElementById("inDescMonto").value) || 0;
             const sena   = parseFloat(document.getElementById("inSena").value) || 0;
@@ -398,7 +419,7 @@
             const opt = sel.options[sel.selectedIndex];
             const precioExc = opt ? parseFloat(opt.getAttribute("data-precio")) || 0 : 0;
             const manual = document.getElementById("chkManual").checked;
-            const precio = manual
+            const precio = (manual || precioCongelado())
                 ? (parseFloat(document.getElementById("inPrecio").value) || 0)
                 : precioExc;
             const pers = parseInt(document.getElementById("inPers").value) || 0;

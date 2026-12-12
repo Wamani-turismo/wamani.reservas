@@ -327,6 +327,8 @@
         // meter expresiones de Razor adentro del JavaScript.
         var esEdicionReserva = Model.Reserva.Id != 0;
         var excursionOriginal = Model.Reserva.ExcursionId?.ToString() ?? "";
+        var precioOriginalReserva = Model.Reserva.PrecioPorPersona
+            .ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
     <script>
         /* ═══ Congelamiento del precio de la reserva ═══
@@ -337,6 +339,7 @@
            ahí sí corresponde el precio del catálogo. */
         const esEdicion = @(esEdicionReserva ? "true" : "false");
         const excOriginal = "@excursionOriginal";
+        const precioOriginal = "@precioOriginalReserva";
         function precioCongelado() {
             return esEdicion && document.getElementById("selExc").value === excOriginal;
         }
@@ -367,8 +370,11 @@
             const inPrecio = document.getElementById("inPrecio");
             const congelado = precioCongelado();
             inPrecio.readOnly = !manual;
-            // Con el precio congelado NO se pisa el campo: queda el de la reserva.
-            if (!manual && !congelado) inPrecio.value = precioExc;   // precio del catálogo (referencia)
+            // Congelado: se repone el precio de la reserva. Si no, el del catálogo (referencia).
+            // Se REPONE en vez de sólo no tocarlo para cubrir el ida y vuelta: cambiar la
+            // excursión del desplegable y volver a la original dejaba en el campo el precio
+            // de la otra excursión.
+            if (!manual) inPrecio.value = congelado ? precioOriginal : precioExc;
             const precio = (manual || congelado) ? (parseFloat(inPrecio.value) || 0) : precioExc;
             const desc   = parseFloat(document.getElementById("inDesc").value) || 0;
             const descM  = parseFloat(document.getElementById("inDescMonto").value) || 0;

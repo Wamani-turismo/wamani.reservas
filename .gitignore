@@ -15,3 +15,9 @@ wwwroot/comprobantes/
 # Basura del sistema
 .DS_Store
 .vs/
+
+# Las llaves de sesión que genera el sistema al correr: son de cada máquina
+llaves-sesion/
+wamani.db
+wamani.db-shm
+wamani.db-wal

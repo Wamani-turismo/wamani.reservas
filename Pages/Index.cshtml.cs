@@ -31,6 +31,9 @@ public class IndexModel : PageModel
     // Interesados que se pueden unir: misma región y fechas que se pisan
     public List<Wamani.Reservas.Services.GrupoUnion> UnionesPosibles { get; set; } = new();
 
+    // Salidas ya cargadas a las que se les puede sumar un interesado
+    public List<Wamani.Reservas.Services.SalidaParaSumar> SalidasParaSumar { get; set; } = new();
+
     // ── La salida de HOY y cómo están los pagos ──────────────────────────────
     //
     // Es el aviso que salta al entrar: hoy sale tal excursión, y si queda algo por
@@ -92,8 +95,10 @@ public class IndexModel : PageModel
 
         CobrosPendientesCount = reservas.Count(r => r.HayQueCobrarSaldo(hoy));
 
-        UnionesPosibles = Wamani.Reservas.Services.Uniones.PorRegion(
-            await _db.Interesados.ToListAsync(), hoy);
+        var interesados = await _db.Interesados.ToListAsync();
+        UnionesPosibles = Wamani.Reservas.Services.Uniones.PorRegion(interesados, hoy);
+        SalidasParaSumar = Wamani.Reservas.Services.Uniones.ConSalidas(
+            interesados, reservas, await _db.Excursiones.ToListAsync(), hoy);
 
         await CargarSalidasDeHoyAsync(reservas, hoy);
     }

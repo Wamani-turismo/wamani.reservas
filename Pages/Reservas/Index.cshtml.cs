@@ -169,6 +169,8 @@ public class IndexModel : PageModel
             .ToListAsync();
 
         var precios = await _db.Excursiones.ToDictionaryAsync(e => e.Id, e => e.PrecioPorPersona);
+        // En qué región es cada excursión, para cruzarla con lo que pide el interesado
+        var regionDeExcursion = await _db.Excursiones.ToDictionaryAsync(e => e.Id, e => e.Region);
 
         // Ordenado de la fecha más cercana a la más lejana
         var todas = await _db.Reservas
@@ -326,8 +328,11 @@ public class IndexModel : PageModel
         // ---- Interesados que se podrían unir ----
         // Lo principal es la REGIÓN: dos que quieren la misma región y cuyas fechas se
         // pisan se pueden juntar, aunque todavía no hayan elegido excursión. Si además
-        // eligieron una excursión, también se los cruza con las reservas ya cargadas.
-        var interesados = await _db.Interesados.OrderBy(i => i.FechaDesde).ToListAsync();
+        // eligieron una excursión, también se los cruza con esa. Las reservas ya cargadas
+        // cuentan: si una salida de esa región cae en sus fechas, se le puede sumar.
+        var interesados = (await _db.Interesados.OrderBy(i => i.FechaDesde).ToListAsync())
+            .Where(i => i.FechaHasta.Date >= hoy)
+            .ToList();
         foreach (var i in interesados)
         {
             bool Pisa(DateTime d1, DateTime h1) =>
@@ -335,11 +340,16 @@ public class IndexModel : PageModel
 
             var con = new List<Candidato>();
 
-            // …con reservas ya cargadas de la excursión que eligió (si eligió alguna)
-            if (i.ExcursionId is not null)
+            // …con las reservas ya cargadas: las de la excursión que eligió (si eligió
+            // alguna) y las de cualquier excursión de la región que pidió
             {
                 con.AddRange(todas
-                    .Where(r => r.ExcursionId == i.ExcursionId && Pisa(r.FechaDesde, r.FechaHasta))
+                    .Where(r => (r.ExcursionId is not null && r.ExcursionId == i.ExcursionId)
+                                || (r.ExcursionId is not null
+                                    && regionDeExcursion.TryGetValue(r.ExcursionId.Value, out var regExc)
+                                    && !string.IsNullOrWhiteSpace(regExc)
+                                    && string.Equals(regExc, i.Region, StringComparison.OrdinalIgnoreCase)))
+                    .Where(r => r.FechaDesde.Date >= hoy && Pisa(r.FechaDesde, r.FechaHasta))
                     .Select(r => new Candidato
                     {
                         Nombre = r.NombreCliente,

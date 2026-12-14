@@ -139,6 +139,7 @@ public class CargarModel : PageModel
             db.EsTravesia = Excursion.EsTravesia;
             db.EsCombi = Excursion.EsCombi;
             db.EsSelecta = Excursion.EsSelecta;
+            db.Region = Excursion.Region ?? "";
             db.Activa = Excursion.Activa;
             db.GuiaBreve = Excursion.GuiaBreve;
             db.Recomendaciones = Excursion.Recomendaciones;

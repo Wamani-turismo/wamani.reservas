@@ -145,6 +145,21 @@
     </div>
 }
 
+@if (Model.SalidasParaSumar.Count > 0)
+{
+    <div class="aviso-warn">
+        ➕ Hay <strong>@Model.SalidasParaSumar.Count salida(s) ya cargada(s)</strong> a las que se les puede sumar un interesado:
+        @foreach (var s in Model.SalidasParaSumar)
+        {
+            var quienes = string.Join(" + ", s.Candidatos.Select(p => p.Nombre));
+            <div style="margin-top:4px">
+                <strong>@s.Excursion</strong> · @s.Fechas · ya hay @s.Pasajeros · <em>@quienes</em>
+            </div>
+        }
+        <a asp-page="/Interesados/Index">Ver interesados</a>
+    </div>
+}
+
 @if (Model.UnionesPosibles.Count > 0)
 {
     var detalleUniones = string.Join(" · ",

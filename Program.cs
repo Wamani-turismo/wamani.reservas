@@ -279,6 +279,8 @@ using (var scope = app.Services.CreateScope())
     // La región que quiere conocer (Quebrada / Yungas / Puna / Valles). Es lo que se
     // cruza para unir a los que viajan solos; la excursión pasó a ser opcional.
     EnsureSqliteColumn(db, "Interesados", "Region", "TEXT NOT NULL DEFAULT ''");
+    // La región de cada excursión, para cruzarla con lo que pide el interesado
+    EnsureSqliteColumn(db, "Excursiones", "Region", "TEXT NOT NULL DEFAULT ''");
     db.Database.ExecuteSqlRaw(@"
         CREATE TABLE IF NOT EXISTS ""GastosEmpresa"" (
             ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_GastosEmpresa"" PRIMARY KEY AUTOINCREMENT,
@@ -639,6 +641,8 @@ using (var scope = app.Services.CreateScope())
         // La región que quiere conocer (Quebrada / Yungas / Puna / Valles). Es lo que se
         // cruza para unir a los que viajan solos; la excursión pasó a ser opcional.
         db.Database.ExecuteSqlRaw(@"ALTER TABLE ""Interesados"" ADD COLUMN IF NOT EXISTS ""Region"" text NOT NULL DEFAULT '';");
+        // La región de cada excursión, para cruzarla con lo que pide el interesado
+        db.Database.ExecuteSqlRaw(@"ALTER TABLE ""Excursiones"" ADD COLUMN IF NOT EXISTS ""Region"" text NOT NULL DEFAULT '';");
 
         // Las consultas que deja la gente con el formulario de la web
         db.Database.ExecuteSqlRaw(@"
@@ -824,6 +828,48 @@ using (var scope = app.Services.CreateScope())
 
     // Carga el contenido actual de la landing la primera vez (si está vacío)
     Wamani.Reservas.Services.SeedWeb.Ejecutar(db);
+
+    // ---- La región de cada excursión, puesta una sola vez a partir del nombre ----
+    //
+    // La región sirve para avisar cuando alguien de Interesados que quiere, por ejemplo,
+    // las Yungas, puede sumarse a una salida que ya está cargada. Las excursiones viejas
+    // no la tenían, así que se adivina del nombre: es sólo un punto de partida y Lautaro
+    // la puede corregir a mano en cada excursión.
+    //
+    // Corre UNA sola vez: si alguna excursión ya tiene región cargada, no toca nada. Las
+    // que no se pueden adivinar quedan vacías a propósito (vacío = no se cruza con nadie).
+    if (!db.Excursiones.Any(e => e.Region != ""))
+    {
+        // El orden importa: la Puna primero (Salinas Grandes y Purmamarca es Puna), y la
+        // Quebrada antes que las Yungas, porque las travesías que cruzan de una a la otra
+        // arrancan en la Quebrada.
+        var pistas = new (string Region, string[] Palabras)[]
+        {
+            ("Puna",     new[] { "salinas", "puna", "susques", "cusi cusi", "pozuelos", "olaroz" }),
+            ("Quebrada", new[] { "quebrada", "humahuaca", "hornocal", "tilcara", "purmamarca",
+                                 "iruya", "nazareno", "uquia", "uquía", "inca cueva", "maimara",
+                                 "maimará", "señoritas" }),
+            ("Yungas",   new[] { "yunga", "selva", "calilegua", "san francisco", "ecolodge",
+                                 "valle grande", "alto calilegua" }),
+            ("Valles",   new[] { "termas de reyes", "yala", "lagunas", "jaire", "santuyoc",
+                                 "lozano", "leon", "león" })
+        };
+
+        var sinRegion = db.Excursiones.ToList();
+        foreach (var ex in sinRegion)
+        {
+            var nombre = ex.Nombre.ToLowerInvariant();
+            foreach (var p in pistas)
+            {
+                if (p.Palabras.Any(w => nombre.Contains(w)))
+                {
+                    ex.Region = p.Region;
+                    break;
+                }
+            }
+        }
+        if (sinRegion.Any(e => e.Region != "")) db.SaveChanges();
+    }
 
     // ---- El cupo pasa de "2 a 15" a "2 a 12" ----
     //

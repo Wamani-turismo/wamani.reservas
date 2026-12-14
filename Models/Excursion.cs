@@ -69,6 +69,14 @@ namespace Wamani.Reservas.Models
         // Nombre de la excursión a medida que se crea sola la primera vez.
         public const string NombreAMedida = "Excursión a medida";
 
+        // En qué REGIÓN de Jujuy es: Quebrada, Yungas, Puna o Valles (las mismas cuatro
+        // que se eligen en Interesados, ver Models/Interesado.cs). Sirve para que el
+        // sistema avise cuando alguien que quiere esa región puede sumarse a una salida
+        // que ya está cargada. Vacío = no se cruza con nadie.
+        [MaxLength(20)]
+        [Display(Name = "Región")]
+        public string Region { get; set; } = "";
+
         // Si se desactiva, no aparece para cargar reservas nuevas (pero no se pierde el historial)
         [Display(Name = "Activa")]
         public bool Activa { get; set; } = true;

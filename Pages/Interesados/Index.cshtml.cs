@@ -16,6 +16,9 @@ public class IndexModel : PageModel
     // Grupos de 2 o más que coinciden en región y fechas (lo mismo que avisa la campanita)
     public List<Wamani.Reservas.Services.GrupoUnion> Grupos { get; set; } = new();
 
+    // Salidas ya cargadas a las que se les puede sumar alguno de estos interesados
+    public List<Wamani.Reservas.Services.SalidaParaSumar> Salidas { get; set; } = new();
+
     [BindProperty(SupportsGet = true)]
     public string? Aviso { get; set; }
 
@@ -26,8 +29,13 @@ public class IndexModel : PageModel
             .ThenBy(i => i.Id)
             .ToListAsync();
 
-        Grupos = Wamani.Reservas.Services.Uniones.PorRegion(
-            Lista, Wamani.Reservas.Services.Reloj.HoyJujuy());
+        var hoy = Wamani.Reservas.Services.Reloj.HoyJujuy();
+        Grupos = Wamani.Reservas.Services.Uniones.PorRegion(Lista, hoy);
+        Salidas = Wamani.Reservas.Services.Uniones.ConSalidas(
+            Lista,
+            await _db.Reservas.ToListAsync(),
+            await _db.Excursiones.ToListAsync(),
+            hoy);
     }
 
     public async Task<IActionResult> OnPostEliminarAsync(int id)

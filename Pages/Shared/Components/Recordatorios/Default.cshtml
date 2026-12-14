@@ -17,6 +17,26 @@
     </button>
 
     <div class="rec-panel" id="recPanel">
+        @if (Model.Salidas.Count > 0)
+        {
+            <div class="rec-head">➕ Se pueden sumar a una salida</div>
+            <div class="rec-lista">
+            @foreach (var s in Model.Salidas)
+            {
+                var quienesS = string.Join(" + ", s.Candidatos.Select(p => p.Nombre));
+                <a class="rec-item" href="/Interesados/Index" style="display:block;text-decoration:none;color:inherit">
+                    <div class="rec-item-top">
+                        <span class="rec-nombre">@s.Excursion</span>
+                        <span class="rec-monto">@s.Fechas</span>
+                    </div>
+                    <div class="rec-item-sub">
+                        Ya hay @s.Pasajeros pasajero@(s.Pasajeros == 1 ? "" : "s")@(s.Sale ? "" : $" (faltan {s.Faltan})") · se puede sumar: @quienesS
+                    </div>
+                </a>
+            }
+            </div>
+        }
+
         @if (Model.Uniones.Count > 0)
         {
             <div class="rec-head">👀 Se pueden unir</div>

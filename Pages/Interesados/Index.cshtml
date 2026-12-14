@@ -20,6 +20,45 @@
     <div class="aviso-ok">@Model.Aviso</div>
 }
 
+@if (Model.Salidas.Count > 0)
+{
+    <div class="card" style="border-left:4px solid var(--ok)">
+        <h2 style="margin-top:0">➕ Se pueden sumar a una salida ya cargada</h2>
+        <p class="subtitle" style="margin-top:-6px">Esa salida ya tiene gente anotada y es de la región que pidieron.</p>
+        @foreach (var s in Model.Salidas)
+        {
+            <div style="padding:10px 0;border-top:1px solid var(--line)">
+                <div>
+                    <span class="pill pill-info">@s.Region</span>
+                    <strong>@s.Excursion</strong> · @s.Fechas ·
+                    @s.Pasajeros pasajero@(s.Pasajeros == 1 ? "" : "s") ya anotado@(s.Pasajeros == 1 ? "" : "s")
+                    @if (s.Sale)
+                    {
+                        <span class="pill pill-ok">✔ Sale</span>
+                    }
+                    else
+                    {
+                        <span class="pill pill-warn">Faltan @s.Faltan</span>
+                    }
+                </div>
+                <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+                    <span class="cliente-sub">Se le puede sumar:</span>
+                    @foreach (var p in s.Candidatos)
+                    {
+                        var ms = Wamani.Reservas.Services.Wpp.Link(p.Telefono,
+                            $"¡Hola {p.Nombre.Trim()}! Te escribo de Wamani: tenemos una salida de {s.Excursion.Trim()} el {s.FechaDesde:dd/MM} con lugar. ¿Te sumás?");
+                        <span class="pill pill-muted">@p.Nombre · @p.FechaDesde.ToString("dd/MM") → @p.FechaHasta.ToString("dd/MM")</span>
+                        @if (ms is not null)
+                        {
+                            <a class="btn-mini btn-mini-ghost" href="@ms" target="_blank" rel="noopener">💬 @p.Nombre</a>
+                        }
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+
 @if (Model.Grupos.Count > 0)
 {
     <div class="card" style="border-left:4px solid var(--warn)">

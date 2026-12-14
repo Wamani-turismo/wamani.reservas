@@ -12,10 +12,13 @@ public class RecordatoriosVista
     // A quiénes hay que cobrarles el saldo
     public List<Reserva> Cobros { get; set; } = new();
 
-    // Interesados que se pueden unir: misma región y fechas que se pisan
+    // Interesados que se pueden unir entre ellos: misma región y fechas que se pisan
     public List<Wamani.Reservas.Services.GrupoUnion> Uniones { get; set; } = new();
 
-    public int Total => Cobros.Count + Uniones.Count;
+    // Salidas ya cargadas a las que se les puede sumar un interesado
+    public List<Wamani.Reservas.Services.SalidaParaSumar> Salidas { get; set; } = new();
+
+    public int Total => Cobros.Count + Uniones.Count + Salidas.Count;
 }
 
 // La campanita de arriba a la derecha. Avisa dos cosas:
@@ -42,11 +45,13 @@ public class RecordatoriosViewComponent : ViewComponent
             .ToList();
 
         var interesados = await _db.Interesados.ToListAsync();
+        var excursiones = await _db.Excursiones.ToListAsync();
 
         return View(new RecordatoriosVista
         {
             Cobros = aCobrar,
-            Uniones = Wamani.Reservas.Services.Uniones.PorRegion(interesados, hoy)
+            Uniones = Wamani.Reservas.Services.Uniones.PorRegion(interesados, hoy),
+            Salidas = Wamani.Reservas.Services.Uniones.ConSalidas(interesados, reservas, excursiones, hoy)
         });
     }
 

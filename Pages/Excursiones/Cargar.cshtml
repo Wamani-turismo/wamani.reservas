@@ -88,6 +88,21 @@
                 <input asp-for="Excursion.MaximoPersonas" type="number" min="1" />
                 <div class="hint">Máximo de pasajeros (ej: 8, o 15 en travesías).</div>
             </div>
+            <div class="field">
+                <label asp-for="Excursion.Region"></label>
+                <select asp-for="Excursion.Region">
+                    <option value="">— Sin región —</option>
+                    @foreach (var r in Wamani.Reservas.Models.Interesado.Regiones)
+                    {
+                        <option value="@r">@r</option>
+                    }
+                </select>
+                <div class="hint">
+                    Con esto el sistema avisa cuando alguien de Interesados que quiere esa
+                    región puede sumarse a una salida de esta excursión. Si las toca dos
+                    (ej: Quebrada y Yungas), poné la principal.
+                </div>
+            </div>
             <div class="field full">
                 <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
                     <input asp-for="Excursion.EsTravesia" type="checkbox" style="width:auto" />

@@ -28,6 +28,9 @@ public class IndexModel : PageModel
     // Total pendiente de cobrar en salidas próximas (resumen del inicio)
     public int CobrosPendientesCount { get; set; }
 
+    // Interesados que se pueden unir: misma región y fechas que se pisan
+    public List<Wamani.Reservas.Services.GrupoUnion> UnionesPosibles { get; set; } = new();
+
     // ── La salida de HOY y cómo están los pagos ──────────────────────────────
     //
     // Es el aviso que salta al entrar: hoy sale tal excursión, y si queda algo por
@@ -88,6 +91,9 @@ public class IndexModel : PageModel
             .ToList();
 
         CobrosPendientesCount = reservas.Count(r => r.HayQueCobrarSaldo(hoy));
+
+        UnionesPosibles = Wamani.Reservas.Services.Uniones.PorRegion(
+            await _db.Interesados.ToListAsync(), hoy);
 
         await CargarSalidasDeHoyAsync(reservas, hoy);
     }

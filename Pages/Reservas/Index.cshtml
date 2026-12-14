@@ -114,18 +114,21 @@
         <div class="modal-box" style="max-width:560px">
             <h2>👀 Se podrían unir</h2>
             <p class="subtitle" style="margin:-6px 0 14px">
-                Estos interesados coinciden en excursión y fechas. Contactalos para completar la salida.
+                Estos interesados coinciden en región y fechas. Contactalos para completar la salida.
             </p>
 
             @foreach (var u in Model.Uniones)
             {
+                var queQuiere = string.IsNullOrWhiteSpace(u.Interesado.Excursion)
+                    ? u.Interesado.Region.Trim()
+                    : u.Interesado.Excursion.Trim();
                 var wpp = Wamani.Reservas.Services.Wpp.Link(u.Interesado.Telefono,
-                    $"¡Hola {u.Interesado.Nombre.Trim()}! Te escribo de Wamani por tu consulta de {u.Interesado.Excursion.Trim()}. Tenemos fecha para esos días, ¿te sumás?");
+                    $"¡Hola {u.Interesado.Nombre.Trim()}! Te escribo de Wamani por tu consulta de {queQuiere}. Tenemos fecha para esos días, ¿te sumás?");
                 <div class="prov-bloque" style="margin-bottom:12px">
                     <div class="prov-head" style="margin-bottom:8px">
                         <div>
                             <div class="cliente-nombre">@u.Interesado.Nombre <span class="pill pill-info">Interesado</span></div>
-                            <div class="cliente-sub">@u.Interesado.Excursion · @u.Interesado.FechaDesde.ToString("dd/MM/yy") → @u.Interesado.FechaHasta.ToString("dd/MM/yy")</div>
+                            <div class="cliente-sub">@queQuiere · @u.Interesado.FechaDesde.ToString("dd/MM/yy") → @u.Interesado.FechaHasta.ToString("dd/MM/yy")</div>
                         </div>
                         @if (wpp is not null)
                         {
@@ -136,7 +139,7 @@
                     @foreach (var c in u.Con)
                     {
                         var wc = Wamani.Reservas.Services.Wpp.Link(c.Telefono,
-                            $"¡Hola {c.Nombre.Trim()}! Te escribo de Wamani por la salida de {u.Interesado.Excursion.Trim()}.");
+                            $"¡Hola {c.Nombre.Trim()}! Te escribo de Wamani por la salida de {queQuiere}.");
                         <div class="union-item">
                             <span><strong>@c.Nombre</strong> <span class="pill @(c.Que == "Reserva" ? "pill-ok" : "pill-info")">@c.Que</span></span>
                             <span class="cliente-sub">@c.Fechas</span>

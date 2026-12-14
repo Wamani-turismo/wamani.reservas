@@ -145,6 +145,17 @@
     </div>
 }
 
+@if (Model.UnionesPosibles.Count > 0)
+{
+    var detalleUniones = string.Join(" · ",
+        Model.UnionesPosibles.Select(g => g.Region + " " + g.Fechas + " (" + g.Personas + ")"));
+    <div class="aviso-warn">
+        👀 Hay <strong>@Model.UnionesPosibles.Count grupo(s) de interesados</strong> que se pueden unir:
+        @detalleUniones ·
+        <a asp-page="/Interesados/Index">Ver interesados</a>
+    </div>
+}
+
 @if (Model.ProximasSalidas.Count == 0)
 {
     <div class="table-wrap">

@@ -6,10 +6,26 @@ using Wamani.Reservas.Models;
 
 namespace Wamani.Reservas.ViewComponents;
 
-// La campanita de arriba a la derecha: lista de a quiénes hay que cobrarles el saldo.
-// Regla: siempre se cobra seña; el saldo se cobra 4 días antes (excursión) o 7 días
-// antes (travesía) del inicio. Aparecen las reservas con saldo pendiente cuya ventana
-// de cobro ya empezó y todavía no salieron.
+// Lo que muestra la campanita de arriba a la derecha.
+public class RecordatoriosVista
+{
+    // A quiénes hay que cobrarles el saldo
+    public List<Reserva> Cobros { get; set; } = new();
+
+    // Interesados que se pueden unir: misma región y fechas que se pisan
+    public List<Wamani.Reservas.Services.GrupoUnion> Uniones { get; set; } = new();
+
+    public int Total => Cobros.Count + Uniones.Count;
+}
+
+// La campanita de arriba a la derecha. Avisa dos cosas:
+//
+// 1) A quiénes hay que cobrarles el saldo. Regla: siempre se cobra seña; el saldo se
+//    cobra 4 días antes (excursión) o 7 días antes (travesía) del inicio. Aparecen las
+//    reservas con saldo pendiente cuya ventana de cobro ya empezó y todavía no salieron.
+//
+// 2) Los interesados que se pueden unir: dos o más que quieren la MISMA REGIÓN y cuyas
+//    fechas se pisan. Es para juntar a los que viajan solos y completar una salida.
 public class RecordatoriosViewComponent : ViewComponent
 {
     private readonly AppDbContext _db;
@@ -25,7 +41,13 @@ public class RecordatoriosViewComponent : ViewComponent
             .OrderBy(r => r.FechaDesde)
             .ToList();
 
-        return View(aCobrar);
+        var interesados = await _db.Interesados.ToListAsync();
+
+        return View(new RecordatoriosVista
+        {
+            Cobros = aCobrar,
+            Uniones = Wamani.Reservas.Services.Uniones.PorRegion(interesados, hoy)
+        });
     }
 
     // Convierte un teléfono suelto a número apto para WhatsApp (formato Argentina).

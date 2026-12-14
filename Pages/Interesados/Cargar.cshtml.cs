@@ -44,12 +44,16 @@ public class CargarModel : PageModel
 
     public async Task<IActionResult> OnPostAsync()
     {
+        // La excursión es opcional: sólo si la persona ya sabe cuál quiere.
         var exc = Interesado.ExcursionId is null
             ? null
             : await _db.Excursiones.FindAsync(Interesado.ExcursionId);
 
-        if (exc is null)
-            ModelState.AddModelError("Interesado.ExcursionId", "Elegí una excursión de la lista.");
+        if (Interesado.ExcursionId is not null && exc is null)
+            ModelState.AddModelError("Interesado.ExcursionId", "Esa excursión ya no existe.");
+
+        if (!Wamani.Reservas.Models.Interesado.Regiones.Contains(Interesado.Region))
+            ModelState.AddModelError("Interesado.Region", "Elegí una de las cuatro regiones.");
 
         if (Interesado.FechaHasta < Interesado.FechaDesde)
             ModelState.AddModelError("Interesado.FechaHasta", "La fecha 'hasta' no puede ser anterior a la 'desde'.");
@@ -60,7 +64,7 @@ public class CargarModel : PageModel
             return Page();
         }
 
-        Interesado.Excursion = exc!.Nombre;
+        Interesado.Excursion = exc?.Nombre ?? "";
 
         if (Interesado.Id == 0)
         {
@@ -73,6 +77,7 @@ public class CargarModel : PageModel
             if (db is null) return RedirectToPage("/Interesados/Index");
             db.Nombre = Interesado.Nombre;
             db.Telefono = Interesado.Telefono;
+            db.Region = Interesado.Region;
             db.ExcursionId = Interesado.ExcursionId;
             db.Excursion = Interesado.Excursion;
             db.FechaDesde = Interesado.FechaDesde;
@@ -81,15 +86,17 @@ public class CargarModel : PageModel
 
         await _db.SaveChangesAsync();
 
-        // ¿Coincide con una reserva o con otro interesado? → mostrar el modal en Reservas
+        // ¿Coincide con otro interesado (misma región y fechas que se pisan) o con
+        // una reserva de la excursión que eligió? → mostrar el modal en Reservas
         bool hayCoincidencia =
-            await _db.Reservas.AnyAsync(r => r.ExcursionId == Interesado.ExcursionId
-                && r.FechaDesde.Date <= Interesado.FechaHasta.Date
-                && r.FechaHasta.Date >= Interesado.FechaDesde.Date)
-            || await _db.Interesados.AnyAsync(o => o.Id != Interesado.Id
-                && o.ExcursionId == Interesado.ExcursionId
+            await _db.Interesados.AnyAsync(o => o.Id != Interesado.Id
+                && o.Region == Interesado.Region
                 && o.FechaDesde.Date <= Interesado.FechaHasta.Date
-                && o.FechaHasta.Date >= Interesado.FechaDesde.Date);
+                && o.FechaHasta.Date >= Interesado.FechaDesde.Date)
+            || (Interesado.ExcursionId is not null
+                && await _db.Reservas.AnyAsync(r => r.ExcursionId == Interesado.ExcursionId
+                    && r.FechaDesde.Date <= Interesado.FechaHasta.Date
+                    && r.FechaHasta.Date >= Interesado.FechaDesde.Date));
 
         if (hayCoincidencia)
             return RedirectToPage("/Reservas/Index", new { verUniones = true });

@@ -7,7 +7,7 @@
 <div class="toolbar">
     <div>
         <h1>Interesados</h1>
-        <p class="subtitle" style="margin:0">Gente que consultó y todavía no reservó. Si coinciden con una salida, te avisamos para unirlos.</p>
+        <p class="subtitle" style="margin:0">Gente que consultó y todavía no reservó. Se carga la región y las fechas: cuando dos coinciden, suena la campanita 🔔 para unirlos.</p>
     </div>
     <div class="salida-pills">
         <a class="btn btn-ghost" asp-page="/Reservas/Index">← Volver a reservas</a>
@@ -18,6 +18,32 @@
 @if (!string.IsNullOrEmpty(Model.Aviso))
 {
     <div class="aviso-ok">@Model.Aviso</div>
+}
+
+@if (Model.Grupos.Count > 0)
+{
+    <div class="card" style="border-left:4px solid var(--warn)">
+        <h2 style="margin-top:0">🔔 Se pueden unir</h2>
+        <p class="subtitle" style="margin-top:-6px">Coinciden en región y les sirven las mismas fechas.</p>
+        @foreach (var g in Model.Grupos)
+        {
+            <div style="padding:10px 0;border-top:1px solid var(--line)">
+                <div><span class="pill pill-info">@g.Region</span> <strong>@g.Fechas</strong> · @g.Personas personas</div>
+                <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:8px">
+                    @foreach (var p in g.Gente)
+                    {
+                        var m = Wamani.Reservas.Services.Wpp.Link(p.Telefono,
+                            $"¡Hola {p.Nombre.Trim()}! Te escribo de Wamani: tenemos a otra persona para armar la salida a {g.Region} en esas fechas. ¿Te interesa?");
+                        <span class="pill pill-muted">@p.Nombre · @p.FechaDesde.ToString("dd/MM") → @p.FechaHasta.ToString("dd/MM")</span>
+                        @if (m is not null)
+                        {
+                            <a class="btn-mini btn-mini-ghost" href="@m" target="_blank" rel="noopener">💬 @p.Nombre</a>
+                        }
+                    }
+                </div>
+            </div>
+        }
+    </div>
 }
 
 @if (Model.Lista.Count == 0)
@@ -35,17 +61,19 @@ else
     <div class="table-wrap">
         <table class="tabla">
             <thead>
-                <tr><th>Nombre</th><th>Teléfono</th><th>Excursión</th><th>Rango de fechas</th><th></th></tr>
+                <tr><th>Nombre</th><th>Teléfono</th><th>Región</th><th>Excursión</th><th>Rango de fechas</th><th></th></tr>
             </thead>
             <tbody>
             @foreach (var i in Model.Lista)
             {
+                var porQue = string.IsNullOrWhiteSpace(i.Excursion) ? i.Region.Trim() : i.Excursion.Trim();
                 var wpp = Wamani.Reservas.Services.Wpp.Link(i.Telefono,
-                    $"¡Hola {i.Nombre.Trim()}! Te escribo de Wamani por tu consulta de {i.Excursion.Trim()}.");
+                    $"¡Hola {i.Nombre.Trim()}! Te escribo de Wamani por tu consulta de {porQue}.");
                 <tr>
                     <td data-label="Nombre"><strong>@i.Nombre</strong></td>
                     <td data-label="Teléfono">@i.Telefono</td>
-                    <td data-label="Excursión">@i.Excursion</td>
+                    <td data-label="Región"><span class="pill pill-info">@i.Region</span></td>
+                    <td data-label="Excursión">@(string.IsNullOrWhiteSpace(i.Excursion) ? "—" : i.Excursion)</td>
                     <td data-label="Rango de fechas">@i.FechaDesde.ToString("dd/MM/yy") → @i.FechaHasta.ToString("dd/MM/yy")</td>
                     <td class="acciones" data-label="">
                         <div class="acciones-fila">

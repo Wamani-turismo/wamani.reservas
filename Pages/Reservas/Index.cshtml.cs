@@ -323,7 +323,10 @@ public class IndexModel : PageModel
             .OrderBy(g => g.FechaDesde)
             .ToList();
 
-        // ---- Interesados que se podrían unir (misma excursión + fechas que se pisan) ----
+        // ---- Interesados que se podrían unir ----
+        // Lo principal es la REGIÓN: dos que quieren la misma región y cuyas fechas se
+        // pisan se pueden juntar, aunque todavía no hayan elegido excursión. Si además
+        // eligieron una excursión, también se los cruza con las reservas ya cargadas.
         var interesados = await _db.Interesados.OrderBy(i => i.FechaDesde).ToListAsync();
         foreach (var i in interesados)
         {
@@ -332,20 +335,25 @@ public class IndexModel : PageModel
 
             var con = new List<Candidato>();
 
-            // …con reservas ya cargadas
-            con.AddRange(todas
-                .Where(r => r.ExcursionId == i.ExcursionId && Pisa(r.FechaDesde, r.FechaHasta))
-                .Select(r => new Candidato
-                {
-                    Nombre = r.NombreCliente,
-                    Telefono = r.Telefono,
-                    Que = "Reserva",
-                    Fechas = $"{r.FechaDesde:dd/MM/yy} → {r.FechaHasta:dd/MM/yy}"
-                }));
+            // …con reservas ya cargadas de la excursión que eligió (si eligió alguna)
+            if (i.ExcursionId is not null)
+            {
+                con.AddRange(todas
+                    .Where(r => r.ExcursionId == i.ExcursionId && Pisa(r.FechaDesde, r.FechaHasta))
+                    .Select(r => new Candidato
+                    {
+                        Nombre = r.NombreCliente,
+                        Telefono = r.Telefono,
+                        Que = "Reserva",
+                        Fechas = $"{r.FechaDesde:dd/MM/yy} → {r.FechaHasta:dd/MM/yy}"
+                    }));
+            }
 
-            // …con otros interesados
+            // …con otros interesados de la misma región
             con.AddRange(interesados
-                .Where(o => o.Id != i.Id && o.ExcursionId == i.ExcursionId && Pisa(o.FechaDesde, o.FechaHasta))
+                .Where(o => o.Id != i.Id
+                    && string.Equals(o.Region, i.Region, StringComparison.OrdinalIgnoreCase)
+                    && Pisa(o.FechaDesde, o.FechaHasta))
                 .Select(o => new Candidato
                 {
                     Nombre = o.Nombre,

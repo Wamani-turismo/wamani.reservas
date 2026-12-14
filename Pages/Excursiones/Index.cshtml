@@ -113,7 +113,7 @@ else
             @foreach (var e in Model.DelCatalogo)
             {
                 <tr>
-                    <td data-label="Excursión"><strong>@e.Nombre</strong></td>
+                    <td data-label="Excursión"><strong>@e.Nombre</strong> @if (!string.IsNullOrWhiteSpace(e.Region)) { <span class="pill pill-info">@e.Region</span> } else { <span class="pill pill-muted">sin región</span> }</td>
                     <td class="num" data-label="Precio por persona">@Money(e.PrecioPorPersona)</td>
                     <td class="num" data-label="Mínimo">@e.MinimoPersonas</td>
                     <td data-label="Estado">
@@ -163,7 +163,7 @@ else
                 @foreach (var e in Model.Selectas)
                 {
                     <tr>
-                        <td data-label="Experiencia"><strong>@e.Nombre</strong></td>
+                        <td data-label="Experiencia"><strong>@e.Nombre</strong> @if (!string.IsNullOrWhiteSpace(e.Region)) { <span class="pill pill-info">@e.Region</span> } else { <span class="pill pill-muted">sin región</span> }</td>
                         <td class="num" data-label="Precio por persona">@Money(e.PrecioPorPersona)</td>
                         <td class="num" data-label="Mínimo">@e.MinimoPersonas</td>
                         <td data-label="Estado">
@@ -229,7 +229,7 @@ else
                     var lleno = e.MaximoPersonas > 0 ? e.MaximoPersonas : 19;
                     <tr>
                         <td data-label="Salida">
-                            <strong>@e.Nombre</strong>
+                            <strong>@e.Nombre</strong> @if (!string.IsNullOrWhiteSpace(e.Region)) { <span class="pill pill-info">@e.Region</span> } else { <span class="pill pill-muted">sin región</span> }
                             @if (!e.Activa)
                             {
                                 <span class="pill pill-muted" style="margin-left:6px">Oculta</span>
@@ -376,7 +376,7 @@ else
                 @foreach (var e in Model.AMedida)
                 {
                     <tr>
-                        <td data-label="Viaje"><strong>@e.Nombre</strong></td>
+                        <td data-label="Viaje"><strong>@e.Nombre</strong> @if (!string.IsNullOrWhiteSpace(e.Region)) { <span class="pill pill-info">@e.Region</span> } else { <span class="pill pill-muted">sin región</span> }</td>
                         <td class="num" data-label="Precio por persona">@Money(e.PrecioPorPersona)</td>
                         <td class="num" data-label="Mínimo">@e.MinimoPersonas</td>
                         <td data-label="Estado">

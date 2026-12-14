@@ -32,8 +32,7 @@ public class CostosModel : TravBase
         if (Id <= 0 || !Travesias.Any(t => t.Id == Id)) Id = Travesias[0].Id;
         Actual = Trav(Id);
         Filas = Costos.Where(c => c.TravesiaId == Id).OrderBy(c => c.Orden).ThenBy(c => c.Id).ToList();
-        var fg = Filas.FirstOrDefault(c => c.EsGuia);
-        Guias = fg != null ? Math.Max(0, fg.Cuantos) : 2;
+        Guias = Math.Max(0, Actual.Guias);
         if (Simular <= 0) Simular = Math.Max(1, Actual.Minimo);
     }
 
@@ -54,8 +53,7 @@ public class CostosModel : TravBase
 
     public IActionResult OnPostGuardar(int id, List<int> fid, List<string> nombre,
         List<string> grupo, List<string> bas, List<decimal> precio, List<int> cuantos,
-        List<int> dias, List<string> liberable, List<string> esGuia,
-        List<string> nota, List<string> aConfirmar)
+        List<int> dias, List<int> liberados, List<string> nota, List<string> aConfirmar)
     {
         if (!PuedeEditar) return RedirectToPage(new { id });
 
@@ -81,8 +79,8 @@ public class CostosModel : TravBase
             c.Precio     = precio[i];
             c.Cuantos    = Math.Max(0, cuantos[i]);
             c.Dias       = Math.Max(1, dias[i]);
-            c.Liberable  = Marcado(liberable, i);
-            c.EsGuia     = Marcado(esGuia, i);
+            c.Liberados  = c.Base == BaseCosto.Guia
+                         ? Math.Max(0, liberados.ElementAtOrDefault(i)) : 0;
             c.Nota       = Limpio(nota.ElementAtOrDefault(i));
             c.AConfirmar = Limpio(aConfirmar.ElementAtOrDefault(i));
             c.Orden      = i + 1;
@@ -96,7 +94,7 @@ public class CostosModel : TravBase
     }
 
     public IActionResult OnPostDatos(int id, string nombre, string? detalle,
-                                     int dias, decimal precio, int cupos, int minimo)
+                                     int dias, decimal precio, int cupos, int minimo, int guias)
     {
         if (!PuedeEditar) return RedirectToPage(new { id });
         var t = Db.TravTravesias.FirstOrDefault(x => x.Id == id);
@@ -108,6 +106,7 @@ public class CostosModel : TravBase
             t.Precio  = precio;
             t.Cupos   = Math.Max(1, cupos);
             t.Minimo  = Math.Max(1, minimo);
+            t.Guias   = Math.Max(0, guias);
             Db.SaveChanges();
             Aviso = "Datos de la travesía guardados.";
         }
@@ -129,18 +128,11 @@ public class CostosModel : TravBase
             {
                 TravesiaId = id, Nombre = c.Nombre, Grupo = c.Grupo, Base = c.Base,
                 Precio = 0m, Cuantos = c.Cuantos, Dias = c.Dias,
-                Liberable = c.Liberable, EsGuia = c.EsGuia,
                 AConfirmar = "falta el precio", Orden = c.Orden
             });
         Db.SaveChanges();
         Aviso = $"Se copió la estructura ({orig.Count} filas), toda en cero. Ahora cargá los precios.";
         return RedirectToPage(new { id });
-    }
-
-    private static bool Marcado(List<string> lista, int i)
-    {
-        var v = lista.ElementAtOrDefault(i);
-        return v == "1" || v == "true" || v == "on";
     }
 
     private static string? Limpio(string? s)

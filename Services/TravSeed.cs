@@ -5,101 +5,118 @@ using Wamani.Reservas.Models;
 
 namespace Wamani.Reservas.Services
 {
-    // Deja cargadas las TRES travesias con Canuto y sus fechas oficiales 2027.
+    // Deja cargadas las TRES travesias con Canuto, sus costos y las fechas
+    // oficiales 2027.
     //
-    // Corre una sola vez: si ya hay travesias cargadas no toca nada, asi que un
-    // precio corregido a mano no se vuelve a pisar en el proximo deploy.
+    // Corre una sola vez. Si ya hay travesias no toca nada, asi que un precio
+    // corregido a mano no se vuelve a pisar en el proximo deploy. Lo unico que
+    // si corre siempre es Modernizar(), que pasa las filas viejas al modelo nuevo.
     public static class TravSeed
     {
         public static void Sembrar(AppDbContext db)
         {
+            Modernizar(db);
             if (db.TravTravesias.Any()) return;
 
-            // ---------- IRUYA - NAZARENO ----------
+            // ---------------- IRUYA - NAZARENO ----------------
             var iruya = new TravTravesia
             {
                 Nombre = "Iruya – Nazareno",
                 Detalle = "5 días · pueblos y cordones de altura",
-                Dias = 5, Precio = 1_100_000m, Cupos = 20, Minimo = 6, Orden = 1
+                Dias = 5, Precio = 1_100_000m, Cupos = 20, Minimo = 6, Guias = 2, Orden = 1
             };
             db.TravTravesias.Add(iruya); db.SaveChanges();
 
-            int o = 0;
-            void C(string nombre, string grupo, string bas, decimal precio,
-                   int cuantos = 1, int dias = 1, bool lib = false, bool guia = false,
-                   string? nota = null, string? ac = null)
+            var o = 0;
+            void Fila(int tid, string nombre, string grupo, string bas, decimal precio,
+                      int cuantos = 1, int dias = 1, string? nota = null, string? ac = null)
                 => db.TravCostos.Add(new TravCosto
                 {
-                    TravesiaId = iruya.Id, Nombre = nombre, Grupo = grupo, Base = bas,
+                    TravesiaId = tid, Nombre = nombre, Grupo = grupo, Base = bas,
                     Precio = precio, Cuantos = cuantos, Dias = dias,
-                    Liberable = lib, EsGuia = guia, Nota = nota, AConfirmar = ac, Orden = ++o
+                    Nota = nota, AConfirmar = ac, Orden = ++o
                 });
 
-            C("Dia 1 · Cena de bienvenida (Iruya)", "Comidas", BaseCosto.PaxGuias, 20_000m, lib: true);
-            C("Dia 2 · Desayuno (Iruya)",           "Comidas", BaseCosto.PaxGuias,  5_000m, lib: true);
-            C("Dia 2 · Almuerzo en marcha",         "Comidas", BaseCosto.PaxGuias, 15_000m, lib: true);
-            C("Dia 3 · Almuerzo en marcha",         "Comidas", BaseCosto.PaxGuias, 15_000m, lib: true, ac: "confirmar el precio");
-            C("Dia 4 · Almuerzo en marcha",         "Comidas", BaseCosto.PaxGuias, 15_000m, lib: true, ac: "confirmar el precio");
-            C("Dia 5 · Almuerzo en marcha",         "Comidas", BaseCosto.PaxGuias, 15_000m, lib: true, ac: "confirmar el precio");
-            C("Snacks",                             "Comidas", BaseCosto.PaxGuias, 20_000m);
-            C("Hospedaje Chiyayoc",       "Hospedajes", BaseCosto.PaxGuias, 30_000m, lib: true, nota: "incluye cena y desayuno");
-            C("Hospedaje Rodeo Colorado", "Hospedajes", BaseCosto.PaxGuias, 70_000m, lib: true, nota: "incluye cena y desayuno");
-            C("Hospedaje Cuesta Azul",    "Hospedajes", BaseCosto.PaxGuias, 42_000m, lib: true, nota: "incluye cena y desayuno");
-            C("Pasaje Grulla · Humahuaca–Iruya", "Traslados", BaseCosto.PaxGuias, 9_500m);
-            C("Camioneta en Rodeo Colorado",     "Traslados", BaseCosto.Vehiculo, 50_000m, cuantos: 1, nota: "una o dos, lo deciden ustedes");
-            C("Traffic Nazareno – San Salvador", "Traslados", BaseCosto.Vehiculo, 750_000m, cuantos: 1, nota: "entran todos; se puede sumar otra");
-            C("Guías",  "Equipo", BaseCosto.Equipo, 100_000m, cuantos: 2, dias: 5, guia: true);
-            C("Arriero", "Equipo", BaseCosto.Equipo,  35_000m, cuantos: 1, dias: 4);
-            C("Mulas",   "Equipo", BaseCosto.Equipo,  35_000m, cuantos: 4, dias: 4);
+            // Una comida o una noche se cargan en DOS filas: la de los pasajeros y
+            // la de los guias. Se ve cuanto sale cada cosa y, sobre todo, se puede
+            // liberar al guia justo donde lo liberaron.
+            void Par(int tid, string nombre, string grupo, decimal precio, string? nota = null, string? ac = null)
+            {
+                Fila(tid, nombre, grupo, BaseCosto.Pax, precio, nota: nota, ac: ac);
+                Fila(tid, nombre + " · guías", grupo, BaseCosto.Guia, precio, nota: nota, ac: ac);
+            }
 
-            // ---------- TILCARA - CALILEGUA ----------
+            Par(iruya.Id, "Día 1 · Cena de bienvenida (Iruya)", "Comidas", 20_000m);
+            Par(iruya.Id, "Día 2 · Desayuno (Iruya)",           "Comidas",  5_000m);
+            Par(iruya.Id, "Día 2 · Almuerzo en marcha",         "Comidas", 15_000m);
+            Par(iruya.Id, "Día 3 · Almuerzo en marcha",         "Comidas", 15_000m, ac: "confirmar el precio");
+            Par(iruya.Id, "Día 4 · Almuerzo en marcha",         "Comidas", 15_000m, ac: "confirmar el precio");
+            Par(iruya.Id, "Día 5 · Almuerzo en marcha",         "Comidas", 15_000m, ac: "confirmar el precio");
+            Par(iruya.Id, "Snacks",                             "Comidas", 20_000m);
+
+            Par(iruya.Id, "Hospedaje Chiyayoc",       "Hospedajes", 30_000m, nota: "incluye cena y desayuno");
+            Par(iruya.Id, "Hospedaje Rodeo Colorado", "Hospedajes", 70_000m, nota: "incluye cena y desayuno");
+            Par(iruya.Id, "Hospedaje Cuesta Azul",    "Hospedajes", 42_000m, nota: "incluye cena y desayuno");
+
+            // El pasaje es un micro: lo paga cada uno, los guias tambien.
+            Par(iruya.Id, "Pasaje Grulla · Humahuaca–Iruya", "Traslados", 9_500m);
+
+            // Los vehiculos se alquilan enteros: se paga la unidad, vaya la gente
+            // que vaya. Si hace falta otra, se pone 2 y listo.
+            Fila(iruya.Id, "Camioneta en Rodeo Colorado", "Traslados", BaseCosto.Fijo, 50_000m,
+                 cuantos: 1, nota: "por camioneta alquilada");
+            Fila(iruya.Id, "Traffic Nazareno – San Salvador", "Traslados", BaseCosto.Fijo, 750_000m,
+                 cuantos: 1, nota: "por traffic alquilada");
+
+            // Lo que se paga por jornada
+            Fila(iruya.Id, "Sueldo de los guías", "Equipo", BaseCosto.Guia, 100_000m, dias: 5,
+                 nota: "por guía y por día");
+            Fila(iruya.Id, "Arriero", "Equipo", BaseCosto.Fijo, 35_000m, cuantos: 1, dias: 4,
+                 nota: "por arriero y por día");
+            Fila(iruya.Id, "Mulas",   "Equipo", BaseCosto.Fijo, 35_000m, cuantos: 4, dias: 4,
+                 nota: "por mula y por día");
+
+            // ---------------- TILCARA - CALILEGUA ----------------
             var tilcara = new TravTravesia
             {
                 Nombre = "Tilcara – Calilegua",
                 Detalle = "5 días · de la Quebrada a las Yungas",
-                Dias = 5, Precio = 1_100_000m, Cupos = 20, Minimo = 4, Orden = 2
+                Dias = 5, Precio = 1_100_000m, Cupos = 20, Minimo = 4, Guias = 2, Orden = 2
             };
             db.TravTravesias.Add(tilcara); db.SaveChanges();
 
-            int o2 = 0;
-            void T(string nombre, string grupo, string bas, decimal precio,
-                   int cuantos = 1, int dias = 1, bool lib = false, bool guia = false, string? ac = null)
-                => db.TravCostos.Add(new TravCosto
-                {
-                    TravesiaId = tilcara.Id, Nombre = nombre, Grupo = grupo, Base = bas,
-                    Precio = precio, Cuantos = cuantos, Dias = dias,
-                    Liberable = lib, EsGuia = guia, AConfirmar = ac, Orden = ++o2
-                });
+            o = 0;
+            Par(tilcara.Id, "Hospedaje Tilcara",    "Hospedajes", 0m, ac: "falta el precio");
+            Par(tilcara.Id, "Hospedaje Yuto Pampa", "Hospedajes", 0m, ac: "falta el precio");
+            Par(tilcara.Id, "Hospedaje Molulo",     "Hospedajes", 0m, ac: "falta el precio");
+            Par(tilcara.Id, "Hospedaje San Lucas",  "Hospedajes", 0m, ac: "falta el precio");
+            Fila(tilcara.Id, "Traslado 1", "Traslados", BaseCosto.Fijo, 0m, cuantos: 1, ac: "falta el precio");
+            Fila(tilcara.Id, "Traslado 2", "Traslados", BaseCosto.Fijo, 0m, cuantos: 1, ac: "falta el precio");
+            Fila(tilcara.Id, "Traslado 3", "Traslados", BaseCosto.Fijo, 0m, cuantos: 1, ac: "falta el precio");
+            Fila(tilcara.Id, "Sueldo de los guías", "Equipo", BaseCosto.Guia, 100_000m, dias: 5,
+                 nota: "por guía y por día");
+            Fila(tilcara.Id, "Arriero", "Equipo", BaseCosto.Fijo, 35_000m, cuantos: 1, dias: 4,
+                 nota: "por arriero y por día");
+            Fila(tilcara.Id, "Mulas",   "Equipo", BaseCosto.Fijo, 35_000m, cuantos: 4, dias: 4,
+                 nota: "por mula y por día");
 
-            T("Hospedaje Tilcara",    "Hospedajes", BaseCosto.PaxGuias, 0m, lib: true, ac: "falta el precio");
-            T("Hospedaje Yuto Pampa", "Hospedajes", BaseCosto.PaxGuias, 0m, lib: true, ac: "falta el precio");
-            T("Hospedaje Molulo",     "Hospedajes", BaseCosto.PaxGuias, 0m, lib: true, ac: "falta el precio");
-            T("Hospedaje San Lucas",  "Hospedajes", BaseCosto.PaxGuias, 0m, lib: true, ac: "falta el precio");
-            T("Traslado 1", "Traslados", BaseCosto.Vehiculo, 0m, cuantos: 1, ac: "falta el precio");
-            T("Traslado 2", "Traslados", BaseCosto.Vehiculo, 0m, cuantos: 1, ac: "falta el precio");
-            T("Traslado 3", "Traslados", BaseCosto.Vehiculo, 0m, cuantos: 1, ac: "falta el precio");
-            T("Guías",  "Equipo", BaseCosto.Equipo, 100_000m, cuantos: 2, dias: 5, guia: true);
-            T("Arriero", "Equipo", BaseCosto.Equipo,  35_000m, cuantos: 1, dias: 4);
-            T("Mulas",   "Equipo", BaseCosto.Equipo,  35_000m, cuantos: 4, dias: 4);
-
-            // ---------- ALTO CALILEGUA ----------
+            // ---------------- ALTO CALILEGUA ----------------
             // Vacia a proposito: todavia no estan los costos.
             var alto = new TravTravesia
             {
                 Nombre = "Alto Calilegua",
                 Detalle = "5 días · selva de montaña",
-                Dias = 5, Precio = 0m, Cupos = 20, Minimo = 4, Orden = 3
+                Dias = 5, Precio = 0m, Cupos = 20, Minimo = 4, Guias = 2, Orden = 3
             };
             db.TravTravesias.Add(alto);
             db.SaveChanges();
 
-            // ---------- LAS FECHAS OFICIALES 2027 ----------
+            // ---------------- LAS FECHAS OFICIALES 2027 ----------------
             void F(int travesiaId, int mes, int dia)
                 => db.TravFechas.Add(new TravFecha
                 {
-                    TravesiaId = travesiaId,
-                    Fecha = new DateTime(2027, mes, dia),
-                    Cupos = 20
+                    TravesiaId = travesiaId, Fecha = new DateTime(2027, mes, dia),
+                    Cupos = 20, Guias = 2
                 });
 
             F(iruya.Id,   5,  1);   // 1 › 5 may
@@ -112,6 +129,75 @@ namespace Wamani.Reservas.Services
             F(iruya.Id,   9, 16);   // 16 › 20 sep
             F(tilcara.Id,10,  7);   // 7 › 11 oct
 
+            db.SaveChanges();
+        }
+
+        // Pasa las filas del modelo viejo al nuevo.
+        //
+        // Antes una sola fila decia "Pasajeros y guías" y mezclaba las dos cosas, y
+        // los guias liberados eran dos tildes. Ahora cada comida y cada noche son
+        // dos filas (la de los pasajeros y la de los guias) y los liberados son un
+        // numero. Esto parte las filas viejas en dos sin perder nada.
+        private static void Modernizar(AppDbContext db)
+        {
+            var viejas = db.TravCostos.Where(c => c.Base == "Pasajeros y guías"
+                                               || c.Base == "Sólo guías"
+                                               || c.Base == "Vehículos"
+                                               || c.Base == "Equipo").ToList();
+            if (viejas.Count == 0) return;
+
+            foreach (var c in viejas)
+            {
+                if (c.Base == "Pasajeros y guías")
+                {
+                    // la de los guias va justo debajo
+                    db.TravCostos.Add(new TravCosto
+                    {
+                        TravesiaId = c.TravesiaId, Nombre = c.Nombre + " · guías",
+                        Grupo = c.Grupo, Base = BaseCosto.Guia, Precio = c.Precio,
+                        Cuantos = 1, Dias = c.Dias, Nota = c.Nota,
+                        AConfirmar = c.AConfirmar, Orden = c.Orden * 10 + 1
+                    });
+                    c.Orden = c.Orden * 10;
+                    c.Base = BaseCosto.Pax;
+                }
+                else
+                {
+                    // El sueldo del guia pasa a "Por guía": asi, si va uno solo,
+                    // baja solo. Lo demas (vehiculos, arriero, mulas) queda fijo.
+                    var esSueldo = c.EsGuia || c.Nombre.StartsWith("Gu", StringComparison.OrdinalIgnoreCase);
+                    c.Base = esSueldo ? BaseCosto.Guia : BaseCosto.Fijo;
+                    if (esSueldo && c.Nombre.Trim() == "Guías") c.Nombre = "Sueldo de los guías";
+                }
+            }
+            db.SaveChanges();
+
+            // Lo mismo con los operativos ya abiertos
+            foreach (var g in db.TravGastos.Where(x => x.Base == "Pasajeros y guías"
+                                                    || x.Base == "Sólo guías"
+                                                    || x.Base == "Vehículos"
+                                                    || x.Base == "Equipo").ToList())
+            {
+                if (g.Base == "Pasajeros y guías")
+                {
+                    db.TravGastos.Add(new TravGasto
+                    {
+                        FechaId = g.FechaId, Nombre = g.Nombre + " · guías", Grupo = g.Grupo,
+                        Base = BaseCosto.Guia, Precio = g.Precio, Cuantos = 1, Dias = g.Dias,
+                        Nota = g.Nota, AConfirmar = g.AConfirmar, Orden = g.Orden * 10 + 1,
+                        Liberados = (g.LibreGuia1 ? 1 : 0) + (g.LibreGuia2 ? 1 : 0),
+                        Paga = g.Paga, FueraDelReparto = g.FueraDelReparto
+                    });
+                    g.Orden = g.Orden * 10;
+                    g.Base = BaseCosto.Pax;
+                }
+                else
+                {
+                    var esSueldo = g.EsGuia || g.Nombre.StartsWith("Gu", StringComparison.OrdinalIgnoreCase);
+                    g.Base = esSueldo ? BaseCosto.Guia : BaseCosto.Fijo;
+                    if (esSueldo && g.Nombre.Trim() == "Guías") g.Nombre = "Sueldo de los guías";
+                }
+            }
             db.SaveChanges();
         }
     }

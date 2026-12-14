@@ -24,25 +24,28 @@ namespace Wamani.Reservas.Services
     {
         // ---------- UNA FILA ----------
 
-        // Cuantas unidades lleva esta fila. Aca es donde entra "me lo liberaron":
-        // cada guia liberado resta una unidad, y solo en las filas que lo permiten.
+        // Cuantas unidades lleva esta fila.
+        //
+        //   Por pasajero : tantas como personas viajan.
+        //   Por guia     : tantos como guias van, MENOS los que liberaron en esta
+        //                  fila. Aca es donde entra "me lo liberaron", en la comida
+        //                  o el hospedaje donde paso y en ningun otro lado.
+        //   Fijo         : las unidades que pusieron ellos. Una camioneta o dos.
         public static int Cantidad(TravGasto g, int pax, int guias)
-        {
-            var libres = g.Liberable ? g.LiberadosCuenta : 0;
-            return g.Base switch
+            => g.Base switch
             {
-                BaseCosto.Pax      => pax,
-                BaseCosto.PaxGuias => Math.Max(0, pax + guias - libres),
-                BaseCosto.Guias    => Math.Max(0, guias - libres),
-                BaseCosto.Vehiculo => Math.Max(0, g.Cuantos),
-                BaseCosto.Equipo   => Math.Max(0, g.Cuantos),
-                _ => 1
+                BaseCosto.Pax  => Math.Max(0, pax),
+                BaseCosto.Guia => Math.Max(0, guias - Math.Max(0, g.Liberados)),
+                _              => Math.Max(0, g.Cuantos)
             };
-        }
 
-        // La misma cuenta sobre la plantilla, para el costo teorico.
         public static int Cantidad(TravCosto c, int pax, int guias)
-            => Cantidad(DesdePlantilla(c, 0), pax, guias);
+            => c.Base switch
+            {
+                BaseCosto.Pax  => Math.Max(0, pax),
+                BaseCosto.Guia => Math.Max(0, guias - Math.Max(0, c.Liberados)),
+                _              => Math.Max(0, c.Cuantos)
+            };
 
         public static decimal Total(TravGasto g, int pax, int guias)
             => Cantidad(g, pax, guias) * g.Precio * Math.Max(1, g.Dias);
@@ -63,11 +66,6 @@ namespace Wamani.Reservas.Services
         public static decimal Pendiente(TravGasto g, int pax, int guias)
             => Math.Max(0m, Total(g, pax, guias) - Pagado(g, pax, guias));
 
-        // Cuando una fila lleva vehiculos, cuantos harian falta de verdad.
-        // Es un aviso, nunca cambia el numero cargado: la cantidad la deciden ellos.
-        public static int VehiculosSugeridos(int pax, int guias, int capacidad)
-            => capacidad <= 0 ? 0 : Math.Max(1, (int)Math.Ceiling((pax + guias) / (double)capacidad));
-
         // Copia una fila de la plantilla al operativo de una salida.
         public static TravGasto DesdePlantilla(TravCosto c, int fechaId) => new TravGasto
         {
@@ -78,8 +76,7 @@ namespace Wamani.Reservas.Services
             Precio     = c.Precio,
             Cuantos    = c.Cuantos,
             Dias       = c.Dias,
-            Liberable  = c.Liberable,
-            EsGuia     = c.EsGuia,
+            Liberados  = c.Liberados,
             Nota       = c.Nota,
             AConfirmar = c.AConfirmar,
             Orden      = c.Orden,
@@ -142,15 +139,8 @@ namespace Wamani.Reservas.Services
 
             r.Pax = lasReservas.Sum(x => x.Pax);
 
-            // Cuantos guias van: lo dice la fila de los guias del operativo. Si
-            // todavia no hay operativo, lo dice la plantilla.
-            var filaGuia = losGastos.FirstOrDefault(g => g.EsGuia);
-            if (filaGuia != null) r.Guias = Math.Max(0, filaGuia.Cuantos);
-            else
-            {
-                var pg = plantilla.FirstOrDefault(c => c.EsGuia);
-                r.Guias = pg != null ? Math.Max(0, pg.Cuantos) : 2;
-            }
+            // Cuantos guias van lo dice la salida, en un solo lugar y a la vista.
+            r.Guias = Math.Max(0, fecha.Guias);
 
             // Lo vendido y lo cobrado
             foreach (var res in lasReservas)
@@ -201,9 +191,13 @@ namespace Wamani.Reservas.Services
                 }
             }
 
-            // El costo teorico: la plantilla, con esta cantidad de gente y sin
-            // nada liberado. Es contra lo que se compara el real.
-            r.Teorico = plantilla.Sum(c => Total(c, r.Pax, r.Guias));
+            // El costo teorico: la plantilla, con esta cantidad de gente y SIN NADA
+            // LIBERADO. Es contra lo que se compara el real, y la diferencia tiene
+            // nombre: los guias que liberaron.
+            r.Teorico = plantilla.Sum(c =>
+                Total(new TravCosto { Base = c.Base, Precio = c.Precio,
+                                      Cuantos = c.Cuantos, Dias = c.Dias, Liberados = 0 },
+                      r.Pax, r.Guias));
 
             return r;
         }

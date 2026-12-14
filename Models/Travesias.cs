@@ -35,23 +35,39 @@ namespace Wamani.Reservas.Models
         public static string Otro(string q) => q == Canuto ? Wamani : Canuto;
     }
 
-    // Como se calcula la cantidad de una fila de costo. Es la misma idea de
-    // EtapaExcursion: cantidad x precio x dias, y lo unico que cambia es de
-    // donde sale la cantidad.
+    // Como se calcula la cantidad de una fila de costo. Son tres y nada mas:
+    //
+    //   Por pasajero : lo paga cada uno de los que viajan.
+    //   Por guia     : lo mismo pero para los guias, y ACA se libera. Si el refugio
+    //                  no le cobra a un guia, se elige 1 liberado y la fila baja sola;
+    //                  si no le cobra a ninguno de los dos, se eligen 2.
+    //   Fijo         : se paga una vez, vaya la gente que vaya. La camioneta, la
+    //                  traffic, el arriero, las mulas. La cantidad la ponen ellos.
+    //
+    // La cuenta es siempre cantidad x precio x dias, y los dias casi siempre son 1:
+    // cada comida y cada noche es su propia fila. Los dias son para lo que se paga
+    // por jornada: el sueldo del guia, el arriero, las mulas.
     public static class BaseCosto
     {
-        public const string Pax       = "Por pasajero";      // solo la gente que paga
-        public const string PaxGuias  = "Pasajeros y guías"; // la gente + los guias
-        public const string Guias     = "Sólo guías";
-        public const string Vehiculo  = "Vehículos";         // la cantidad la ponen ellos
-        public const string Equipo    = "Equipo";            // guias, arrieros, mulas
-        public const string Fijo      = "Fijo";              // uno solo, salga lo que salga
+        public const string Pax   = "Por pasajero";
+        public const string Guia  = "Por guía";
+        public const string Fijo  = "Fijo (lo paga el grupo)";
 
-        public static readonly string[] Todas = new[]
-            { Pax, PaxGuias, Guias, Vehiculo, Equipo, Fijo };
+        public static readonly string[] Todas = new[] { Pax, Guia, Fijo };
 
         public static string Valida(string? b)
             => Array.IndexOf(Todas, b) >= 0 ? b! : Pax;
+
+        // Los nombres viejos, de cuando una sola fila mezclaba pasajeros y guias.
+        public static string Modernizar(string? b) => b switch
+        {
+            "Pasajeros y guías" => Pax,     // se parte en dos filas (ver TravSeed)
+            "Sólo guías"  => Guia,
+            "Vehículos"         => Fijo,
+            "Equipo"                  => Fijo,
+            "Fijo"                    => Fijo,
+            _ => Valida(b)
+        };
     }
 
     // Una travesia compartida. Es la PLANTILLA: el nombre, los dias, a cuanto se
@@ -82,6 +98,12 @@ namespace Wamani.Reservas.Models
         [Range(1, 60)]
         [Display(Name = "Minimo para salir")]
         public int Minimo { get; set; } = 4;
+
+        // Cuantos guias van. De aca salen las filas "Por guia": si van dos, cada
+        // comida y cada noche de guia se paga por dos, salvo las que liberen.
+        [Range(0, 10)]
+        [Display(Name = "Cuantos guias van")]
+        public int Guias { get; set; } = 2;
 
         [Display(Name = "Orden")]
         public int Orden { get; set; }
@@ -123,12 +145,15 @@ namespace Wamani.Reservas.Models
         [Display(Name = "Dias")]
         public int Dias { get; set; } = 1;
 
-        // Si esta fila la puede liberar el refugio para un guia (comida u hospedaje)
-        [Display(Name = "Se puede liberar")]
-        public bool Liberable { get; set; }
+        // CUANTOS GUIAS LIBERARON en esta fila. Solo vale en las filas "Por guia":
+        // si el refugio no le cobra a uno, va 1; si no le cobra a ninguno, va 2.
+        // En la plantilla casi siempre es 0 y se elige salida por salida.
+        [Range(0, 10)]
+        [Display(Name = "Guias liberados")]
+        public int Liberados { get; set; }
 
-        // Marca la fila de los guias: de ahi sale cuantos guias van.
-        [Display(Name = "Es la fila de los guias")]
+        // Quedan de la version anterior; ya no se usan.
+        public bool Liberable { get; set; }
         public bool EsGuia { get; set; }
 
         [MaxLength(200)]
@@ -160,6 +185,12 @@ namespace Wamani.Reservas.Models
         [Range(1, 60)]
         [Display(Name = "Cupos")]
         public int Cupos { get; set; } = 20;
+
+        // Cuantos guias van en esta salida. Arranca con el de la travesia y se
+        // puede cambiar: una salida chica puede ir con uno solo.
+        [Range(0, 10)]
+        [Display(Name = "Cuantos guias van")]
+        public int Guias { get; set; } = 2;
 
         // Abierta   = se carga y se mueve con libertad.
         // Cerrada   = la cuenta quedo congelada (ver los campos Rend*) y la
@@ -282,16 +313,21 @@ namespace Wamani.Reservas.Models
         [Display(Name = "Cuantos")] public int Cuantos { get; set; } = 1;
         [Display(Name = "Dias")]    public int Dias { get; set; } = 1;
 
-        public bool Liberable { get; set; }
-        public bool EsGuia { get; set; }
         [MaxLength(200)] public string? Nota { get; set; }
         [MaxLength(120)] public string? AConfirmar { get; set; }
         public int Orden { get; set; }
 
-        // "ME LO LIBERARON". Un tilde por guia, en la fila de ESE hospedaje o
-        // ESA comida. Antes esto vivia en una nota y no entraba en ninguna cuenta.
-        [Display(Name = "Liberaron al guia 1")] public bool LibreGuia1 { get; set; }
-        [Display(Name = "Liberaron al guia 2")] public bool LibreGuia2 { get; set; }
+        // "ME LO LIBERARON". Cuantos guias no pagan ESTA comida o ESTE hospedaje.
+        // Antes esto vivia en una nota y no entraba en ninguna cuenta.
+        [Range(0, 10)]
+        [Display(Name = "Guias liberados")]
+        public int Liberados { get; set; }
+
+        // Quedan de la version anterior; ya no se usan.
+        public bool Liberable { get; set; }
+        public bool EsGuia { get; set; }
+        public bool LibreGuia1 { get; set; }
+        public bool LibreGuia2 { get; set; }
 
         // QUIEN LO PAGA. Wamani o Canuto. Y si ademas queda FUERA del reparto
         // (lo absorbe quien lo puso y no se divide al 50).
@@ -313,7 +349,7 @@ namespace Wamani.Reservas.Models
         [Display(Name = "Pagado")]
         public bool Pagado { get; set; }
 
-        public int LiberadosCuenta => (LibreGuia1 ? 1 : 0) + (LibreGuia2 ? 1 : 0);
+        public bool EsDeGuias => Base == BaseCosto.Guia;
     }
 
     // Gastos e ingresos que no salen de la plantilla: la pauta, una propina,

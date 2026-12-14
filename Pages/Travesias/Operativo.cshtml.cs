@@ -61,8 +61,8 @@ public class OperativoModel : TravBase
     // Las listas llegan emparejadas por posición: cada fila aporta exactamente un
     // valor a cada lista. Los tildes van por un campo oculto que siempre manda
     // valor (un checkbox sin marcar no manda nada y correría todo un lugar).
-    public IActionResult OnPostGuardar(int fid, List<int> gid, List<decimal> precio,
-        List<int> cuantos, List<int> dias, List<string> lib1, List<string> lib2,
+    public IActionResult OnPostGuardar(int fid, int guias, List<int> gid, List<decimal> precio,
+        List<int> cuantos, List<int> dias, List<int> liberados,
         List<string> paga, List<string> fuera, List<decimal> sena, List<decimal> saldo,
         List<string> fsena, List<string> fsaldo, List<string> pagado, List<string> nota)
     {
@@ -70,12 +70,16 @@ public class OperativoModel : TravBase
 
         var n = gid.Count;
         if (precio.Count != n || cuantos.Count != n || dias.Count != n ||
-            lib1.Count != n || lib2.Count != n || paga.Count != n || fuera.Count != n ||
+            liberados.Count != n || paga.Count != n || fuera.Count != n ||
             sena.Count != n || saldo.Count != n || pagado.Count != n)
         {
             Aviso = "No se guardó nada: el formulario llegó incompleto.";
             return RedirectToPage(new { fid });
         }
+
+        // Cuantos guias van en esta salida: de aca salen todas las filas "Por guía".
+        var laFecha = Db.TravFechas.FirstOrDefault(x => x.Id == fid);
+        if (laFecha != null) laFecha.Guias = Math.Max(0, guias);
 
         var enBase = Db.TravGastos.Where(g => g.FechaId == fid).ToList();
         for (var i = 0; i < n; i++)
@@ -85,8 +89,8 @@ public class OperativoModel : TravBase
             g.Precio          = precio[i];
             g.Cuantos         = Math.Max(0, cuantos[i]);
             g.Dias            = Math.Max(1, dias[i]);
-            g.LibreGuia1      = Si(lib1, i);
-            g.LibreGuia2      = Si(lib2, i);
+            g.Liberados       = g.Base == BaseCosto.Guia
+                                ? Math.Max(0, liberados[i]) : 0;
             g.Paga            = Socio.Valido(paga.ElementAtOrDefault(i));
             g.FueraDelReparto = Si(fuera, i);
             g.Sena            = sena[i];
@@ -231,7 +235,7 @@ public class OperativoModel : TravBase
 
         var viejas = Db.TravGastos.Where(g => g.FechaId == fid).ToList();
         var tocadas = viejas.Where(g => g.Pagado || g.Sena != 0 || g.Saldo != 0
-                                     || g.LibreGuia1 || g.LibreGuia2
+                                     || g.Liberados > 0
                                      || !string.IsNullOrWhiteSpace(g.Nota)).ToList();
 
         Db.TravGastos.RemoveRange(viejas.Except(tocadas));

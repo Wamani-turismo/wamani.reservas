@@ -145,6 +145,11 @@ using (var scope = app.Services.CreateScope())
     {
     // Agrega columnas nuevas SIN borrar los datos existentes (para bases ya creadas)
     EnsureSqliteColumn(db, "Usuarios", "SoloTravesias", "INTEGER NOT NULL DEFAULT 0");
+    // Travesias: cuantos guias van, y cuantos liberaron en cada fila (diciembre 2026)
+    EnsureSqliteColumn(db, "TravTravesias", "Guias", "INTEGER NOT NULL DEFAULT 2");
+    EnsureSqliteColumn(db, "TravFechas", "Guias", "INTEGER NOT NULL DEFAULT 2");
+    EnsureSqliteColumn(db, "TravCostos", "Liberados", "INTEGER NOT NULL DEFAULT 0");
+    EnsureSqliteColumn(db, "TravGastos", "Liberados", "INTEGER NOT NULL DEFAULT 0");
     EnsureSqliteColumn(db, "Reservas", "PrecioManual", "INTEGER NOT NULL DEFAULT 0");
     EnsureSqliteColumn(db, "Reservas", "EsTravesia", "INTEGER NOT NULL DEFAULT 0");
     EnsureSqliteColumn(db, "Reservas", "DescuentoMonto", "TEXT NOT NULL DEFAULT '0'");
@@ -474,6 +479,7 @@ using (var scope = app.Services.CreateScope())
             ""Nombre"" TEXT NOT NULL DEFAULT '', ""Detalle"" TEXT NULL,
             ""Dias"" INTEGER NOT NULL DEFAULT 5, ""Precio"" TEXT NOT NULL DEFAULT '0',
             ""Cupos"" INTEGER NOT NULL DEFAULT 20, ""Minimo"" INTEGER NOT NULL DEFAULT 4,
+            ""Guias"" INTEGER NOT NULL DEFAULT 2,
             ""Orden"" INTEGER NOT NULL DEFAULT 0, ""Activa"" INTEGER NOT NULL DEFAULT 1
         );");
     db.Database.ExecuteSqlRaw(@"
@@ -570,6 +576,11 @@ using (var scope = app.Services.CreateScope())
         db.Database.ExecuteSqlRaw(@"ALTER TABLE ""Usuarios"" ADD COLUMN IF NOT EXISTS ""ExcursionesPermitidas"" text;");
         // El usuario de Canuto Trekking: entra solo a las travesias compartidas
         db.Database.ExecuteSqlRaw(@"ALTER TABLE ""Usuarios"" ADD COLUMN IF NOT EXISTS ""SoloTravesias"" boolean NOT NULL DEFAULT false;");
+        // Travesias: cuantos guias van, y cuantos liberaron en cada fila (diciembre 2026)
+        db.Database.ExecuteSqlRaw(@"ALTER TABLE ""TravTravesias"" ADD COLUMN IF NOT EXISTS ""Guias"" integer NOT NULL DEFAULT 2;");
+        db.Database.ExecuteSqlRaw(@"ALTER TABLE ""TravFechas"" ADD COLUMN IF NOT EXISTS ""Guias"" integer NOT NULL DEFAULT 2;");
+        db.Database.ExecuteSqlRaw(@"ALTER TABLE ""TravCostos"" ADD COLUMN IF NOT EXISTS ""Liberados"" integer NOT NULL DEFAULT 0;");
+        db.Database.ExecuteSqlRaw(@"ALTER TABLE ""TravGastos"" ADD COLUMN IF NOT EXISTS ""Liberados"" integer NOT NULL DEFAULT 0;");
         // Quién movió plata: se anota una línea por cada guardado que cambia dinero
         // Libreta de alias de los proveedores (a quien transferir), agrupada por region
         db.Database.ExecuteSqlRaw(@"
@@ -604,6 +615,7 @@ using (var scope = app.Services.CreateScope())
                 ""Nombre"" text NOT NULL DEFAULT '', ""Detalle"" text NULL,
                 ""Dias"" integer NOT NULL DEFAULT 5, ""Precio"" numeric NOT NULL DEFAULT 0,
                 ""Cupos"" integer NOT NULL DEFAULT 20, ""Minimo"" integer NOT NULL DEFAULT 4,
+                ""Guias"" integer NOT NULL DEFAULT 2,
                 ""Orden"" integer NOT NULL DEFAULT 0, ""Activa"" boolean NOT NULL DEFAULT true
             );");
         db.Database.ExecuteSqlRaw(@"

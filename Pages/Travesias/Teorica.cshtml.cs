@@ -60,7 +60,7 @@ public class TeoricaModel : TravBase
                 Teorico = p == null ? 0m : TravCalc.Total(p, Cuenta.Pax, Cuenta.Guias),
                 Real = TravCalc.Total(g, Cuenta.Pax, Cuenta.Guias),
                 Pagado = TravCalc.Pagado(g, Cuenta.Pax, Cuenta.Guias),
-                Liberados = g.Liberable ? g.LiberadosCuenta : 0,
+                Liberados = g.Liberados,
                 SoloEnSalida = p == null
             });
         }

@@ -186,9 +186,15 @@ else
     <div class="card">
         <h2>Los gastos y proveedores</h2>
         <div class="trav-aviso">
-            <b>G1 y G2</b> son los dos guías: tildá el que te <b>liberaron</b> en esa comida o ese
-            hospedaje y la fila baja sola. <b>Quién paga</b> dice por qué cuenta sale la plata.
+            En las filas <b>por guía</b> elegís si te <b>liberaron</b> uno o los dos en esa comida
+            o ese hospedaje, y la fila baja sola. <b>Quién paga</b> dice por qué cuenta sale la plata.
             <b>Fuera del reparto</b> es lo que absorbe quien lo puso y no se divide al 50.
+        </div>
+        <div class="trav-libs" style="margin:0 0 14px">
+            <label style="font-weight:600">Cuántos guías van en esta salida
+                <input type="number" name="guias" value="@c.Guias" min="0" max="10"
+                       style="width:70px;margin-left:8px" disabled="@(!ed)"></label>
+            <span class="trav-hint">de acá salen todas las filas «por guía»</span>
         </div>
         <div class="table-wrap">
             <table class="trav-tabla">
@@ -196,9 +202,9 @@ else
                     <tr>
                         <th style="min-width:190px">Concepto</th>
                         <th class="num" style="width:120px">Precio</th>
-                        <th class="num" style="width:96px">Cantidad</th>
+                        <th class="num" style="width:110px">Cantidad</th>
                         <th class="num" style="width:76px">Días</th>
-                        <th style="width:104px">¿Liberado?</th>
+                        <th style="width:130px">Guías liberados</th>
                         <th class="num" style="width:120px">Total</th>
                         <th style="width:130px">Quién paga</th>
                         <th class="num" style="width:118px">Seña</th>
@@ -232,43 +238,43 @@ else
                         </td>
                         <td class="num"><input type="number" name="precio" value="@TravBase.Num(g.Precio)" step="500" disabled="@(!ed)"></td>
                         <td class="num">
-                            @if (g.Base == BaseCosto.Vehiculo || g.Base == BaseCosto.Equipo)
+                            @if (g.Base == BaseCosto.Fijo)
                             {
                                 <input type="number" name="cuantos" value="@g.Cuantos" min="0" disabled="@(!ed)">
-                                <div class="trav-hint">@(g.EsGuia ? "son guías, NO días" : "la cantidad la ponen ustedes")</div>
+                                <div class="trav-hint">lo ponen ustedes</div>
                             }
                             else
                             {
                                 <input type="hidden" name="cuantos" value="@g.Cuantos">
                                 <b>@Model.CantFila(g)</b>
-                                @if (g.LiberadosCuenta > 0) { <div class="trav-hint ok">−@g.LiberadosCuenta liberado(s)</div> }
+                                <div class="trav-hint">@(g.Base == BaseCosto.Guia ? "guías" : "pasajeros")</div>
                             }
                         </td>
-                        <td class="num"><input type="number" name="dias" value="@g.Dias" min="1" disabled="@(!ed)"></td>
-                        <td>
-                            @if (g.Liberable && c.Guias > 0)
+                        <td class="num">
+                            @if (g.Dias > 1)
                             {
-                                <div class="trav-libs">
-                                    <label>
-                                        <input type="hidden" name="lib1" value="@(g.LibreGuia1 ? "1" : "0")">
-                                        <input type="checkbox" checked="@g.LibreGuia1" disabled="@(!ed)"
-                                               onchange="this.previousElementSibling.value=this.checked?'1':'0'"> G1
-                                    </label>
-                                    @if (c.Guias > 1)
-                                    {
-                                        <label>
-                                            <input type="hidden" name="lib2" value="@(g.LibreGuia2 ? "1" : "0")">
-                                            <input type="checkbox" checked="@g.LibreGuia2" disabled="@(!ed)"
-                                                   onchange="this.previousElementSibling.value=this.checked?'1':'0'"> G2
-                                        </label>
-                                    }
-                                    else { <input type="hidden" name="lib2" value="0"> }
-                                </div>
+                                <input type="number" name="dias" value="@g.Dias" min="1" disabled="@(!ed)">
                             }
                             else
                             {
-                                <input type="hidden" name="lib1" value="0">
-                                <input type="hidden" name="lib2" value="0">
+                                <input type="hidden" name="dias" value="1">
+                                <span class="trav-hint">—</span>
+                            }
+                        </td>
+                        <td>
+                            @if (g.Base == BaseCosto.Guia && c.Guias > 0)
+                            {
+                                <select name="liberados" disabled="@(!ed)">
+                                @for (var k = 0; k <= c.Guias; k++)
+                                {
+                                    <option value="@k" selected="@(g.Liberados == k)">@(k == 0 ? "ninguno" : k == 1 ? "1 guía" : k + " guías")</option>
+                                }
+                                </select>
+                                @if (g.Liberados > 0) { <div class="trav-hint ok">−@TravBase.Money(g.Liberados * g.Precio * Math.Max(1, g.Dias))</div> }
+                            }
+                            else
+                            {
+                                <input type="hidden" name="liberados" value="0">
                                 <span class="trav-hint">—</span>
                             }
                         </td>

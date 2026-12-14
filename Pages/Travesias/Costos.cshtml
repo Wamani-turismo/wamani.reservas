@@ -116,6 +116,8 @@ else
                 <input type="number" name="cupos" value="@Model.Actual.Cupos" min="1"></div>
             <div class="f" style="width:110px"><label>Mínimo</label>
                 <input type="number" name="minimo" value="@Model.Actual.Minimo" min="1"></div>
+            <div class="f" style="width:130px"><label>Cuántos guías van</label>
+                <input type="number" name="guias" value="@Model.Actual.Guias" min="0" max="10"></div>
             <button class="btn btn-accent" type="submit">Guardar</button>
         </div>
     </form>
@@ -127,30 +129,33 @@ else
 <div class="card">
     <h2>Las filas del costo</h2>
     <div class="trav-aviso">
-        Cada fila contesta tres cosas: <b>para quién es</b> (sólo pasajeros, pasajeros y guías,
-        sólo guías, vehículos o equipo), <b>si se puede liberar</b> (el refugio no le cobra al guía)
-        y <b>cuánto sale</b>. La cuenta es siempre <b>cantidad × precio × días</b>.
+        <b>Por pasajero</b>: lo paga cada uno de los que viajan.
+        <b>Por guía</b>: lo mismo para los guías — y es la única fila donde se libera, eligiendo
+        si no le cobran a uno o a los dos.
+        <b>Fijo</b>: se paga una vez vaya la gente que vaya (la camioneta, la traffic, el arriero,
+        las mulas) y ahí la cantidad la ponés vos.
+        Una comida o una noche se cargan en <b>dos filas</b>: la de los pasajeros y la de los guías.
+        Los <b>días</b> casi siempre son 1; se usan sólo para lo que se paga por jornada.
         Borrá el nombre de una fila y guardá para sacarla.
     </div>
     <div class="table-wrap">
         <table class="trav-tabla">
             <thead>
                 <tr>
-                    <th style="min-width:220px">Concepto</th><th style="width:130px">Grupo</th>
-                    <th style="width:160px">Para quién es</th>
+                    <th style="min-width:230px">Concepto</th><th style="width:130px">Grupo</th>
+                    <th style="width:180px">Para quién es</th>
                     <th class="num" style="width:130px">Precio</th>
-                    <th class="num" style="width:90px">Cuántos</th>
-                    <th class="num" style="width:80px">Días</th>
-                    <th style="width:90px">¿Liberable?</th>
-                    <th style="width:90px">¿Son los guías?</th>
-                    <th class="num" style="width:130px">Con @Model.Simular</th>
+                    <th class="num" style="width:100px">Cuántos</th>
+                    <th class="num" style="width:90px">Días</th>
+                    <th style="width:120px">Guías liberados</th>
+                    <th class="num" style="width:140px">Con @Model.Simular</th>
                 </tr>
             </thead>
             <tbody>
             @{
                 var filas = Model.Filas.ToList();
                 // una fila vacía al final para agregar sin botones
-                filas.Add(new TravCosto { Id = 0, Grupo = "Gastos", Base = BaseCosto.Pax, Cuantos = 1, Dias = 1 });
+                filas.Add(new TravCosto { Id = 0, Grupo = "Comidas", Base = BaseCosto.Pax, Cuantos = 1, Dias = 1 });
             }
             @for (var i = 0; i < filas.Count; i++)
             {
@@ -179,19 +184,33 @@ else
                         </select>
                     </td>
                     <td class="num"><input type="number" name="precio" value="@TravBase.Num(c.Precio)" step="500" disabled="@(!Model.PuedeEditar)"></td>
-                    <td class="num"><input type="number" name="cuantos" value="@c.Cuantos" min="0" disabled="@(!Model.PuedeEditar)"></td>
+                    <td class="num">
+                        @if (c.Base == BaseCosto.Fijo)
+                        {
+                            <input type="number" name="cuantos" value="@c.Cuantos" min="0" disabled="@(!Model.PuedeEditar)">
+                        }
+                        else
+                        {
+                            <input type="hidden" name="cuantos" value="@c.Cuantos">
+                            <span class="trav-hint">@(c.Base == BaseCosto.Guia ? "los guías" : "los pasajeros")</span>
+                        }
+                    </td>
                     <td class="num"><input type="number" name="dias" value="@c.Dias" min="1" disabled="@(!Model.PuedeEditar)"></td>
                     <td>
-                        <select name="liberable" disabled="@(!Model.PuedeEditar)">
-                            <option value="0" selected="@(!c.Liberable)">No</option>
-                            <option value="1" selected="@c.Liberable">Sí</option>
-                        </select>
-                    </td>
-                    <td>
-                        <select name="esGuia" disabled="@(!Model.PuedeEditar)">
-                            <option value="0" selected="@(!c.EsGuia)">No</option>
-                            <option value="1" selected="@c.EsGuia">Sí</option>
-                        </select>
+                        @if (c.Base == BaseCosto.Guia)
+                        {
+                            <select name="liberados" disabled="@(!Model.PuedeEditar)">
+                            @for (var k = 0; k <= Math.Max(2, Model.Guias); k++)
+                            {
+                                <option value="@k" selected="@(c.Liberados == k)">@(k == 0 ? "ninguno" : k + (k == 1 ? " guía" : " guías"))</option>
+                            }
+                            </select>
+                        }
+                        else
+                        {
+                            <input type="hidden" name="liberados" value="0">
+                            <span class="trav-hint">—</span>
+                        }
                     </td>
                     <td class="num">
                         @if (!nueva)
@@ -205,7 +224,7 @@ else
             </tbody>
             <tfoot>
                 <tr>
-                    <td colspan="8" style="text-align:right;font-weight:700">Costo con @Model.Simular personas</td>
+                    <td colspan="7" style="text-align:right;font-weight:700">Costo con @Model.Simular personas y @Model.Guias guías</td>
                     <td class="num" style="font-weight:700">@TravBase.Money(Model.CostoTotal)</td>
                 </tr>
             </tfoot>

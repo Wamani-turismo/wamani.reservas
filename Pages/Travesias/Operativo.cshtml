@@ -384,13 +384,13 @@ else
         <div class="trav-aviso" style="margin-top:16px">
             @if (Math.Abs(Model.AjusteFirme(s)) < 1)
             {
-                <b>Están a mano:</b> no hace falta que nadie le pase plata a nadie.
+                <span><b>Están a mano:</b> no hace falta que nadie le pase plata a nadie.</span>
             }
             else
             {
-                <b>@Wamani.Reservas.Services.TravCalc.ComoSeDice(Model.AjusteFirme(s))
-                   @TravBase.Money(Math.Abs(Model.AjusteFirme(s)))</b>
-                <text> para que los dos queden con su mitad.</text>
+                var quien = Wamani.Reservas.Services.TravCalc.ComoSeDice(Model.AjusteFirme(s));
+                var cuanto = TravBase.Money(Math.Abs(Model.AjusteFirme(s)));
+                <span><b>@quien @cuanto</b> para que los dos queden con su mitad.</span>
             }
             @if (s.EstaCerrada)
             {

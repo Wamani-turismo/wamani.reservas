@@ -55,7 +55,7 @@ public class CostosModel : TravBase
     public IActionResult OnPostGuardar(int id, List<int> fid, List<string> nombre,
         List<string> grupo, List<string> bas, List<decimal> precio, List<int> cuantos,
         List<int> dias, List<string> liberable, List<string> esGuia,
-        List<string?> nota, List<string?> aConfirmar)
+        List<string> nota, List<string> aConfirmar)
     {
         if (!PuedeEditar) return RedirectToPage(new { id });
 

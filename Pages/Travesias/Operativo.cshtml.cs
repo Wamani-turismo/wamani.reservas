@@ -64,7 +64,7 @@ public class OperativoModel : TravBase
     public IActionResult OnPostGuardar(int fid, List<int> gid, List<decimal> precio,
         List<int> cuantos, List<int> dias, List<string> lib1, List<string> lib2,
         List<string> paga, List<string> fuera, List<decimal> sena, List<decimal> saldo,
-        List<string?> fsena, List<string?> fsaldo, List<string> pagado, List<string?> nota)
+        List<string> fsena, List<string> fsaldo, List<string> pagado, List<string> nota)
     {
         if (!PuedeEditar) return RedirectToPage(new { fid });
 

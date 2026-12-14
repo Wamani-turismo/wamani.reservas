@@ -232,7 +232,6 @@ else
                             <input type="hidden" name="gid" value="@g.Id">
                             <input type="hidden" name="nota" value="@g.Nota">
                             <b>@g.Nombre</b>
-                            @if (!string.IsNullOrEmpty(g.AConfirmar)) { <span class="trav-ac">⚠ @g.AConfirmar</span> }
                             @if (!string.IsNullOrEmpty(g.Nota)) { <div class="trav-hint">@g.Nota</div> }
                             <div class="trav-hint">@g.Base</div>
                         </td>

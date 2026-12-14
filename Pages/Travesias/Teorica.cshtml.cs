@@ -51,13 +51,20 @@ public class TeoricaModel : TravBase
         var plantilla = Costos.Where(c => c.TravesiaId == Salida.TravesiaId).ToList();
         var reales = Gastos.Where(g => g.FechaId == Fid).ToList();
 
+        // El teorico va SIEMPRE sin nada liberado: asi la diferencia contra el real
+        // es exactamente lo que liberaron, y se lee de una.
+        decimal Teorico(Wamani.Reservas.Models.TravCosto c)
+            => TravCalc.Total(new Wamani.Reservas.Models.TravCosto {
+                   Base = c.Base, Precio = c.Precio, Cuantos = c.Cuantos,
+                   Dias = c.Dias, Liberados = 0 }, Cuenta.Pax, Cuenta.Guias);
+
         foreach (var g in reales.OrderBy(x => x.Orden))
         {
             var p = plantilla.FirstOrDefault(x => x.Nombre == g.Nombre);
             Lineas.Add(new Linea
             {
                 Nombre = g.Nombre, Grupo = g.Grupo,
-                Teorico = p == null ? 0m : TravCalc.Total(p, Cuenta.Pax, Cuenta.Guias),
+                Teorico = p == null ? 0m : Teorico(p),
                 Real = TravCalc.Total(g, Cuenta.Pax, Cuenta.Guias),
                 Pagado = TravCalc.Pagado(g, Cuenta.Pax, Cuenta.Guias),
                 Liberados = g.Liberados,
@@ -69,7 +76,7 @@ public class TeoricaModel : TravBase
             Lineas.Add(new Linea
             {
                 Nombre = p.Nombre, Grupo = p.Grupo,
-                Teorico = TravCalc.Total(p, Cuenta.Pax, Cuenta.Guias),
+                Teorico = Teorico(p),
                 Real = 0m, SoloEnPlantilla = true
             });
     }

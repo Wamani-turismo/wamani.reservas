@@ -53,7 +53,7 @@ public class CostosModel : TravBase
 
     public IActionResult OnPostGuardar(int id, List<int> fid, List<string> nombre,
         List<string> grupo, List<string> bas, List<decimal> precio, List<int> cuantos,
-        List<int> dias, List<int> liberados, List<string> nota, List<string> aConfirmar)
+        List<int> dias, List<int> liberados, List<string> nota)
     {
         if (!PuedeEditar) return RedirectToPage(new { id });
 
@@ -82,7 +82,6 @@ public class CostosModel : TravBase
             c.Liberados  = c.Base == BaseCosto.Guia
                          ? Math.Max(0, liberados.ElementAtOrDefault(i)) : 0;
             c.Nota       = Limpio(nota.ElementAtOrDefault(i));
-            c.AConfirmar = Limpio(aConfirmar.ElementAtOrDefault(i));
             c.Orden      = i + 1;
 
             if (string.IsNullOrWhiteSpace(c.Nombre)) { if (!esNueva) Db.TravCostos.Remove(c); continue; }
@@ -127,8 +126,7 @@ public class CostosModel : TravBase
             Db.TravCostos.Add(new TravCosto
             {
                 TravesiaId = id, Nombre = c.Nombre, Grupo = c.Grupo, Base = c.Base,
-                Precio = 0m, Cuantos = c.Cuantos, Dias = c.Dias,
-                AConfirmar = "falta el precio", Orden = c.Orden
+                Precio = 0m, Cuantos = c.Cuantos, Dias = c.Dias, Orden = c.Orden
             });
         Db.SaveChanges();
         Aviso = $"Se copió la estructura ({orig.Count} filas), toda en cero. Ahora cargá los precios.";

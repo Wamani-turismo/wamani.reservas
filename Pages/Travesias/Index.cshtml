@@ -3,7 +3,10 @@
 @{
     ViewData["Title"] = "Travesías con Canuto";
     var g = Model.Totales;
-    var proximas = Model.Fechas.Where(f => f.Fecha.Date >= DateTime.Today).Take(6).ToList();
+    // Todas las fechas del calendario, no las primeras que vienen: estan
+    // cerradas desde el arranque y Lautaro las quiere ver enteras.
+    var todas = Model.Fechas.OrderBy(f => f.Fecha).ToList();
+    var hoy = DateTime.Today;
 }
 <partial name="_TravCss" />
 
@@ -85,7 +88,10 @@
 </div>
 
 <div class="card">
-    <h2>Las salidas que vienen</h2>
+    <h2>Todas las salidas</h2>
+    <div class="trav-hint" style="margin:-6px 0 12px">
+        El calendario entero, @todas.Count salidas. Las que ya pasaron quedan en gris.
+    </div>
     <div class="table-wrap">
         <table class="trav-tabla">
             <thead>
@@ -96,17 +102,24 @@
                 </tr>
             </thead>
             <tbody>
-            @if (proximas.Count == 0)
+            @if (todas.Count == 0)
             {
-                <tr><td colspan="8" class="trav-vacio">No hay salidas por delante.</td></tr>
+                <tr><td colspan="8" class="trav-vacio">Todavía no hay fechas cargadas.</td></tr>
             }
-            @foreach (var f in proximas)
+            @{ var anio = 0; }
+            @foreach (var f in todas)
             {
                 var r = Model.R(f.Id);
-                <tr>
+                var paso = f.Fecha.Date < hoy;
+                if (f.Fecha.Year != anio)
+                {
+                    anio = f.Fecha.Year;
+                    <tr class="trav-anio"><td colspan="8"><b>@anio</b></td></tr>
+                }
+                <tr style="@(paso ? "opacity:.55" : "")">
                     <td>
                         <b>@Model.Trav(f.TravesiaId).Nombre</b>
-                        <div class="trav-hint">@Model.Rango(f) · @f.Fecha.ToString("dd/MM/yyyy")</div>
+                        <div class="trav-hint">@Model.Rango(f) · @f.Fecha.ToString("dd/MM/yyyy")@(paso ? " · ya pasó" : "")</div>
                     </td>
                     <td class="num">@r.Pax <span class="trav-hint">/ @f.Cupos</span></td>
                     <td class="num">@TravBase.Money0(r.Vendido)</td>

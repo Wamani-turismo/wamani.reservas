@@ -16,6 +16,7 @@ namespace Wamani.Reservas.Services
         public static void Sembrar(AppDbContext db)
         {
             Modernizar(db);
+            LimpiarAvisos(db);
             if (db.TravTravesias.Any()) return;
 
             // ---------------- IRUYA - NAZARENO ----------------
@@ -29,29 +30,29 @@ namespace Wamani.Reservas.Services
 
             var o = 0;
             void Fila(int tid, string nombre, string grupo, string bas, decimal precio,
-                      int cuantos = 1, int dias = 1, string? nota = null, string? ac = null)
+                      int cuantos = 1, int dias = 1, string? nota = null)
                 => db.TravCostos.Add(new TravCosto
                 {
                     TravesiaId = tid, Nombre = nombre, Grupo = grupo, Base = bas,
                     Precio = precio, Cuantos = cuantos, Dias = dias,
-                    Nota = nota, AConfirmar = ac, Orden = ++o
+                    Nota = nota, Orden = ++o
                 });
 
             // Una comida o una noche se cargan en DOS filas: la de los pasajeros y
             // la de los guias. Se ve cuanto sale cada cosa y, sobre todo, se puede
             // liberar al guia justo donde lo liberaron.
-            void Par(int tid, string nombre, string grupo, decimal precio, string? nota = null, string? ac = null)
+            void Par(int tid, string nombre, string grupo, decimal precio, string? nota = null)
             {
-                Fila(tid, nombre, grupo, BaseCosto.Pax, precio, nota: nota, ac: ac);
-                Fila(tid, nombre + " · guías", grupo, BaseCosto.Guia, precio, nota: nota, ac: ac);
+                Fila(tid, nombre, grupo, BaseCosto.Pax, precio, nota: nota);
+                Fila(tid, nombre + " · guías", grupo, BaseCosto.Guia, precio, nota: nota);
             }
 
             Par(iruya.Id, "Día 1 · Cena de bienvenida (Iruya)", "Comidas", 20_000m);
             Par(iruya.Id, "Día 2 · Desayuno (Iruya)",           "Comidas",  5_000m);
             Par(iruya.Id, "Día 2 · Almuerzo en marcha",         "Comidas", 15_000m);
-            Par(iruya.Id, "Día 3 · Almuerzo en marcha",         "Comidas", 15_000m, ac: "confirmar el precio");
-            Par(iruya.Id, "Día 4 · Almuerzo en marcha",         "Comidas", 15_000m, ac: "confirmar el precio");
-            Par(iruya.Id, "Día 5 · Almuerzo en marcha",         "Comidas", 15_000m, ac: "confirmar el precio");
+            Par(iruya.Id, "Día 3 · Almuerzo en marcha",         "Comidas", 15_000m);
+            Par(iruya.Id, "Día 4 · Almuerzo en marcha",         "Comidas", 15_000m);
+            Par(iruya.Id, "Día 5 · Almuerzo en marcha",         "Comidas", 15_000m);
             Par(iruya.Id, "Snacks",                             "Comidas", 20_000m);
 
             Par(iruya.Id, "Hospedaje Chiyayoc",       "Hospedajes", 30_000m, nota: "incluye cena y desayuno");
@@ -86,13 +87,13 @@ namespace Wamani.Reservas.Services
             db.TravTravesias.Add(tilcara); db.SaveChanges();
 
             o = 0;
-            Par(tilcara.Id, "Hospedaje Tilcara",    "Hospedajes", 0m, ac: "falta el precio");
-            Par(tilcara.Id, "Hospedaje Yuto Pampa", "Hospedajes", 0m, ac: "falta el precio");
-            Par(tilcara.Id, "Hospedaje Molulo",     "Hospedajes", 0m, ac: "falta el precio");
-            Par(tilcara.Id, "Hospedaje San Lucas",  "Hospedajes", 0m, ac: "falta el precio");
-            Fila(tilcara.Id, "Traslado 1", "Traslados", BaseCosto.Fijo, 0m, cuantos: 1, ac: "falta el precio");
-            Fila(tilcara.Id, "Traslado 2", "Traslados", BaseCosto.Fijo, 0m, cuantos: 1, ac: "falta el precio");
-            Fila(tilcara.Id, "Traslado 3", "Traslados", BaseCosto.Fijo, 0m, cuantos: 1, ac: "falta el precio");
+            Par(tilcara.Id, "Hospedaje Tilcara",    "Hospedajes", 0m);
+            Par(tilcara.Id, "Hospedaje Yuto Pampa", "Hospedajes", 0m);
+            Par(tilcara.Id, "Hospedaje Molulo",     "Hospedajes", 0m);
+            Par(tilcara.Id, "Hospedaje San Lucas",  "Hospedajes", 0m);
+            Fila(tilcara.Id, "Traslado 1", "Traslados", BaseCosto.Fijo, 0m, cuantos: 1);
+            Fila(tilcara.Id, "Traslado 2", "Traslados", BaseCosto.Fijo, 0m, cuantos: 1);
+            Fila(tilcara.Id, "Traslado 3", "Traslados", BaseCosto.Fijo, 0m, cuantos: 1);
             Fila(tilcara.Id, "Sueldo de los guías", "Equipo", BaseCosto.Guia, 100_000m, dias: 5,
                  nota: "por guía y por día");
             Fila(tilcara.Id, "Arriero", "Equipo", BaseCosto.Fijo, 35_000m, cuantos: 1, dias: 4,
@@ -132,6 +133,19 @@ namespace Wamani.Reservas.Services
             db.SaveChanges();
         }
 
+        // Saca los avisos de "a confirmar" que se sembraron al principio. Lautaro
+        // los pidio afuera: los precios los pone el, fila por fila, y un cartel
+        // amarillo al lado de cada uno no ayuda en nada.
+        private static void LimpiarAvisos(AppDbContext db)
+        {
+            var c = db.TravCostos.Where(x => x.AConfirmar != null).ToList();
+            var g = db.TravGastos.Where(x => x.AConfirmar != null).ToList();
+            if (c.Count == 0 && g.Count == 0) return;
+            foreach (var x in c) x.AConfirmar = null;
+            foreach (var x in g) x.AConfirmar = null;
+            db.SaveChanges();
+        }
+
         // Pasa las filas del modelo viejo al nuevo.
         //
         // Antes una sola fila decia "Pasajeros y guías" y mezclaba las dos cosas, y
@@ -156,7 +170,7 @@ namespace Wamani.Reservas.Services
                         TravesiaId = c.TravesiaId, Nombre = c.Nombre + " · guías",
                         Grupo = c.Grupo, Base = BaseCosto.Guia, Precio = c.Precio,
                         Cuantos = 1, Dias = c.Dias, Nota = c.Nota,
-                        AConfirmar = c.AConfirmar, Orden = c.Orden * 10 + 1
+                        Orden = c.Orden * 10 + 1
                     });
                     c.Orden = c.Orden * 10;
                     c.Base = BaseCosto.Pax;
@@ -184,7 +198,7 @@ namespace Wamani.Reservas.Services
                     {
                         FechaId = g.FechaId, Nombre = g.Nombre + " · guías", Grupo = g.Grupo,
                         Base = BaseCosto.Guia, Precio = g.Precio, Cuantos = 1, Dias = g.Dias,
-                        Nota = g.Nota, AConfirmar = g.AConfirmar, Orden = g.Orden * 10 + 1,
+                        Nota = g.Nota, Orden = g.Orden * 10 + 1,
                         Liberados = (g.LibreGuia1 ? 1 : 0) + (g.LibreGuia2 ? 1 : 0),
                         Paga = g.Paga, FueraDelReparto = g.FueraDelReparto
                     });

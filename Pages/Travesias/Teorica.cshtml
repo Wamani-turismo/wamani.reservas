@@ -95,7 +95,7 @@ else
                         </td>
                         <td class="num">@TravBase.Money0(l.Pagado)</td>
                         <td>
-                            @if (l.Liberados > 0) { <span class="trav-pill pill-ok">@l.Liberados guía(s) liberado(s)</span> }
+                            @if (l.Liberados > 0) { <span class="trav-pill pill-ok">@(l.Liberados == 1 ? "liberaron 1 guía" : "liberaron " + l.Liberados + " guías")</span> }
                             else if (l.SoloEnPlantilla) { <span class="trav-pill pill-al">falta cargarlo en la salida</span> }
                             else if (l.SoloEnSalida) { <span class="trav-pill pill-in">no está en la plantilla</span> }
                             else if (l.Diferencia != 0) { <span class="trav-pill pill-mu">cambió el precio</span> }

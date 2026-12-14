@@ -166,10 +166,8 @@ else
                         <input type="hidden" name="fid" value="@c.Id">
                         <input type="text" name="nombre" value="@c.Nombre"
                                placeholder="@(nueva ? "Agregar una fila nueva…" : "")" disabled="@(!Model.PuedeEditar)">
-                        @if (!string.IsNullOrEmpty(c.AConfirmar)) { <span class="trav-ac">⚠ a confirmar: @c.AConfirmar</span> }
                         @if (!string.IsNullOrEmpty(c.Nota)) { <div class="trav-hint">@c.Nota</div> }
                         <input type="hidden" name="nota" value="@c.Nota">
-                        <input type="hidden" name="aConfirmar" value="@c.AConfirmar">
                     </td>
                     <td>
                         <select name="grupo" disabled="@(!Model.PuedeEditar)">

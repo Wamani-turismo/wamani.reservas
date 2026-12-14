@@ -144,6 +144,7 @@ using (var scope = app.Services.CreateScope())
     if (db.Database.IsSqlite())
     {
     // Agrega columnas nuevas SIN borrar los datos existentes (para bases ya creadas)
+    EnsureSqliteColumn(db, "Usuarios", "SoloTravesias", "INTEGER NOT NULL DEFAULT 0");
     EnsureSqliteColumn(db, "Reservas", "PrecioManual", "INTEGER NOT NULL DEFAULT 0");
     EnsureSqliteColumn(db, "Reservas", "EsTravesia", "INTEGER NOT NULL DEFAULT 0");
     EnsureSqliteColumn(db, "Reservas", "DescuentoMonto", "TEXT NOT NULL DEFAULT '0'");
@@ -463,6 +464,80 @@ using (var scope = app.Services.CreateScope())
             ""Que"" TEXT NOT NULL, ""Detalle"" TEXT NOT NULL, ""ExcursionId"" INTEGER NULL,
             ""Monto"" TEXT NOT NULL DEFAULT '0', ""EsIngreso"" INTEGER NOT NULL DEFAULT 0
         );");
+
+    // ---------- TRAVESIAS CON CANUTO TREKKING ----------
+    // Tablas propias, aparte de todo el resto: esa plata es mitad de Canuto y no
+    // puede entrar en la caja, los gastos ni los ingresos extra de Wamani.
+    db.Database.ExecuteSqlRaw(@"
+        CREATE TABLE IF NOT EXISTS ""TravTravesias"" (
+            ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_TravTravesias"" PRIMARY KEY AUTOINCREMENT,
+            ""Nombre"" TEXT NOT NULL DEFAULT '', ""Detalle"" TEXT NULL,
+            ""Dias"" INTEGER NOT NULL DEFAULT 5, ""Precio"" TEXT NOT NULL DEFAULT '0',
+            ""Cupos"" INTEGER NOT NULL DEFAULT 20, ""Minimo"" INTEGER NOT NULL DEFAULT 4,
+            ""Orden"" INTEGER NOT NULL DEFAULT 0, ""Activa"" INTEGER NOT NULL DEFAULT 1
+        );");
+    db.Database.ExecuteSqlRaw(@"
+        CREATE TABLE IF NOT EXISTS ""TravCostos"" (
+            ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_TravCostos"" PRIMARY KEY AUTOINCREMENT,
+            ""TravesiaId"" INTEGER NOT NULL, ""Nombre"" TEXT NOT NULL DEFAULT '',
+            ""Grupo"" TEXT NOT NULL DEFAULT 'Gastos', ""Base"" TEXT NOT NULL DEFAULT 'Por pasajero',
+            ""Precio"" TEXT NOT NULL DEFAULT '0', ""Cuantos"" INTEGER NOT NULL DEFAULT 1,
+            ""Dias"" INTEGER NOT NULL DEFAULT 1, ""Liberable"" INTEGER NOT NULL DEFAULT 0,
+            ""EsGuia"" INTEGER NOT NULL DEFAULT 0, ""Nota"" TEXT NULL,
+            ""AConfirmar"" TEXT NULL, ""Orden"" INTEGER NOT NULL DEFAULT 0
+        );");
+    db.Database.ExecuteSqlRaw(@"
+        CREATE TABLE IF NOT EXISTS ""TravFechas"" (
+            ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_TravFechas"" PRIMARY KEY AUTOINCREMENT,
+            ""TravesiaId"" INTEGER NOT NULL, ""Fecha"" TEXT NOT NULL,
+            ""Cupos"" INTEGER NOT NULL DEFAULT 20, ""Estado"" TEXT NOT NULL DEFAULT 'Abierta',
+            ""CerradaEl"" TEXT NULL, ""RendIngresos"" TEXT NOT NULL DEFAULT '0',
+            ""RendGastos"" TEXT NOT NULL DEFAULT '0', ""RendCadaUno"" TEXT NOT NULL DEFAULT '0',
+            ""RendAjuste"" TEXT NOT NULL DEFAULT '0', ""Nota"" TEXT NULL
+        );");
+    db.Database.ExecuteSqlRaw(@"
+        CREATE TABLE IF NOT EXISTS ""TravReservas"" (
+            ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_TravReservas"" PRIMARY KEY AUTOINCREMENT,
+            ""FechaId"" INTEGER NOT NULL, ""Titular"" TEXT NOT NULL DEFAULT '',
+            ""Pax"" INTEGER NOT NULL DEFAULT 1, ""PrecioPorPersona"" TEXT NOT NULL DEFAULT '0',
+            ""Quien"" TEXT NOT NULL DEFAULT 'Wamani', ""Telefono"" TEXT NULL,
+            ""Nota"" TEXT NULL, ""Creada"" TEXT NOT NULL
+        );");
+    db.Database.ExecuteSqlRaw(@"
+        CREATE TABLE IF NOT EXISTS ""TravPagos"" (
+            ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_TravPagos"" PRIMARY KEY AUTOINCREMENT,
+            ""ReservaId"" INTEGER NOT NULL, ""Tipo"" TEXT NOT NULL DEFAULT 'Sena',
+            ""Monto"" TEXT NOT NULL DEFAULT '0', ""Fecha"" TEXT NOT NULL,
+            ""Quien"" TEXT NOT NULL DEFAULT 'Wamani', ""Nota"" TEXT NULL
+        );");
+    db.Database.ExecuteSqlRaw(@"
+        CREATE TABLE IF NOT EXISTS ""TravGastos"" (
+            ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_TravGastos"" PRIMARY KEY AUTOINCREMENT,
+            ""FechaId"" INTEGER NOT NULL, ""Nombre"" TEXT NOT NULL DEFAULT '',
+            ""Grupo"" TEXT NOT NULL DEFAULT 'Gastos', ""Base"" TEXT NOT NULL DEFAULT 'Por pasajero',
+            ""Precio"" TEXT NOT NULL DEFAULT '0', ""Cuantos"" INTEGER NOT NULL DEFAULT 1,
+            ""Dias"" INTEGER NOT NULL DEFAULT 1, ""Liberable"" INTEGER NOT NULL DEFAULT 0,
+            ""EsGuia"" INTEGER NOT NULL DEFAULT 0, ""Nota"" TEXT NULL, ""AConfirmar"" TEXT NULL,
+            ""Orden"" INTEGER NOT NULL DEFAULT 0,
+            ""LibreGuia1"" INTEGER NOT NULL DEFAULT 0, ""LibreGuia2"" INTEGER NOT NULL DEFAULT 0,
+            ""Paga"" TEXT NOT NULL DEFAULT 'Wamani', ""FueraDelReparto"" INTEGER NOT NULL DEFAULT 0,
+            ""Sena"" TEXT NOT NULL DEFAULT '0', ""Saldo"" TEXT NOT NULL DEFAULT '0',
+            ""FechaSena"" TEXT NULL, ""FechaSaldo"" TEXT NULL, ""Pagado"" INTEGER NOT NULL DEFAULT 0
+        );");
+    db.Database.ExecuteSqlRaw(@"
+        CREATE TABLE IF NOT EXISTS ""TravExtras"" (
+            ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_TravExtras"" PRIMARY KEY AUTOINCREMENT,
+            ""FechaId"" INTEGER NULL, ""Tipo"" TEXT NOT NULL DEFAULT 'Gasto',
+            ""Concepto"" TEXT NOT NULL DEFAULT '', ""Monto"" TEXT NOT NULL DEFAULT '0',
+            ""Fecha"" TEXT NOT NULL, ""Quien"" TEXT NOT NULL DEFAULT 'Wamani',
+            ""Reparto"" INTEGER NOT NULL DEFAULT 1, ""Nota"" TEXT NULL
+        );");
+    db.Database.ExecuteSqlRaw(@"
+        CREATE TABLE IF NOT EXISTS ""TravLiquidaciones"" (
+            ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_TravLiquidaciones"" PRIMARY KEY AUTOINCREMENT,
+            ""FechaId"" INTEGER NOT NULL, ""Fecha"" TEXT NOT NULL,
+            ""Monto"" TEXT NOT NULL DEFAULT '0', ""Nota"" TEXT NULL
+        );");
     } // fin del bloque específico de SQLite
 
     // En Postgres: corrige las tablas que se hayan creado antes con fechas "con zona
@@ -493,6 +568,8 @@ using (var scope = app.Services.CreateScope())
         db.Database.ExecuteSqlRaw(@"ALTER TABLE ""Excursiones"" ADD COLUMN IF NOT EXISTS ""EsSelecta"" boolean NOT NULL DEFAULT false;");
         // Acceso limitado de un colaborador a UNA sola excursión
         db.Database.ExecuteSqlRaw(@"ALTER TABLE ""Usuarios"" ADD COLUMN IF NOT EXISTS ""ExcursionesPermitidas"" text;");
+        // El usuario de Canuto Trekking: entra solo a las travesias compartidas
+        db.Database.ExecuteSqlRaw(@"ALTER TABLE ""Usuarios"" ADD COLUMN IF NOT EXISTS ""SoloTravesias"" boolean NOT NULL DEFAULT false;");
         // Quién movió plata: se anota una línea por cada guardado que cambia dinero
         // Libreta de alias de los proveedores (a quien transferir), agrupada por region
         db.Database.ExecuteSqlRaw(@"
@@ -518,6 +595,85 @@ using (var scope = app.Services.CreateScope())
                 ""Butacas"" integer NOT NULL DEFAULT 19,
                 ""Estado"" text NOT NULL DEFAULT 'Abierta',
                 ""Nota"" text NULL
+            );");
+        // ---------- TRAVESIAS CON CANUTO TREKKING ----------
+        // Tablas propias, aparte de todo el resto: esa plata es mitad de Canuto.
+        db.Database.ExecuteSqlRaw(@"
+            CREATE TABLE IF NOT EXISTS ""TravTravesias"" (
+                ""Id"" integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                ""Nombre"" text NOT NULL DEFAULT '', ""Detalle"" text NULL,
+                ""Dias"" integer NOT NULL DEFAULT 5, ""Precio"" numeric NOT NULL DEFAULT 0,
+                ""Cupos"" integer NOT NULL DEFAULT 20, ""Minimo"" integer NOT NULL DEFAULT 4,
+                ""Orden"" integer NOT NULL DEFAULT 0, ""Activa"" boolean NOT NULL DEFAULT true
+            );");
+        db.Database.ExecuteSqlRaw(@"
+            CREATE TABLE IF NOT EXISTS ""TravCostos"" (
+                ""Id"" integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                ""TravesiaId"" integer NOT NULL, ""Nombre"" text NOT NULL DEFAULT '',
+                ""Grupo"" text NOT NULL DEFAULT 'Gastos', ""Base"" text NOT NULL DEFAULT 'Por pasajero',
+                ""Precio"" numeric NOT NULL DEFAULT 0, ""Cuantos"" integer NOT NULL DEFAULT 1,
+                ""Dias"" integer NOT NULL DEFAULT 1, ""Liberable"" boolean NOT NULL DEFAULT false,
+                ""EsGuia"" boolean NOT NULL DEFAULT false, ""Nota"" text NULL,
+                ""AConfirmar"" text NULL, ""Orden"" integer NOT NULL DEFAULT 0
+            );");
+        db.Database.ExecuteSqlRaw(@"
+            CREATE TABLE IF NOT EXISTS ""TravFechas"" (
+                ""Id"" integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                ""TravesiaId"" integer NOT NULL,
+                ""Fecha"" timestamp without time zone NOT NULL,
+                ""Cupos"" integer NOT NULL DEFAULT 20, ""Estado"" text NOT NULL DEFAULT 'Abierta',
+                ""CerradaEl"" timestamp without time zone NULL,
+                ""RendIngresos"" numeric NOT NULL DEFAULT 0, ""RendGastos"" numeric NOT NULL DEFAULT 0,
+                ""RendCadaUno"" numeric NOT NULL DEFAULT 0, ""RendAjuste"" numeric NOT NULL DEFAULT 0,
+                ""Nota"" text NULL
+            );");
+        db.Database.ExecuteSqlRaw(@"
+            CREATE TABLE IF NOT EXISTS ""TravReservas"" (
+                ""Id"" integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                ""FechaId"" integer NOT NULL, ""Titular"" text NOT NULL DEFAULT '',
+                ""Pax"" integer NOT NULL DEFAULT 1, ""PrecioPorPersona"" numeric NOT NULL DEFAULT 0,
+                ""Quien"" text NOT NULL DEFAULT 'Wamani', ""Telefono"" text NULL,
+                ""Nota"" text NULL, ""Creada"" timestamp without time zone NOT NULL
+            );");
+        db.Database.ExecuteSqlRaw(@"
+            CREATE TABLE IF NOT EXISTS ""TravPagos"" (
+                ""Id"" integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                ""ReservaId"" integer NOT NULL, ""Tipo"" text NOT NULL DEFAULT 'Sena',
+                ""Monto"" numeric NOT NULL DEFAULT 0,
+                ""Fecha"" timestamp without time zone NOT NULL,
+                ""Quien"" text NOT NULL DEFAULT 'Wamani', ""Nota"" text NULL
+            );");
+        db.Database.ExecuteSqlRaw(@"
+            CREATE TABLE IF NOT EXISTS ""TravGastos"" (
+                ""Id"" integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                ""FechaId"" integer NOT NULL, ""Nombre"" text NOT NULL DEFAULT '',
+                ""Grupo"" text NOT NULL DEFAULT 'Gastos', ""Base"" text NOT NULL DEFAULT 'Por pasajero',
+                ""Precio"" numeric NOT NULL DEFAULT 0, ""Cuantos"" integer NOT NULL DEFAULT 1,
+                ""Dias"" integer NOT NULL DEFAULT 1, ""Liberable"" boolean NOT NULL DEFAULT false,
+                ""EsGuia"" boolean NOT NULL DEFAULT false, ""Nota"" text NULL, ""AConfirmar"" text NULL,
+                ""Orden"" integer NOT NULL DEFAULT 0,
+                ""LibreGuia1"" boolean NOT NULL DEFAULT false, ""LibreGuia2"" boolean NOT NULL DEFAULT false,
+                ""Paga"" text NOT NULL DEFAULT 'Wamani', ""FueraDelReparto"" boolean NOT NULL DEFAULT false,
+                ""Sena"" numeric NOT NULL DEFAULT 0, ""Saldo"" numeric NOT NULL DEFAULT 0,
+                ""FechaSena"" timestamp without time zone NULL,
+                ""FechaSaldo"" timestamp without time zone NULL,
+                ""Pagado"" boolean NOT NULL DEFAULT false
+            );");
+        db.Database.ExecuteSqlRaw(@"
+            CREATE TABLE IF NOT EXISTS ""TravExtras"" (
+                ""Id"" integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                ""FechaId"" integer NULL, ""Tipo"" text NOT NULL DEFAULT 'Gasto',
+                ""Concepto"" text NOT NULL DEFAULT '', ""Monto"" numeric NOT NULL DEFAULT 0,
+                ""Fecha"" timestamp without time zone NOT NULL,
+                ""Quien"" text NOT NULL DEFAULT 'Wamani',
+                ""Reparto"" boolean NOT NULL DEFAULT true, ""Nota"" text NULL
+            );");
+        db.Database.ExecuteSqlRaw(@"
+            CREATE TABLE IF NOT EXISTS ""TravLiquidaciones"" (
+                ""Id"" integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                ""FechaId"" integer NOT NULL,
+                ""Fecha"" timestamp without time zone NOT NULL,
+                ""Monto"" numeric NOT NULL DEFAULT 0, ""Nota"" text NULL
             );");
         db.Database.ExecuteSqlRaw(@"
             CREATE TABLE IF NOT EXISTS ""Actividades"" (
@@ -828,6 +984,11 @@ using (var scope = app.Services.CreateScope())
 
     // Carga el contenido actual de la landing la primera vez (si está vacío)
     Wamani.Reservas.Services.SeedWeb.Ejecutar(db);
+
+    // Deja cargadas las tres travesias con Canuto y sus fechas oficiales 2027.
+    // Corre una sola vez: si ya hay travesias no toca nada, asi que un precio
+    // corregido a mano no se vuelve a pisar en el proximo deploy.
+    Wamani.Reservas.Services.TravSeed.Sembrar(db);
 
     // ---- La región de cada excursión, puesta una sola vez a partir del nombre ----
     //
@@ -1891,6 +2052,7 @@ app.Use(async (ctx, siguiente) =>
     // permisos a alguien —o darlo de baja— no tendría efecto hasta que volviera a entrar.
     // Con esto, un cambio en Usuarios se aplica en el próximo clic.
     List<int> permitidas;
+    var soloTravesias = false;
     if (ctx.User?.Identity?.IsAuthenticated != true)
     {
         await siguiente();
@@ -1913,6 +2075,24 @@ app.Use(async (ctx, siguiente) =>
         }
 
         permitidas = quien.IdsPermitidos();
+        soloTravesias = quien.SoloTravesias;
+    }
+
+    // EL USUARIO DE CANUTO: ve las travesias compartidas y NADA mas.
+    // Todo prohibido salvo /Travesias y lo que hace falta para entrar y salir.
+    if (soloTravesias)
+    {
+        var r = (ctx.Request.Path.Value ?? "/").TrimEnd('/');
+        if (r.Length == 0) r = "/";
+        var libre = Path.HasExtension(r)
+                 || r.Equals("/", StringComparison.Ordinal)
+                 || r.StartsWith("/Travesias", StringComparison.OrdinalIgnoreCase)
+                 || r.Equals("/Login", StringComparison.OrdinalIgnoreCase)
+                 || r.Equals("/Logout", StringComparison.OrdinalIgnoreCase)
+                 || r.Equals("/Error", StringComparison.OrdinalIgnoreCase);
+        if (!libre) { ctx.Response.Redirect("/Travesias"); return; }
+        await siguiente();
+        return;
     }
 
     if (permitidas.Count == 0)

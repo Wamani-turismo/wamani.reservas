@@ -80,6 +80,7 @@ public class CargarModel : PageModel
             u.NombreUsuario = Usuario.NombreUsuario;
             u.Activo = Usuario.Activo;
             u.ExcursionesPermitidas = Usuario.ExcursionesPermitidas;
+            u.SoloTravesias = Usuario.SoloTravesias;
             if (!string.IsNullOrWhiteSpace(Password))
                 u.PasswordHash = _hasher.HashPassword(u, Password);   // solo si escribió una nueva
         }

@@ -40,6 +40,18 @@ namespace Wamani.Reservas.Data
         // Las consultas que deja la gente con el formulario de la web
         public DbSet<ConsultaWeb> ConsultasWeb => Set<ConsultaWeb>();
 
+        // --- TRAVESIAS CON CANUTO TREKKING (ver Models/Travesias.cs) ---
+        // Tablas aparte a proposito: esa plata es mitad de Canuto y no puede
+        // entrar en la caja, los gastos ni los ingresos extra de Wamani.
+        public DbSet<TravTravesia> TravTravesias => Set<TravTravesia>();
+        public DbSet<TravCosto> TravCostos => Set<TravCosto>();
+        public DbSet<TravFecha> TravFechas => Set<TravFecha>();
+        public DbSet<TravReserva> TravReservas => Set<TravReserva>();
+        public DbSet<TravPago> TravPagos => Set<TravPago>();
+        public DbSet<TravGasto> TravGastos => Set<TravGasto>();
+        public DbSet<TravExtra> TravExtras => Set<TravExtra>();
+        public DbSet<TravLiquidacion> TravLiquidaciones => Set<TravLiquidacion>();
+
         // Quién movió plata en el sistema (ver Services/Registro.cs)
         public DbSet<Actividad> Actividades => Set<Actividad>();
 

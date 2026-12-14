@@ -24,6 +24,12 @@ namespace Wamani.Reservas.Services
                       .Where(n => n > 0).Distinct().ToList();
         }
 
+        // El usuario de Canuto Trekking: entra SOLO a las travesías compartidas.
+        public const string ClaimTravesias = "solo_travesias";
+
+        public static bool SoloTravesias(ClaimsPrincipal? usuario)
+            => usuario?.FindFirst(ClaimTravesias)?.Value == "1";
+
         // ¿Es un colaborador con acceso limitado?
         public static bool EsLimitado(ClaimsPrincipal? usuario) => Excursiones(usuario).Count > 0;
 

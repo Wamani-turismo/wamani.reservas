@@ -21,6 +21,15 @@ namespace Wamani.Reservas.Models
         [Display(Name = "Activo")]
         public bool Activo { get; set; } = true;
 
+        // ---------- Acceso SOLO a las travesías con Canuto ----------
+        //
+        // Es el usuario de Canuto Trekking. Ve TODO lo de "Travesías con Canuto"
+        // (las nueve pantallas, costos incluidos) y NADA del resto del sistema:
+        // ni la caja de Wamani, ni sus reservas, ni sus excursiones.
+        // No edita: mira. El candado está en Program.cs.
+        [Display(Name = "Sólo las travesías con Canuto")]
+        public bool SoloTravesias { get; set; }
+
         // ---------- Acceso limitado a UNA excursión ----------
         //
         // Vacío = socio de Wamani, ve todo el sistema (es lo de siempre).

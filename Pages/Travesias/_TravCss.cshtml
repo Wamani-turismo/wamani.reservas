@@ -1,0 +1,65 @@
+@* Los estilos propios de Travesías. Se apoyan en las variables del sistema,
+   así que la pantalla se ve igual que el resto aunque cambie la paleta. *@
+<style>
+    .trav-nav { display:flex; flex-wrap:wrap; gap:6px; margin:16px 0 20px }
+    .trav-nav a { padding:9px 15px; border-radius:999px; border:1px solid var(--line);
+                  background:var(--surface); color:var(--ink-soft); font-size:.85rem;
+                  font-weight:600; text-decoration:none; white-space:nowrap }
+    .trav-nav a:hover { border-color:var(--verde) }
+    .trav-nav a.on { background:var(--verde-oscuro); border-color:var(--verde-oscuro); color:#fff }
+
+    .trav-cards { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:18px }
+    .trav-card { background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:16px 18px }
+    .trav-card .lab { font-size:.74rem; text-transform:uppercase; letter-spacing:.06em;
+                      color:var(--muted); font-weight:700; margin-bottom:6px }
+    .trav-card .val { font-size:1.4rem; font-weight:700; font-variant-numeric:tabular-nums }
+    .trav-card .val.sm { font-size:1.1rem }
+    .trav-card .sub { font-size:.76rem; color:var(--muted); margin-top:4px }
+    .trav-card.ok  { background:var(--ok-soft); border-color:transparent }
+    .trav-card.net { background:var(--accent-soft); border-color:transparent }
+
+    .trav-tabla { width:100%; border-collapse:collapse; font-size:.88rem }
+    .trav-tabla th { text-align:left; font-size:.72rem; text-transform:uppercase;
+                     letter-spacing:.05em; color:var(--muted); padding:8px 10px;
+                     border-bottom:1px solid var(--line); font-weight:700 }
+    .trav-tabla td { padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top }
+    .trav-tabla td.num, .trav-tabla th.num { text-align:right; font-variant-numeric:tabular-nums }
+    .trav-tabla tr.gru td { background:var(--dorado-soft); font-weight:700; font-size:.74rem;
+                            text-transform:uppercase; letter-spacing:.05em; color:var(--verde-oscuro) }
+    .trav-tabla tr.listo td { background:var(--ok-soft) }
+    .trav-tabla tr.media td { background:var(--info-soft) }
+    .trav-tabla input[type=number], .trav-tabla input[type=text], .trav-tabla input[type=date],
+    .trav-tabla select { width:100%; padding:5px 7px; border:1px solid var(--line);
+                         border-radius:8px; font-size:.84rem; font-family:inherit; background:#fff }
+    .trav-tabla input[type=number] { text-align:right }
+
+    .trav-pill { display:inline-block; padding:3px 10px; border-radius:999px;
+                 font-size:.72rem; font-weight:700 }
+    .pill-w { background:var(--dorado-soft); color:#7a6327 }
+    .pill-c { background:var(--ok-soft); color:var(--ok) }
+    .pill-ok { background:var(--ok-soft); color:var(--ok) }
+    .pill-al { background:var(--warn-soft); color:var(--warn) }
+    .pill-mu { background:#f0efe9; color:var(--muted) }
+    .pill-in { background:var(--info-soft); color:var(--info) }
+
+    .trav-aviso { background:var(--info-soft); border-left:4px solid var(--info);
+                  padding:12px 16px; border-radius:0 12px 12px 0; font-size:.86rem;
+                  color:var(--ink-soft); margin-bottom:16px; line-height:1.55 }
+    .trav-aviso.warn { background:var(--warn-soft); border-left-color:var(--warn) }
+    .trav-ac { display:block; font-size:.72rem; color:var(--warn); font-weight:700; margin-top:3px }
+    .trav-hint { font-size:.74rem; color:var(--muted); margin-top:2px }
+    .trav-hint.al { color:var(--warn); font-weight:600 }
+    .trav-hint.ok { color:var(--ok); font-weight:600 }
+    .trav-libs { display:flex; gap:10px; font-size:.74rem; color:var(--muted) }
+    .trav-libs label { display:flex; align-items:center; gap:3px; cursor:pointer }
+    .trav-vacio { text-align:center; color:var(--muted); padding:26px; font-size:.88rem }
+    .trav-filtros { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin-bottom:4px }
+    .trav-filtros .f { display:flex; flex-direction:column; gap:4px }
+    .trav-filtros .f label { font-size:.72rem; text-transform:uppercase; letter-spacing:.05em;
+                             color:var(--muted); font-weight:700 }
+    .trav-filtros .f input, .trav-filtros .f select { padding:8px 10px; border:1px solid var(--line);
+                             border-radius:10px; font-family:inherit; font-size:.88rem; background:#fff }
+    .trav-neg { color:var(--warn) }
+    @@media (max-width:1100px) { .trav-cards { grid-template-columns:repeat(2,1fr) } }
+    @@media (max-width:620px)  { .trav-cards { grid-template-columns:1fr } }
+</style>

@@ -1,0 +1,88 @@
+@page
+@model Wamani.Reservas.Pages.Travesias.RentabilidadModel
+@using Wamani.Reservas.Models
+@{
+    ViewData["Title"] = "Rentabilidad de las travesías";
+    var g = Model.Totales;
+}
+<partial name="_TravCss" />
+
+<div class="toolbar">
+    <div>
+        <h1>🏔 Rentabilidad</h1>
+        <p class="subtitle" style="margin:0">Cuánto deja cada salida y cuánto le toca a cada uno.</p>
+    </div>
+</div>
+
+<partial name="_Nav" model="Model" />
+
+<div class="trav-aviso">
+    La ganancia total se ve siempre, porque sirve para decidir.
+    <b>El 50 % de cada uno no se suma hasta que se cierra la salida</b>: hasta entonces queda
+    al lado, como pendiente. Es la misma regla del previsto del operativo — el estimado va
+    al lado, nunca sumado al número bueno.
+</div>
+
+<div class="trav-cards">
+    <div class="trav-card ok">
+        <div class="lab">Le toca a cada uno · cerradas</div>
+        <div class="val">@TravBase.Money(g.GananciaCerrada)</div>
+    </div>
+    <div class="trav-card">
+        <div class="lab">Pendiente de cierre · NO sumado</div>
+        <div class="val">@TravBase.Money(g.GananciaAbierta)</div>
+    </div>
+    <div class="trav-card">
+        <div class="lab">Ganancia total del conjunto</div>
+        <div class="val">@TravBase.Money((g.GananciaCerrada + g.GananciaAbierta) * 2)</div>
+    </div>
+    <div class="trav-card">
+        <div class="lab">Salidas</div>
+        <div class="val">@Model.Fechas.Count <span style="font-size:.85rem;color:var(--muted)">cargadas</span></div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Salida por salida</h2>
+    <div class="table-wrap">
+        <table class="trav-tabla">
+            <thead>
+                <tr>
+                    <th>Salida</th><th class="num">Personas</th><th class="num">Vendido</th>
+                    <th class="num">Costo teórico</th><th class="num">Costo cargado</th>
+                    <th class="num">Ganancia total</th><th class="num">Le toca a cada uno</th><th>Estado</th>
+                </tr>
+            </thead>
+            <tbody>
+            @if (Model.Fechas.Count == 0)
+            {
+                <tr><td colspan="8" class="trav-vacio">No hay salidas cargadas.</td></tr>
+            }
+            @foreach (var f in Model.Fechas)
+            {
+                var r = Model.R(f.Id);
+                var cerrada = f.EstaCerrada;
+                var mio = Model.CadaUnoFirme(f);
+                <tr>
+                    <td><b>@Model.Trav(f.TravesiaId).Nombre</b>
+                        <div class="trav-hint">@Model.Rango(f) · @f.Fecha.ToString("dd/MM/yyyy")</div></td>
+                    <td class="num">@r.Pax</td>
+                    <td class="num">@TravBase.Money0(r.Vendido)</td>
+                    <td class="num">@TravBase.Money0(r.Teorico)</td>
+                    <td class="num">@TravBase.Money0(r.Cargado)</td>
+                    <td class="num"><b>@TravBase.Money0(r.Ganancia)</b></td>
+                    <td class="num">
+                        @if (cerrada) { <b>@TravBase.Money(mio)</b> }
+                        else { <span class="trav-hint">al cerrar · @TravBase.Money(mio)</span> }
+                    </td>
+                    <td>
+                        @if (f.Estado == TravFecha.Liquidada) { <span class="trav-pill pill-ok">Liquidada</span> }
+                        else if (f.Estado == TravFecha.Cerrada) { <span class="trav-pill pill-in">Cerrada</span> }
+                        else { <span class="trav-pill pill-mu">Abierta</span> }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

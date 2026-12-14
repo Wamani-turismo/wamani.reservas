@@ -1,0 +1,75 @@
+@page
+@model Wamani.Reservas.Pages.Travesias.CompromisosModel
+@using Wamani.Reservas.Models
+@{
+    ViewData["Title"] = "Compromisos de las travesías";
+    var g = Model.Totales;
+}
+<partial name="_TravCss" />
+
+<div class="toolbar">
+    <div>
+        <h1>🏔 Compromisos</h1>
+        <p class="subtitle" style="margin:0">La plata de las travesías que todavía no se movió.</p>
+    </div>
+</div>
+
+<partial name="_Nav" model="Model" />
+
+<div class="trav-aviso">
+    Acá va la plata de las travesías que <b>todavía no se movió</b>: los saldos que faltan
+    cobrar, los proveedores que faltan pagar y las rendiciones ya cerradas y sin cobrar.
+    Nada de esto toca la caja hasta que pasa de verdad. La rendición entre ustedes figura
+    abajo, pero <b>no mueve el total</b>: es plata que cambia de mano adentro de la misma caja.
+</div>
+
+<div class="trav-cards">
+    <div class="trav-card">
+        <div class="lab">En la caja hoy</div>
+        <div class="val sm">@TravBase.Money(Model.EnCaja)</div>
+        <div class="sub">Wamani @TravBase.Money(g.CajaWamani) · Canuto @TravBase.Money(g.CajaCanuto)</div>
+    </div>
+    <div class="trav-card ok">
+        <div class="lab">Va a entrar</div><div class="val sm">@TravBase.Money(Model.ACobrar)</div>
+    </div>
+    <div class="trav-card net">
+        <div class="lab">Va a salir</div><div class="val sm">@TravBase.Money(Model.APagar)</div>
+    </div>
+    <div class="trav-card">
+        <div class="lab">Proyección</div><div class="val sm">@TravBase.Money(Model.Proyeccion)</div>
+        <div class="sub">si entra y sale todo lo de abajo</div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Lo que falta que pase</h2>
+    <div class="table-wrap">
+        <table class="trav-tabla">
+            <thead>
+                <tr><th>Fecha de la salida</th><th>Concepto</th><th>Dirección</th>
+                    <th class="num">Monto</th><th>Quién</th><th>Estado de la salida</th></tr>
+            </thead>
+            <tbody>
+            @if (Model.Lista.Count == 0)
+            {
+                <tr><td colspan="6" class="trav-vacio">No queda nada pendiente.</td></tr>
+            }
+            @foreach (var x in Model.Lista)
+            {
+                <tr>
+                    <td>@x.Fecha.ToString("dd/MM/yyyy")</td>
+                    <td><b>@x.Concepto</b></td>
+                    <td><span class="trav-pill @(x.Entra ? "pill-ok" : "pill-al")">@(x.Entra ? "Entra" : "Sale")</span></td>
+                    <td class="num">@TravBase.Money(x.Monto)</td>
+                    <td>@x.Quien</td>
+                    <td>
+                        @if (x.Estado == TravFecha.Liquidada) { <span class="trav-pill pill-ok">Liquidada</span> }
+                        else if (x.Estado == TravFecha.Cerrada) { <span class="trav-pill pill-in">Cerrada</span> }
+                        else { <span class="trav-pill pill-mu">Abierta</span> }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

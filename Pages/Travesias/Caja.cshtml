@@ -1,0 +1,110 @@
+@page
+@model Wamani.Reservas.Pages.Travesias.CajaModel
+@using Wamani.Reservas.Models
+@{
+    ViewData["Title"] = "Caja de travesías";
+    var g = Model.Totales;
+
+}
+<partial name="_TravCss" />
+
+<div class="toolbar">
+    <div>
+        <h1>🏔 Caja de travesías</h1>
+        <p class="subtitle" style="margin:0">La plata de las tres travesías, de los dos lados.</p>
+    </div>
+</div>
+
+<partial name="_Nav" model="Model" />
+
+<div class="trav-aviso">
+    La caja de las tres travesías, de los dos lados. Cada movimiento dice por qué cuenta
+    pasó, así los dos vemos lo mismo. <b>Esta caja se maneja aparte</b>: acá adentro está
+    toda la plata de las travesías y nada más que eso, y <b>no toca la caja de Wamani</b> —
+    ni sus gastos, ni sus ingresos extra, ni su arqueo.
+</div>
+
+<div class="trav-cards">
+    <div class="trav-card">
+        <div class="lab">Tiene Wamani</div>
+        <div class="val">@TravBase.Money(g.CajaWamani)</div>
+        <div class="sub">cobró @TravBase.Money(g.CobroWamani) · pagó @TravBase.Money(g.GastoWamani)</div>
+    </div>
+    <div class="trav-card">
+        <div class="lab">Tiene Canuto</div>
+        <div class="val">@TravBase.Money(g.CajaCanuto)</div>
+        <div class="sub">cobró @TravBase.Money(g.CobroCanuto) · pagó @TravBase.Money(g.GastoCanuto)</div>
+    </div>
+    <div class="trav-card net">
+        <div class="lab">Gastó Wamani</div>
+        <div class="val">@TravBase.Money(g.GastoWamani)</div>
+        <div class="sub">
+            @TravBase.Money(g.PagoWamani) del operativo@(g.FueraWamani != 0 ? " · " + TravBase.Money(g.FueraWamani) + " fuera del reparto" : "")
+        </div>
+    </div>
+    <div class="trav-card net">
+        <div class="lab">Gastó Canuto</div>
+        <div class="val">@TravBase.Money(g.GastoCanuto)</div>
+        <div class="sub">
+            @TravBase.Money(g.PagoCanuto) del operativo@(g.FueraCanuto != 0 ? " · " + TravBase.Money(g.FueraCanuto) + " fuera del reparto" : "")
+        </div>
+    </div>
+</div>
+
+<div class="trav-cards" style="grid-template-columns:repeat(3,1fr)">
+    <div class="trav-card">
+        <div class="lab">Cobrado entre los dos</div>
+        <div class="val sm">@TravBase.Money(g.CobroTotal)</div>
+    </div>
+    <div class="trav-card">
+        <div class="lab">Gastado entre los dos</div>
+        <div class="val sm">@TravBase.Money(g.GastoTotal)</div>
+    </div>
+    <div class="trav-card ok">
+        <div class="lab">En la caja de las travesías</div>
+        <div class="val sm">@TravBase.Money(g.CajaTotal)</div>
+        <div class="sub">
+            @if (Math.Abs(g.Comprometido) > 1)
+            {
+                var quien = Wamani.Reservas.Services.TravCalc.ComoSeDice(g.Comprometido);
+                <text>@quien @TravBase.Money(Math.Abs(g.Comprometido))</text>
+            }
+            else { <text>sin rendiciones pendientes</text> }
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Movimientos de las travesías</h2>
+    <div class="table-wrap">
+        <table class="trav-tabla">
+            <thead>
+                <tr><th>Día</th><th>Concepto</th><th>Travesía</th><th>Cuenta</th>
+                    <th class="num">Entra</th><th class="num">Sale</th></tr>
+            </thead>
+            <tbody>
+            @if (Model.Movimientos.Count == 0)
+            {
+                <tr><td colspan="6" class="trav-vacio">Todavía no se movió plata.</td></tr>
+            }
+            @foreach (var m in Model.Movimientos)
+            {
+                <tr>
+                    <td>
+                        @if (m.SinDia) { <span class="trav-hint">sin día de pago</span> }
+                        else { <text>@m.Dia.ToString("dd/MM/yyyy")</text> }
+                    </td>
+                    <td><b>@m.Concepto</b>
+                        @if (m.Marca == "rendición") { <span class="trav-pill pill-in">rendición</span> }
+                        else if (m.Marca.Length > 0) { <span class="trav-pill pill-mu">@m.Marca</span> }
+                    </td>
+                    <td>@m.Salida</td>
+                    <td><span class="trav-pill @(m.Quien == Socio.Canuto ? "pill-c" : "pill-w")">@m.Quien</span></td>
+                    <td class="num">@(m.Monto > 0 ? TravBase.Money(m.Monto) : "")</td>
+                    <td class="num">@(m.Monto < 0 ? TravBase.Money(-m.Monto) : "")</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -1,0 +1,134 @@
+@page
+@model Wamani.Reservas.Pages.Travesias.FechasModel
+@{
+    ViewData["Title"] = "Fechas de las travesías";
+    var hoy = DateTime.Today;
+    var lista = Model.Todas ? Model.Fechas : Model.Fechas.Where(f => f.Fecha.Date >= hoy).ToList();
+}
+<partial name="_TravCss" />
+
+<div class="toolbar">
+    <div>
+        <h1>🏔 Fechas y cupos</h1>
+        <p class="subtitle" style="margin:0">Las salidas de las tres travesías compartidas.</p>
+    </div>
+    <div>
+        @if (Model.Todas)
+        {
+            <a class="btn btn-ghost" asp-page="/Travesias/Fechas">Ver sólo las que vienen</a>
+        }
+        else
+        {
+            <a class="btn btn-ghost" asp-page="/Travesias/Fechas" asp-route-todas="true">Ver todas</a>
+        }
+    </div>
+</div>
+
+<partial name="_Nav" model="Model" />
+
+@if (!string.IsNullOrEmpty(Model.Aviso)) { <div class="trav-aviso">@Model.Aviso</div> }
+
+<div class="trav-aviso">
+    Las travesías tienen fecha fija, así que la salida existe apenas se carga la fecha,
+    aunque no haya nadie anotado — igual que La Combi. Después, al anotar un pasajero,
+    la fecha <b>se elige de esta lista</b> y nunca se escribe a mano.
+</div>
+
+@if (Model.PuedeEditar)
+{
+<div class="card">
+    <h2>Cargar fechas</h2>
+    <form method="post" asp-page-handler="Agregar">
+        <div class="trav-filtros">
+            <div class="f" style="min-width:230px">
+                <label>Travesía</label>
+                <select name="travesiaId">
+                    @foreach (var t in Model.Travesias) { <option value="@t.Id">@t.Nombre</option> }
+                </select>
+            </div>
+            <div class="f"><label>Fecha de salida</label>
+                <input type="date" name="fecha" value="@DateTime.Today.ToString("yyyy-MM-dd")" required></div>
+            <div class="f" style="width:100px"><label>Cupos</label>
+                <input type="number" name="cupos" value="20" min="1"></div>
+            <div class="f" style="width:120px"><label>…cada (días)</label>
+                <input type="number" name="cada" value="0" min="0"></div>
+            <div class="f" style="width:100px"><label>veces</label>
+                <input type="number" name="veces" value="1" min="1" max="24"></div>
+            <button class="btn btn-accent" type="submit">Agregar</button>
+        </div>
+        <div class="trav-hint" style="margin-top:8px">
+            Dejá "cada" en 0 para cargar una sola fecha. Con un número, carga esa tanda
+            y saltea sola las fechas que ya estaban.
+        </div>
+    </form>
+</div>
+}
+
+<div class="card">
+    <h2>Grilla de salidas</h2>
+    <div class="table-wrap">
+        <table class="trav-tabla">
+            <thead>
+                <tr>
+                    <th>Travesía</th><th>Fecha</th><th class="num">Personas / cupos</th>
+                    <th class="num">Vendido</th><th class="num">Cobrado</th>
+                    <th class="num">Falta cobrar</th><th>Estado</th><th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @if (lista.Count == 0)
+            {
+                <tr><td colspan="8" class="trav-vacio">No hay fechas cargadas.</td></tr>
+            }
+            @foreach (var f in lista)
+            {
+                var r = Model.R(f.Id);
+                var paso = f.Fecha.Date < hoy;
+                <tr style="@(paso ? "opacity:.55" : "")">
+                    <td><b>@Model.Trav(f.TravesiaId).Nombre</b></td>
+                    <td>
+                        @f.DiaSemana() @f.Fecha.ToString("dd/MM/yyyy")
+                        <div class="trav-hint">@Model.Rango(f) · @Model.Trav(f.TravesiaId).Dias días</div>
+                    </td>
+                    <td class="num">
+                        @if (Model.PuedeEditar)
+                        {
+                            <form method="post" asp-page-handler="Cupos" style="display:flex;gap:4px;justify-content:flex-end;align-items:center">
+                                <input type="hidden" name="id" value="@f.Id">
+                                <span>@r.Pax /</span>
+                                <input type="number" name="cupos" value="@f.Cupos" min="1"
+                                       style="width:66px" onchange="this.form.submit()">
+                            </form>
+                        }
+                        else { <span>@r.Pax / @f.Cupos</span> }
+                    </td>
+                    <td class="num">@TravBase.Money0(r.Vendido)</td>
+                    <td class="num">@TravBase.Money0(r.CobroWamani + r.CobroCanuto)</td>
+                    <td class="num">
+                        @if (r.FaltaCobrar > 0) { <span class="trav-hint al">@TravBase.Money(r.FaltaCobrar)</span> }
+                        else { <span class="trav-hint ok">✔</span> }
+                    </td>
+                    <td>
+                        @if (f.Estado == Wamani.Reservas.Models.TravFecha.Liquidada)
+                        { <span class="trav-pill pill-ok">Liquidada</span> }
+                        else if (f.Estado == Wamani.Reservas.Models.TravFecha.Cerrada)
+                        { <span class="trav-pill pill-in">Cerrada</span> }
+                        else { <span class="trav-pill pill-mu">Abierta</span> }
+                    </td>
+                    <td style="white-space:nowrap">
+                        <a class="btn-mini" asp-page="/Travesias/Operativo" asp-route-fid="@f.Id">Operativo</a>
+                        @if (Model.PuedeEditar && r.Pax == 0)
+                        {
+                            <form method="post" asp-page-handler="Borrar" style="display:inline"
+                                  onsubmit="return confirm('¿Borrar esta salida?')">
+                                <input type="hidden" name="id" value="@f.Id">
+                                <button class="btn-x" type="submit">✕</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

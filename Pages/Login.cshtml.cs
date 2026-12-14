@@ -52,6 +52,9 @@ public class LoginModel : PageModel
         if (u.EsLimitado)
             claims.Add(new Claim(Wamani.Reservas.Services.Permisos.Claim,
                                  string.Join(",", u.IdsPermitidos())));
+        // El usuario de Canuto: sólo las travesías compartidas
+        if (u.SoloTravesias)
+            claims.Add(new Claim(Wamani.Reservas.Services.Permisos.ClaimTravesias, "1"));
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
             new ClaimsPrincipal(identity),

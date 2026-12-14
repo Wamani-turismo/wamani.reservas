@@ -1,0 +1,135 @@
+@page
+@model Wamani.Reservas.Pages.Travesias.IndexModel
+@{
+    ViewData["Title"] = "Travesías con Canuto";
+    var g = Model.Totales;
+    var proximas = Model.Fechas.Where(f => f.Fecha.Date >= DateTime.Today).Take(6).ToList();
+}
+<partial name="_TravCss" />
+
+<div class="toolbar">
+    <div>
+        <h1>🏔 Travesías con Canuto Trekking</h1>
+        <p class="subtitle" style="margin:0">
+            Iruya–Nazareno · Tilcara–Calilegua · Alto Calilegua. Todo al 50 % con Canuto,
+            con su propia caja. @(Model.EsCanuto ? "Entrás como Canuto: ves todo, no editás." : "")
+        </p>
+    </div>
+</div>
+
+<partial name="_Nav" model="Model" />
+
+<div class="trav-cards">
+    <div class="trav-card">
+        <div class="lab">Tiene Wamani</div>
+        <div class="val">@TravBase.Money(g.CajaWamani)</div>
+        <div class="sub">gastó @TravBase.Money(g.GastoWamani)</div>
+    </div>
+    <div class="trav-card">
+        <div class="lab">Tiene Canuto</div>
+        <div class="val">@TravBase.Money(g.CajaCanuto)</div>
+        <div class="sub">gastó @TravBase.Money(g.GastoCanuto)</div>
+    </div>
+    <div class="trav-card net">
+        <div class="lab">@Wamani.Reservas.Services.TravCalc.ComoSeDice(g.Comprometido)</div>
+        <div class="val">@TravBase.Money(Math.Abs(g.Comprometido))</div>
+        <div class="sub">salidas cerradas sin liquidar</div>
+    </div>
+    <div class="trav-card ok">
+        <div class="lab">Le toca a cada uno (cerradas)</div>
+        <div class="val">@TravBase.Money(g.GananciaCerrada)</div>
+        <div class="sub">pendiente de cierre: @TravBase.Money(g.GananciaAbierta)</div>
+    </div>
+</div>
+
+@if (g.FaltaCobrar > 0 || g.SinPagar > 0)
+{
+    <div class="trav-aviso warn">
+        Falta cobrar <b>@TravBase.Money(g.FaltaCobrar)</b> a los pasajeros y falta pagar
+        <b>@TravBase.Money(g.SinPagar)</b> de los operativos.
+    </div>
+}
+
+<div class="card">
+    <h2>Las tres travesías</h2>
+    <div class="table-wrap">
+        <table class="trav-tabla">
+            <thead>
+                <tr>
+                    <th>Travesía</th><th class="num">Días</th><th class="num">Precio</th>
+                    <th class="num">Salidas cargadas</th><th class="num">Personas anotadas</th><th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var t in Model.Travesias)
+            {
+                var susFechas = Model.Fechas.Where(f => f.TravesiaId == t.Id).ToList();
+                var pax = susFechas.Sum(f => Model.R(f.Id).Pax);
+                var sinCostos = !Model.Costos.Any(c => c.TravesiaId == t.Id);
+                <tr>
+                    <td>
+                        <b>@t.Nombre</b>
+                        <div class="trav-hint">@t.Detalle</div>
+                        @if (sinCostos) { <span class="trav-ac">⚠ todavía no tiene costos cargados</span> }
+                    </td>
+                    <td class="num">@t.Dias</td>
+                    <td class="num">@(t.Precio > 0 ? TravBase.Money(t.Precio) : "—")</td>
+                    <td class="num">@susFechas.Count</td>
+                    <td class="num">@pax</td>
+                    <td><a class="btn-mini" asp-page="/Travesias/Costos" asp-route-id="@t.Id">Costos</a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Las salidas que vienen</h2>
+    <div class="table-wrap">
+        <table class="trav-tabla">
+            <thead>
+                <tr>
+                    <th>Salida</th><th class="num">Personas</th><th class="num">Vendido</th>
+                    <th class="num">Falta cobrar</th><th class="num">Falta pagar</th>
+                    <th class="num">Ganancia</th><th>Estado</th><th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @if (proximas.Count == 0)
+            {
+                <tr><td colspan="8" class="trav-vacio">No hay salidas por delante.</td></tr>
+            }
+            @foreach (var f in proximas)
+            {
+                var r = Model.R(f.Id);
+                <tr>
+                    <td>
+                        <b>@Model.Trav(f.TravesiaId).Nombre</b>
+                        <div class="trav-hint">@Model.Rango(f) · @f.Fecha.ToString("dd/MM/yyyy")</div>
+                    </td>
+                    <td class="num">@r.Pax <span class="trav-hint">/ @f.Cupos</span></td>
+                    <td class="num">@TravBase.Money0(r.Vendido)</td>
+                    <td class="num">
+                        @if (r.FaltaCobrar > 0) { <span class="trav-hint al">@TravBase.Money(r.FaltaCobrar)</span> }
+                        else { <span class="trav-hint ok">cobrado</span> }
+                    </td>
+                    <td class="num">
+                        @if (r.SinPagar > 0) { <span class="trav-hint al">@TravBase.Money(r.SinPagar)</span> }
+                        else { <span class="trav-hint ok">pagado</span> }
+                    </td>
+                    <td class="num"><b>@TravBase.Money0(r.Ganancia)</b></td>
+                    <td>
+                        @if (f.Estado == Wamani.Reservas.Models.TravFecha.Liquidada)
+                        { <span class="trav-pill pill-ok">Liquidada</span> }
+                        else if (f.Estado == Wamani.Reservas.Models.TravFecha.Cerrada)
+                        { <span class="trav-pill pill-in">Cerrada</span> }
+                        else { <span class="trav-pill pill-mu">Abierta</span> }
+                    </td>
+                    <td><a class="btn-mini" asp-page="/Travesias/Operativo" asp-route-fid="@f.Id">Abrir</a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -1,0 +1,438 @@
+@page
+@model Wamani.Reservas.Pages.Travesias.OperativoModel
+@using Wamani.Reservas.Models
+@{
+    ViewData["Title"] = "Operativo de la travesía";
+    var c = Model.Cuenta;
+    var ed = Model.PuedeEditar;
+}
+<partial name="_TravCss" />
+
+<div class="toolbar">
+    <div>
+        <h1>🏔 Operativo</h1>
+        <p class="subtitle" style="margin:0">
+            La gente anotada y los gastos de una salida, con quién cobró y quién paga cada cosa.
+        </p>
+    </div>
+</div>
+
+<partial name="_Nav" model="Model" />
+
+@if (!string.IsNullOrEmpty(Model.Aviso)) { <div class="trav-aviso">@Model.Aviso</div> }
+
+<form method="get" asp-page="/Travesias/Operativo" class="card" style="padding-bottom:16px">
+    <div class="trav-filtros">
+        <div class="f" style="min-width:330px">
+            <label>Salida</label>
+            <select name="fid" onchange="this.form.submit()">
+            @foreach (var f in Model.Fechas)
+            {
+                <option value="@f.Id" selected="@(f.Id == Model.Fid)">
+                    @Model.Trav(f.TravesiaId).Nombre — @f.Fecha.ToString("dd/MM/yyyy") (@Model.Rango(f))
+                </option>
+            }
+            </select>
+        </div>
+    </div>
+</form>
+
+@if (Model.Salida == null)
+{
+    <div class="card"><div class="trav-vacio">Elegí una salida de la lista.</div></div>
+}
+else
+{
+    var s = Model.Salida!;
+
+    <div class="trav-cards">
+        <div class="trav-card">
+            <div class="lab">Personas / guías</div>
+            <div class="val">@c.Pax <span style="font-size:.9rem;color:var(--muted)">/ @c.Guias</span></div>
+            <div class="sub">cupos: @s.Cupos</div>
+        </div>
+        <div class="trav-card">
+            <div class="lab">Previsto (la plantilla)</div>
+            <div class="val sm">@TravBase.Money(Model.Teorico)</div>
+            <div class="sub">con esta cantidad de gente</div>
+        </div>
+        <div class="trav-card">
+            <div class="lab">Cargado en la salida</div>
+            <div class="val sm">@TravBase.Money(c.Cargado)</div>
+            <div class="sub">
+                @if (c.SinPagar > 0) { <span class="trav-neg">falta pagar @TravBase.Money(c.SinPagar)</span> }
+                else { <text>todo pagado</text> }
+            </div>
+        </div>
+        <div class="trav-card ok">
+            <div class="lab">Ganancia de la salida</div>
+            <div class="val sm">@TravBase.Money(c.Ganancia)</div>
+            <div class="sub">le toca a cada uno @TravBase.Money(c.CadaUno)</div>
+        </div>
+    </div>
+
+    @* ================= LA GENTE ================= *@
+    <div class="card">
+        <h2>La gente anotada</h2>
+        <div class="table-wrap">
+            <table class="trav-tabla">
+                <thead>
+                    <tr>
+                        <th>Titular</th><th class="num">Personas</th><th class="num">Precio c/u</th>
+                        <th class="num">Total</th><th>Quién la recibió</th>
+                        <th class="num">Cobrado</th><th class="num">Falta</th><th>Cobros</th><th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                @if (Model.Anotados.Count == 0)
+                {
+                    <tr><td colspan="9" class="trav-vacio">Nadie anotado todavía.</td></tr>
+                }
+                @foreach (var r in Model.Anotados)
+                {
+                    var cob = Model.CobradoDe(r.Id);
+                    var falta = r.Total - cob;
+                    <tr>
+                        <td><b>@r.Titular</b>
+                            @if (!string.IsNullOrEmpty(r.Telefono)) { <div class="trav-hint">@r.Telefono</div> }
+                        </td>
+                        <td class="num">@r.Pax</td>
+                        <td class="num">@TravBase.Money(r.PrecioPorPersona)</td>
+                        <td class="num"><b>@TravBase.Money(r.Total)</b></td>
+                        <td><span class="trav-pill @(r.Quien == Socio.Canuto ? "pill-c" : "pill-w")">@r.Quien</span></td>
+                        <td class="num">@TravBase.Money0(cob)</td>
+                        <td class="num">
+                            @if (falta > 0) { <span class="trav-hint al">@TravBase.Money(falta)</span> }
+                            else { <span class="trav-hint ok">cobrado</span> }
+                        </td>
+                        <td>
+                            @foreach (var p in Model.PagosDe(r.Id))
+                            {
+                                <div class="trav-hint">
+                                    @p.Tipo @TravBase.Money(p.Monto) ·
+                                    <span class="trav-pill @(p.Quien == Socio.Canuto ? "pill-c" : "pill-w")">@p.Quien</span>
+                                    · @p.Fecha.ToString("dd/MM")
+                                    @if (ed)
+                                    {
+                                        <form method="post" asp-page-handler="BorrarPago" style="display:inline">
+                                            <input type="hidden" name="fid" value="@Model.Fid">
+                                            <input type="hidden" name="id" value="@p.Id">
+                                            <button class="btn-x" type="submit">✕</button>
+                                        </form>
+                                    }
+                                </div>
+                            }
+                            @if (ed && falta != 0)
+                            {
+                                <form method="post" asp-page-handler="Cobrar" style="display:flex;gap:4px;margin-top:6px;flex-wrap:wrap">
+                                    <input type="hidden" name="fid" value="@Model.Fid">
+                                    <input type="hidden" name="reservaId" value="@r.Id">
+                                    <select name="tipo" style="width:92px">
+                                        <option value="Seña">Seña</option>
+                                        <option value="Saldo">Saldo</option>
+                                        <option value="Pago">Pago</option>
+                                    </select>
+                                    <input type="number" name="monto" value="@TravBase.Num(falta)" style="width:116px">
+                                    <input type="date" name="fecha" value="@DateTime.Today.ToString("yyyy-MM-dd")" style="width:140px">
+                                    <select name="quien" style="width:104px">
+                                        <option value="Wamani">Wamani</option>
+                                        <option value="Canuto">Canuto</option>
+                                    </select>
+                                    <button class="btn-mini" type="submit">Cobrar</button>
+                                </form>
+                            }
+                        </td>
+                        <td>
+                            @if (ed)
+                            {
+                                <form method="post" asp-page-handler="BorrarReserva" style="display:inline"
+                                      onsubmit="return confirm('¿Borrar esta reserva y sus cobros?')">
+                                    <input type="hidden" name="fid" value="@Model.Fid">
+                                    <input type="hidden" name="id" value="@r.Id">
+                                    <button class="btn-x" type="submit">✕</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+
+        @if (ed)
+        {
+            <form method="post" asp-page-handler="Anotar" style="margin-top:16px">
+                <input type="hidden" name="fid" value="@Model.Fid">
+                <div class="trav-filtros">
+                    <div class="f" style="min-width:220px"><label>Anotar pasajero</label>
+                        <input type="text" name="titular" placeholder="Nombre y apellido" required></div>
+                    <div class="f" style="width:100px"><label>Personas</label>
+                        <input type="number" name="pax" value="1" min="1"></div>
+                    <div class="f" style="width:150px"><label>Precio c/u</label>
+                        <input type="number" name="precioPP" value="@TravBase.Num(Model.Travesia.Precio)" step="1000"></div>
+                    <div class="f" style="width:150px"><label>Teléfono</label>
+                        <input type="text" name="telefono"></div>
+                    <div class="f" style="width:140px"><label>¿Quién la recibió?</label>
+                        <select name="quien"><option value="Wamani">Wamani</option><option value="Canuto">Canuto</option></select></div>
+                    <button class="btn btn-accent" type="submit">Anotar</button>
+                </div>
+            </form>
+        }
+    </div>
+
+    @* ================= LOS GASTOS ================= *@
+    <form method="post" asp-page-handler="Guardar">
+    <input type="hidden" name="fid" value="@Model.Fid">
+    <div class="card">
+        <h2>Los gastos y proveedores</h2>
+        <div class="trav-aviso">
+            <b>G1 y G2</b> son los dos guías: tildá el que te <b>liberaron</b> en esa comida o ese
+            hospedaje y la fila baja sola. <b>Quién paga</b> dice por qué cuenta sale la plata.
+            <b>Fuera del reparto</b> es lo que absorbe quien lo puso y no se divide al 50.
+        </div>
+        <div class="table-wrap">
+            <table class="trav-tabla">
+                <thead>
+                    <tr>
+                        <th style="min-width:190px">Concepto</th>
+                        <th class="num" style="width:120px">Precio</th>
+                        <th class="num" style="width:96px">Cantidad</th>
+                        <th class="num" style="width:76px">Días</th>
+                        <th style="width:104px">¿Liberado?</th>
+                        <th class="num" style="width:120px">Total</th>
+                        <th style="width:130px">Quién paga</th>
+                        <th class="num" style="width:118px">Seña</th>
+                        <th class="num" style="width:118px">Saldo</th>
+                        <th style="width:60px">Pagado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @{ string? grupoActual = null; }
+                @for (var i = 0; i < Model.Filas.Count; i++)
+                {
+                    var g = Model.Filas[i];
+                    var total = Model.TotalFila(g);
+                    var pag = Model.PagadoFila(g);
+                    var cls = total > 0 && pag >= total ? "listo" : (pag > 0 ? "media" : "");
+
+                    if (g.Grupo != grupoActual)
+                    {
+                        grupoActual = g.Grupo;
+                        <tr class="gru"><td colspan="10">@g.Grupo</td></tr>
+                    }
+
+                    <tr class="@cls">
+                        <td>
+                            <input type="hidden" name="gid" value="@g.Id">
+                            <input type="hidden" name="nota" value="@g.Nota">
+                            <b>@g.Nombre</b>
+                            @if (!string.IsNullOrEmpty(g.AConfirmar)) { <span class="trav-ac">⚠ @g.AConfirmar</span> }
+                            @if (!string.IsNullOrEmpty(g.Nota)) { <div class="trav-hint">@g.Nota</div> }
+                            <div class="trav-hint">@g.Base</div>
+                        </td>
+                        <td class="num"><input type="number" name="precio" value="@TravBase.Num(g.Precio)" step="500" disabled="@(!ed)"></td>
+                        <td class="num">
+                            @if (g.Base == BaseCosto.Vehiculo || g.Base == BaseCosto.Equipo)
+                            {
+                                <input type="number" name="cuantos" value="@g.Cuantos" min="0" disabled="@(!ed)">
+                                <div class="trav-hint">@(g.EsGuia ? "son guías, NO días" : "la cantidad la ponen ustedes")</div>
+                            }
+                            else
+                            {
+                                <input type="hidden" name="cuantos" value="@g.Cuantos">
+                                <b>@Model.CantFila(g)</b>
+                                @if (g.LiberadosCuenta > 0) { <div class="trav-hint ok">−@g.LiberadosCuenta liberado(s)</div> }
+                            }
+                        </td>
+                        <td class="num"><input type="number" name="dias" value="@g.Dias" min="1" disabled="@(!ed)"></td>
+                        <td>
+                            @if (g.Liberable && c.Guias > 0)
+                            {
+                                <div class="trav-libs">
+                                    <label>
+                                        <input type="hidden" name="lib1" value="@(g.LibreGuia1 ? "1" : "0")">
+                                        <input type="checkbox" checked="@g.LibreGuia1" disabled="@(!ed)"
+                                               onchange="this.previousElementSibling.value=this.checked?'1':'0'"> G1
+                                    </label>
+                                    @if (c.Guias > 1)
+                                    {
+                                        <label>
+                                            <input type="hidden" name="lib2" value="@(g.LibreGuia2 ? "1" : "0")">
+                                            <input type="checkbox" checked="@g.LibreGuia2" disabled="@(!ed)"
+                                                   onchange="this.previousElementSibling.value=this.checked?'1':'0'"> G2
+                                        </label>
+                                    }
+                                    else { <input type="hidden" name="lib2" value="0"> }
+                                </div>
+                            }
+                            else
+                            {
+                                <input type="hidden" name="lib1" value="0">
+                                <input type="hidden" name="lib2" value="0">
+                                <span class="trav-hint">—</span>
+                            }
+                        </td>
+                        <td class="num"><b>@TravBase.Money(total)</b></td>
+                        <td>
+                            <select name="paga" disabled="@(!ed)">
+                                <option value="Wamani" selected="@(g.Paga != Socio.Canuto)">Wamani</option>
+                                <option value="Canuto" selected="@(g.Paga == Socio.Canuto)">Canuto</option>
+                            </select>
+                            <label class="trav-hint" style="display:flex;gap:4px;align-items:center;margin-top:4px">
+                                <input type="hidden" name="fuera" value="@(g.FueraDelReparto ? "1" : "0")">
+                                <input type="checkbox" checked="@g.FueraDelReparto" disabled="@(!ed)"
+                                       onchange="this.previousElementSibling.value=this.checked?'1':'0'">
+                                fuera del reparto
+                            </label>
+                        </td>
+                        <td class="num">
+                            <input type="number" name="sena" value="@TravBase.Num(g.Sena)" step="500" disabled="@(!ed)">
+                            <input type="date" name="fsena" value="@(g.FechaSena?.ToString("yyyy-MM-dd"))" disabled="@(!ed)">
+                        </td>
+                        <td class="num">
+                            <input type="number" name="saldo" value="@TravBase.Num(g.Saldo)" step="500" disabled="@(!ed)">
+                            <input type="date" name="fsaldo" value="@(g.FechaSaldo?.ToString("yyyy-MM-dd"))" disabled="@(!ed)">
+                        </td>
+                        <td style="text-align:center">
+                            <input type="hidden" name="pagado" value="@(g.Pagado ? "1" : "0")">
+                            <input type="checkbox" checked="@g.Pagado" disabled="@(!ed)"
+                                   onchange="this.previousElementSibling.value=this.checked?'1':'0'">
+                        </td>
+                    </tr>
+                }
+                @if (Model.Filas.Count == 0)
+                {
+                    <tr><td colspan="10" class="trav-vacio">
+                        Esta travesía todavía no tiene costos cargados.
+                        <a asp-page="/Travesias/Costos" asp-route-id="@Model.Travesia.Id">Cargalos acá</a>.
+                    </td></tr>
+                }
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="5" style="text-align:right;font-weight:700">Total cargado</td>
+                        <td class="num" style="font-weight:700">@TravBase.Money(c.Cargado)</td>
+                        <td colspan="4"></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        @if (ed)
+        {
+            <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+                <button class="btn btn-accent" type="submit">Guardar el operativo</button>
+            </div>
+        }
+    </div>
+    </form>
+
+    @if (ed)
+    {
+        <form method="post" asp-page-handler="Rehacer" style="margin:-10px 0 18px"
+              onsubmit="return confirm('¿Rehacer el operativo desde la plantilla? No se tocan las filas que ya tienen plata, tilde o nota.')">
+            <input type="hidden" name="fid" value="@Model.Fid">
+            <button class="btn btn-ghost" type="submit">🔄 Rehacer desde la plantilla</button>
+        </form>
+    }
+
+    @* ================= LA RENDICIÓN ================= *@
+    <div class="card">
+        <h2>La rendición de esta salida</h2>
+        <div class="table-wrap">
+            <table class="trav-tabla">
+                <thead>
+                    <tr><th></th><th class="num">Wamani</th><th class="num">Canuto</th><th class="num">Los dos</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><b>Cobró</b></td>
+                        <td class="num">@TravBase.Money(c.CobroWamani)</td>
+                        <td class="num">@TravBase.Money(c.CobroCanuto)</td>
+                        <td class="num"><b>@TravBase.Money(c.Ingresos)</b></td>
+                    </tr>
+                    <tr>
+                        <td><b>Pagó</b> (del pozo común)</td>
+                        <td class="num">@TravBase.Money(c.PagoWamani)</td>
+                        <td class="num">@TravBase.Money(c.PagoCanuto)</td>
+                        <td class="num"><b>@TravBase.Money(c.Gastos)</b></td>
+                    </tr>
+                    @if (c.FueraWamani != 0 || c.FueraCanuto != 0)
+                    {
+                        <tr>
+                            <td>Puso aparte, fuera del reparto</td>
+                            <td class="num">@TravBase.Money0(c.FueraWamani)</td>
+                            <td class="num">@TravBase.Money0(c.FueraCanuto)</td>
+                            <td></td>
+                        </tr>
+                    }
+                    <tr>
+                        <td><b>Tiene en la mano</b></td>
+                        <td class="num">@TravBase.Money(c.ManoWamani)</td>
+                        <td class="num">@TravBase.Money(c.ManoCanuto)</td>
+                        <td class="num">@TravBase.Money(c.Ganancia)</td>
+                    </tr>
+                    <tr style="background:var(--ok-soft)">
+                        <td><b>Le toca a cada uno (50 %)</b></td>
+                        <td class="num"><b>@TravBase.Money(c.CadaUno)</b></td>
+                        <td class="num"><b>@TravBase.Money(c.CadaUno)</b></td>
+                        <td class="num"><b>@TravBase.Money(c.Ganancia)</b></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="trav-aviso" style="margin-top:16px">
+            @if (Math.Abs(Model.AjusteFirme(s)) < 1)
+            {
+                <b>Están a mano:</b> no hace falta que nadie le pase plata a nadie.
+            }
+            else
+            {
+                <b>@Wamani.Reservas.Services.TravCalc.ComoSeDice(Model.AjusteFirme(s))
+                   @TravBase.Money(Math.Abs(Model.AjusteFirme(s)))</b>
+                <text> para que los dos queden con su mitad.</text>
+            }
+            @if (s.EstaCerrada)
+            {
+                <div style="margin-top:6px">Este número quedó <b>congelado</b> el @(s.CerradaEl?.ToString("dd/MM/yyyy")) y ya no se mueve solo.</div>
+            }
+        </div>
+
+        @if (ed)
+        {
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+                @if (s.Estado == TravFecha.Abierta)
+                {
+                    <form method="post" asp-page-handler="Cerrar"
+                          onsubmit="return confirm('¿Cerrar la salida? El número queda congelado y pasa a Compromisos.')">
+                        <input type="hidden" name="fid" value="@Model.Fid">
+                        <button class="btn btn-accent" type="submit">🔒 Cerrar la salida</button>
+                    </form>
+                    <span class="trav-hint">Hasta que no la cierres, Rentabilidad no suma el 50 % de nadie.</span>
+                }
+                else if (s.Estado == TravFecha.Cerrada)
+                {
+                    <form method="post" asp-page-handler="Liquidar" style="display:flex;gap:8px;align-items:center">
+                        <input type="hidden" name="fid" value="@Model.Fid">
+                        <input type="date" name="fecha" value="@DateTime.Today.ToString("yyyy-MM-dd")" style="padding:8px;border:1px solid var(--line);border-radius:10px">
+                        <button class="btn btn-accent" type="submit">✔ La rendición ya se pagó</button>
+                    </form>
+                    <form method="post" asp-page-handler="Reabrir"
+                          onsubmit="return confirm('¿Reabrir la salida? Se deshace la rendición congelada.')">
+                        <input type="hidden" name="fid" value="@Model.Fid">
+                        <button class="btn btn-ghost" type="submit">Reabrir</button>
+                    </form>
+                }
+                else
+                {
+                    <span class="trav-pill pill-ok">Liquidada</span>
+                    <form method="post" asp-page-handler="Reabrir"
+                          onsubmit="return confirm('¿Reabrir la salida? Se deshace la rendición y el pago.')">
+                        <input type="hidden" name="fid" value="@Model.Fid">
+                        <button class="btn btn-ghost" type="submit">Reabrir</button>
+                    </form>
+                }
+            </div>
+        }
+    </div>
+}

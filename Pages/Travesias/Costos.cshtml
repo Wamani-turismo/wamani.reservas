@@ -1,0 +1,220 @@
+@page
+@model Wamani.Reservas.Pages.Travesias.CostosModel
+@using Wamani.Reservas.Models
+@{
+    ViewData["Title"] = "Costos de la travesía";
+    var empatar = Model.ParaEmpatar();
+    var grupos = new[] { "Comidas", "Hospedajes", "Traslados", "Equipo", "Gastos", "Otros" };
+}
+<partial name="_TravCss" />
+
+<div class="toolbar">
+    <div>
+        <h1>🏔 Costos de la travesía</h1>
+        <p class="subtitle" style="margin:0">
+            Esto es el molde. Cambiar un precio acá <b>no toca</b> las salidas que ya
+            tienen el operativo abierto: ésas quedaron congeladas.
+        </p>
+    </div>
+</div>
+
+<partial name="_Nav" model="Model" />
+
+@if (!string.IsNullOrEmpty(Model.Aviso)) { <div class="trav-aviso">@Model.Aviso</div> }
+
+<div class="trav-nav">
+    @foreach (var t in Model.Travesias)
+    {
+        <a class="@(t.Id == Model.Id ? "on" : "")" asp-page="/Travesias/Costos" asp-route-id="@t.Id">@t.Nombre</a>
+    }
+</div>
+
+@if (Model.Travesias.Count == 0)
+{
+    <div class="card"><div class="trav-vacio">Todavía no hay travesías cargadas.</div></div>
+}
+else
+{
+<form method="get" asp-page="/Travesias/Costos" class="card" style="padding-bottom:16px">
+    <input type="hidden" name="id" value="@Model.Id">
+    <div class="trav-filtros">
+        <div class="f" style="width:170px">
+            <label>Simular con… personas</label>
+            <input type="number" name="simular" value="@Model.Simular" min="1" max="60"
+                   onchange="this.form.submit()">
+        </div>
+        <div class="trav-hint" style="padding-bottom:10px">
+            Cambiá el número y mirá cómo se mueven el costo, el costo por persona y la ganancia.
+        </div>
+    </div>
+</form>
+
+<div class="trav-cards">
+    <div class="trav-card">
+        <div class="lab">Costo con @Model.Simular personas</div>
+        <div class="val">@TravBase.Money(Model.CostoTotal)</div>
+        <div class="sub">@Model.Guias guías incluidos</div>
+    </div>
+    <div class="trav-card">
+        <div class="lab">Costo por persona</div>
+        <div class="val sm">@TravBase.Money(Model.Simular > 0 ? Model.CostoTotal / Model.Simular : 0)</div>
+        <div class="sub">se vende a @TravBase.Money(Model.Actual.Precio)</div>
+    </div>
+    <div class="trav-card ok">
+        <div class="lab">Ganancia total</div>
+        <div class="val sm">@TravBase.Money(Model.Ganancia)</div>
+        <div class="sub">le toca a cada uno @TravBase.Money(Model.Ganancia / 2)</div>
+    </div>
+    <div class="trav-card @(empatar > 0 && Model.Simular < empatar ? "net" : "")">
+        <div class="lab">Para empatar</div>
+        <div class="val sm">@(empatar > 0 ? empatar + " personas" : "—")</div>
+        <div class="sub">@(empatar > 0 && Model.Simular >= empatar ? "ya estamos arriba" : "todavía no llega")</div>
+    </div>
+</div>
+
+@if (Model.Filas.Count == 0)
+{
+    <div class="card">
+        <h2>@Model.Actual.Nombre no tiene costos cargados</h2>
+        <p class="trav-hint">Podés copiar la estructura de otra travesía (sin precios) y cargar los números encima.</p>
+        @if (Model.PuedeEditar)
+        {
+            <form method="post" asp-page-handler="Copiar">
+                <input type="hidden" name="id" value="@Model.Id">
+                <div class="trav-filtros">
+                    <div class="f" style="min-width:230px">
+                        <label>Copiar la estructura de…</label>
+                        <select name="desde">
+                        @foreach (var t in Model.Travesias.Where(x => x.Id != Model.Id
+                                        && Model.Costos.Any(c => c.TravesiaId == x.Id)))
+                        { <option value="@t.Id">@t.Nombre</option> }
+                        </select>
+                    </div>
+                    <button class="btn btn-accent" type="submit">Copiar estructura</button>
+                </div>
+            </form>
+        }
+    </div>
+}
+
+@if (Model.PuedeEditar)
+{
+<div class="card">
+    <h2>Datos de @Model.Actual.Nombre</h2>
+    <form method="post" asp-page-handler="Datos">
+        <input type="hidden" name="id" value="@Model.Id">
+        <div class="trav-filtros">
+            <div class="f" style="min-width:230px"><label>Nombre</label>
+                <input type="text" name="nombre" value="@Model.Actual.Nombre" required></div>
+            <div class="f" style="min-width:230px"><label>De qué se trata</label>
+                <input type="text" name="detalle" value="@Model.Actual.Detalle"></div>
+            <div class="f" style="width:90px"><label>Días</label>
+                <input type="number" name="dias" value="@Model.Actual.Dias" min="1"></div>
+            <div class="f" style="width:160px"><label>Precio por persona</label>
+                <input type="number" name="precio" value="@TravBase.Num(Model.Actual.Precio)" step="1000"></div>
+            <div class="f" style="width:90px"><label>Cupos</label>
+                <input type="number" name="cupos" value="@Model.Actual.Cupos" min="1"></div>
+            <div class="f" style="width:110px"><label>Mínimo</label>
+                <input type="number" name="minimo" value="@Model.Actual.Minimo" min="1"></div>
+            <button class="btn btn-accent" type="submit">Guardar</button>
+        </div>
+    </form>
+</div>
+}
+
+<form method="post" asp-page-handler="Guardar">
+<input type="hidden" name="id" value="@Model.Id">
+<div class="card">
+    <h2>Las filas del costo</h2>
+    <div class="trav-aviso">
+        Cada fila contesta tres cosas: <b>para quién es</b> (sólo pasajeros, pasajeros y guías,
+        sólo guías, vehículos o equipo), <b>si se puede liberar</b> (el refugio no le cobra al guía)
+        y <b>cuánto sale</b>. La cuenta es siempre <b>cantidad × precio × días</b>.
+        Borrá el nombre de una fila y guardá para sacarla.
+    </div>
+    <div class="table-wrap">
+        <table class="trav-tabla">
+            <thead>
+                <tr>
+                    <th style="min-width:220px">Concepto</th><th style="width:130px">Grupo</th>
+                    <th style="width:160px">Para quién es</th>
+                    <th class="num" style="width:130px">Precio</th>
+                    <th class="num" style="width:90px">Cuántos</th>
+                    <th class="num" style="width:80px">Días</th>
+                    <th style="width:90px">¿Liberable?</th>
+                    <th style="width:90px">¿Son los guías?</th>
+                    <th class="num" style="width:130px">Con @Model.Simular</th>
+                </tr>
+            </thead>
+            <tbody>
+            @{
+                var filas = Model.Filas.ToList();
+                // una fila vacía al final para agregar sin botones
+                filas.Add(new TravCosto { Id = 0, Grupo = "Gastos", Base = BaseCosto.Pax, Cuantos = 1, Dias = 1 });
+            }
+            @for (var i = 0; i < filas.Count; i++)
+            {
+                var c = filas[i];
+                var nueva = c.Id == 0;
+                <tr>
+                    <td>
+                        <input type="hidden" name="fid" value="@c.Id">
+                        <input type="text" name="nombre" value="@c.Nombre"
+                               placeholder="@(nueva ? "Agregar una fila nueva…" : "")" disabled="@(!Model.PuedeEditar)">
+                        @if (!string.IsNullOrEmpty(c.AConfirmar)) { <span class="trav-ac">⚠ a confirmar: @c.AConfirmar</span> }
+                        @if (!string.IsNullOrEmpty(c.Nota)) { <div class="trav-hint">@c.Nota</div> }
+                        <input type="hidden" name="nota" value="@c.Nota">
+                        <input type="hidden" name="aConfirmar" value="@c.AConfirmar">
+                    </td>
+                    <td>
+                        <select name="grupo" disabled="@(!Model.PuedeEditar)">
+                        @foreach (var gr in grupos)
+                        { <option value="@gr" selected="@(c.Grupo == gr)">@gr</option> }
+                        </select>
+                    </td>
+                    <td>
+                        <select name="bas" disabled="@(!Model.PuedeEditar)">
+                        @foreach (var b in BaseCosto.Todas)
+                        { <option value="@b" selected="@(c.Base == b)">@b</option> }
+                        </select>
+                    </td>
+                    <td class="num"><input type="number" name="precio" value="@TravBase.Num(c.Precio)" step="500" disabled="@(!Model.PuedeEditar)"></td>
+                    <td class="num"><input type="number" name="cuantos" value="@c.Cuantos" min="0" disabled="@(!Model.PuedeEditar)"></td>
+                    <td class="num"><input type="number" name="dias" value="@c.Dias" min="1" disabled="@(!Model.PuedeEditar)"></td>
+                    <td>
+                        <select name="liberable" disabled="@(!Model.PuedeEditar)">
+                            <option value="0" selected="@(!c.Liberable)">No</option>
+                            <option value="1" selected="@c.Liberable">Sí</option>
+                        </select>
+                    </td>
+                    <td>
+                        <select name="esGuia" disabled="@(!Model.PuedeEditar)">
+                            <option value="0" selected="@(!c.EsGuia)">No</option>
+                            <option value="1" selected="@c.EsGuia">Sí</option>
+                        </select>
+                    </td>
+                    <td class="num">
+                        @if (!nueva)
+                        {
+                            <b>@TravBase.Money(Model.TotalFila(c))</b>
+                            <div class="trav-hint">@Model.CantFila(c) × @TravBase.Money(c.Precio)@(c.Dias > 1 ? " × " + c.Dias + " días" : "")</div>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="8" style="text-align:right;font-weight:700">Costo con @Model.Simular personas</td>
+                    <td class="num" style="font-weight:700">@TravBase.Money(Model.CostoTotal)</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+    @if (Model.PuedeEditar)
+    {
+        <div style="margin-top:16px"><button class="btn btn-accent" type="submit">Guardar los costos</button></div>
+    }
+</div>
+</form>
+}

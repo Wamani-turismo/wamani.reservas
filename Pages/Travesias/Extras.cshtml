@@ -1,0 +1,108 @@
+@page
+@model Wamani.Reservas.Pages.Travesias.ExtrasModel
+@using Wamani.Reservas.Models
+@{
+    ViewData["Title"] = "Gastos e ingresos extra";
+}
+<partial name="_TravCss" />
+
+<div class="toolbar">
+    <div>
+        <h1>🏔 Gastos e ingresos extra</h1>
+        <p class="subtitle" style="margin:0">Lo que no sale de la plantilla de costos.</p>
+    </div>
+</div>
+
+<partial name="_Nav" model="Model" />
+
+@if (!string.IsNullOrEmpty(Model.Aviso)) { <div class="trav-aviso">@Model.Aviso</div> }
+
+<div class="trav-aviso">
+    La pauta de una salida, una propina, un ingreso suelto. <b>Con salida dueña</b> entra en
+    la cuenta de esa salida; <b>sin salida</b> queda en el conjunto. Y el tilde
+    <b>"va al 50/50"</b> decide si se reparte con Canuto o lo absorbe quien lo puso.
+</div>
+
+@if (Model.PuedeEditar)
+{
+<div class="card">
+    <h2>Anotar un gasto o un ingreso</h2>
+    <form method="post" asp-page-handler="Agregar">
+        <div class="trav-filtros">
+            <div class="f" style="min-width:220px"><label>Concepto</label>
+                <input type="text" name="concepto" placeholder="Pauta, propina, venta de algo…" required></div>
+            <div class="f" style="width:130px"><label>Qué es</label>
+                <select name="tipo"><option value="Gasto">Gasto</option><option value="Ingreso">Ingreso</option></select></div>
+            <div class="f" style="width:150px"><label>Monto</label>
+                <input type="number" name="monto" step="500" required></div>
+            <div class="f" style="width:160px"><label>Día</label>
+                <input type="date" name="fecha" value="@DateTime.Today.ToString("yyyy-MM-dd")"></div>
+            <div class="f" style="min-width:300px"><label>¿De qué salida?</label>
+                <select name="fechaId">
+                    <option value="">— sin salida dueña —</option>
+                    @foreach (var f in Model.Fechas)
+                    {
+                        <option value="@f.Id">@Model.Trav(f.TravesiaId).Nombre — @f.Fecha.ToString("dd/MM/yyyy")</option>
+                    }
+                </select></div>
+            <div class="f" style="width:140px"><label>¿Quién?</label>
+                <select name="quien"><option value="Wamani">Wamani</option><option value="Canuto">Canuto</option></select></div>
+            <div class="f" style="width:160px"><label>¿Va al 50/50?</label>
+                <select name="reparto">
+                    <option value="1">Sí, se reparte</option>
+                    <option value="0">No, lo absorbe</option>
+                </select></div>
+            <button class="btn btn-accent" type="submit">Anotar</button>
+        </div>
+    </form>
+</div>
+}
+
+<div class="card">
+    <h2>Lo anotado</h2>
+    <div class="table-wrap">
+        <table class="trav-tabla">
+            <thead>
+                <tr><th>Día</th><th>Concepto</th><th>Salida</th><th>Qué es</th>
+                    <th>Quién</th><th>Reparto</th><th class="num">Monto</th><th></th></tr>
+            </thead>
+            <tbody>
+            @if (Model.Extras.Count == 0)
+            {
+                <tr><td colspan="8" class="trav-vacio">Nada anotado.</td></tr>
+            }
+            @foreach (var e in Model.Extras)
+            {
+                <tr>
+                    <td>@e.Fecha.ToString("dd/MM/yyyy")</td>
+                    <td><b>@e.Concepto</b></td>
+                    <td>
+                        @if (e.FechaId is int fid && Model.Fechas.Any(f => f.Id == fid))
+                        {
+                            var fe = Model.Fechas.First(f => f.Id == fid);
+                            <text>@Model.Trav(fe.TravesiaId).Nombre · @fe.Fecha.ToString("dd/MM/yyyy")</text>
+                        }
+                        else { <span class="trav-hint">sin salida dueña</span> }
+                    </td>
+                    <td><span class="trav-pill @(e.Tipo == "Ingreso" ? "pill-ok" : "pill-al")">@e.Tipo</span></td>
+                    <td><span class="trav-pill @(e.Quien == Socio.Canuto ? "pill-c" : "pill-w")">@e.Quien</span></td>
+                    <td>
+                        @if (e.Reparto) { <span class="trav-pill pill-in">Va al 50/50</span> }
+                        else { <span class="trav-pill pill-mu">Fuera del reparto</span> }
+                    </td>
+                    <td class="num">@TravBase.Money(e.Monto)</td>
+                    <td>
+                        @if (Model.PuedeEditar)
+                        {
+                            <form method="post" asp-page-handler="Borrar" style="display:inline">
+                                <input type="hidden" name="id" value="@e.Id">
+                                <button class="btn-x" type="submit">✕</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

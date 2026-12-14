@@ -1,0 +1,119 @@
+@page
+@model Wamani.Reservas.Pages.Travesias.TeoricaModel
+@{
+    ViewData["Title"] = "Teórica vs real";
+    var c = Model.Cuenta;
+}
+<partial name="_TravCss" />
+
+<div class="toolbar">
+    <div>
+        <h1>🏔 Teórica vs real</h1>
+        <p class="subtitle" style="margin:0">
+            Lo que decía la plantilla contra lo que quedó cargado en la salida, concepto por concepto.
+        </p>
+    </div>
+</div>
+
+<partial name="_Nav" model="Model" />
+
+<form method="get" asp-page="/Travesias/Teorica" class="card" style="padding-bottom:16px">
+    <div class="trav-filtros">
+        <div class="f" style="min-width:330px">
+            <label>Salida</label>
+            <select name="fid" onchange="this.form.submit()">
+            @foreach (var f in Model.Fechas)
+            {
+                <option value="@f.Id" selected="@(f.Id == Model.Fid)">
+                    @Model.Trav(f.TravesiaId).Nombre — @f.Fecha.ToString("dd/MM/yyyy")
+                </option>
+            }
+            </select>
+        </div>
+    </div>
+</form>
+
+@if (Model.Salida == null)
+{
+    <div class="card"><div class="trav-vacio">Elegí una salida.</div></div>
+}
+else
+{
+    <div class="trav-aviso">
+        <b>Teórico</b> es lo que sale según la plantilla con @c.Pax personas y @c.Guias guías,
+        sin nada liberado. <b>Real</b> es lo que quedó cargado en esta salida.
+        Una diferencia <b>a favor</b> casi siempre es un guía liberado o un proveedor que
+        todavía falta cargar — no es plata que sobró.
+    </div>
+
+    <div class="trav-cards">
+        <div class="trav-card">
+            <div class="lab">Teórico</div><div class="val sm">@TravBase.Money(Model.TotalTeorico)</div>
+        </div>
+        <div class="trav-card">
+            <div class="lab">Real cargado</div><div class="val sm">@TravBase.Money(Model.TotalReal)</div>
+        </div>
+        <div class="trav-card @(Model.TotalReal > Model.TotalTeorico ? "net" : "ok")">
+            <div class="lab">Diferencia</div>
+            <div class="val sm">@TravBase.Money(Model.TotalReal - Model.TotalTeorico)</div>
+            <div class="sub">@(Model.TotalReal > Model.TotalTeorico ? "se gastó de más" : "se gastó de menos")</div>
+        </div>
+        <div class="trav-card">
+            <div class="lab">Ya pagado</div>
+            <div class="val sm">@TravBase.Money(Model.TotalPagado)</div>
+            <div class="sub">falta @TravBase.Money(Model.TotalReal - Model.TotalPagado)</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Concepto por concepto</h2>
+        <div class="table-wrap">
+            <table class="trav-tabla">
+                <thead>
+                    <tr>
+                        <th>Concepto</th><th>Grupo</th>
+                        <th class="num">Teórico</th><th class="num">Real</th>
+                        <th class="num">Diferencia</th><th class="num">Pagado</th><th>Por qué</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @if (Model.Lineas.Count == 0)
+                {
+                    <tr><td colspan="7" class="trav-vacio">Esta salida no tiene gastos cargados.</td></tr>
+                }
+                @foreach (var l in Model.Lineas)
+                {
+                    <tr>
+                        <td><b>@l.Nombre</b></td>
+                        <td><span class="trav-hint">@l.Grupo</span></td>
+                        <td class="num">@TravBase.Money0(l.Teorico)</td>
+                        <td class="num">@TravBase.Money0(l.Real)</td>
+                        <td class="num">
+                            @if (l.Diferencia == 0) { <span class="trav-hint">—</span> }
+                            else if (l.Diferencia < 0) { <span class="trav-hint ok">@TravBase.Money(l.Diferencia)</span> }
+                            else { <span class="trav-hint al">@TravBase.Money(l.Diferencia)</span> }
+                        </td>
+                        <td class="num">@TravBase.Money0(l.Pagado)</td>
+                        <td>
+                            @if (l.Liberados > 0) { <span class="trav-pill pill-ok">@l.Liberados guía(s) liberado(s)</span> }
+                            else if (l.SoloEnPlantilla) { <span class="trav-pill pill-al">falta cargarlo en la salida</span> }
+                            else if (l.SoloEnSalida) { <span class="trav-pill pill-in">no está en la plantilla</span> }
+                            else if (l.Diferencia != 0) { <span class="trav-pill pill-mu">cambió el precio</span> }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="2" style="font-weight:700">Totales</td>
+                        <td class="num" style="font-weight:700">@TravBase.Money(Model.TotalTeorico)</td>
+                        <td class="num" style="font-weight:700">@TravBase.Money(Model.TotalReal)</td>
+                        <td class="num" style="font-weight:700">@TravBase.Money(Model.TotalReal - Model.TotalTeorico)</td>
+                        <td class="num" style="font-weight:700">@TravBase.Money(Model.TotalPagado)</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+}

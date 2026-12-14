@@ -36,6 +36,20 @@
                 </label>
             </div>
 
+            @* El usuario de Canuto Trekking. *@
+            <div class="field full">
+                <label class="check-linea">
+                    <input asp-for="Usuario.SoloTravesias" type="checkbox" style="width:auto" />
+                    Sólo las travesías con Canuto
+                </label>
+                <div class="hint" style="margin:6px 0 0">
+                    Es el usuario de <strong>Canuto Trekking</strong>. Entra únicamente a
+                    <strong>Travesías</strong> y ve las nueve pantallas completas —costos,
+                    operativo, rentabilidad y la caja de travesías— pero <strong>no edita nada</strong>.
+                    No ve ni la caja de Wamani, ni sus reservas, ni sus excursiones.
+                </div>
+            </div>
+
             @* Acceso limitado: para un colaborador de afuera que sólo participa de una
                travesía. Si se elige una excursión, ese usuario NO ve la plata de Wamani
                ni los precios de las demás. *@

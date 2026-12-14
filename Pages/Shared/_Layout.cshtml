@@ -48,6 +48,7 @@
         <symbol id="ic-gastos" viewBox="0 0 24 24"><path d="M6 3h12v18l-2.2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z"/><path d="M9 8.5h6M9 12.5h6"/></symbol>
         <symbol id="ic-caja" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="12.5" rx="2"/><path d="M8 7V4.8h8V7"/><circle cx="12" cy="13.2" r="2.4"/></symbol>
         <symbol id="ic-extra" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></symbol>
+        <symbol id="ic-travesias" viewBox="0 0 24 24"><path d="M2.5 19h19"/><path d="M8.5 19 14 6l5.5 13"/><path d="M11.4 12.2 13 10.5l1.6 1.7"/><path d="M2.5 19 6.5 11l2.6 4.5"/></symbol>
         <symbol id="ic-compromisos" viewBox="0 0 24 24"><path d="M3 8h13"/><path d="M12.5 4.5 16 8l-3.5 3.5"/><path d="M21 16H8"/><path d="M11.5 12.5 8 16l3.5 3.5"/></symbol>
     </svg>
     <div class="app-shell">
@@ -66,8 +67,19 @@
                están bloqueadas del lado del servidor (ver el candado en Program.cs). *@
             @{
                 var esLimitado = Wamani.Reservas.Services.Permisos.EsLimitado(User);
+                var soloTrav = Wamani.Reservas.Services.Permisos.SoloTravesias(User);
             }
-            @if (esLimitado)
+            @if (soloTrav)
+            {
+                @* El usuario de Canuto Trekking: ve las travesías compartidas y nada más. *@
+                <nav class="sb-nav">
+                    <div class="sb-section">Compartido</div>
+                    <a class="sb-item @Activo("/travesias")" asp-page="/Travesias/Index" title="Travesías con Canuto">
+                        <span class="sb-ico"><svg class="ic"><use href="#ic-travesias"/></svg></span> <span>Travesías</span>
+                    </a>
+                </nav>
+            }
+            else if (esLimitado)
             {
                 <nav class="sb-nav">
                     <div class="sb-section">Mis travesías</div>
@@ -100,6 +112,9 @@
                 </a>
                 <a class="sb-item @Activo("/operativo")" asp-page="/Operativo/Index" title="Operativo">
                     <span class="sb-ico"><svg class="ic"><use href="#ic-operativo"/></svg></span> <span>Operativo</span>
+                </a>
+                <a class="sb-item @Activo("/travesias")" asp-page="/Travesias/Index" title="Travesías con Canuto Trekking: 50/50, con su propia caja">
+                    <span class="sb-ico"><svg class="ic"><use href="#ic-travesias"/></svg></span> <span>Travesías</span>
                 </a>
                 <a class="sb-item @Activo("/financiera")" asp-page="/Financiera/Index" title="Finanzas">
                     <span class="sb-ico"><svg class="ic"><use href="#ic-finanzas"/></svg></span> <span>Finanzas</span>

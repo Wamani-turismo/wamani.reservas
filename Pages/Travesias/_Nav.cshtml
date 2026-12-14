@@ -1,0 +1,17 @@
+@model Wamani.Reservas.Pages.Travesias.TravBase
+@{
+    // La barra de pestañas de Travesías. Va igual en las nueve pantallas.
+    var actual = (ViewContext.RouteData.Values["page"]?.ToString() ?? "").ToLowerInvariant();
+    string On(string p) => actual.EndsWith("/" + p, StringComparison.OrdinalIgnoreCase) ? "on" : "";
+}
+<div class="trav-nav">
+    <a class="@On("index")"        asp-page="/Travesias/Index">Resumen</a>
+    <a class="@On("fechas")"       asp-page="/Travesias/Fechas">Fechas y cupos</a>
+    <a class="@On("costos")"       asp-page="/Travesias/Costos">Costos de la travesía</a>
+    <a class="@On("operativo")"    asp-page="/Travesias/Operativo">Operativo</a>
+    <a class="@On("teorica")"      asp-page="/Travesias/Teorica">Teórica vs real</a>
+    <a class="@On("rentabilidad")" asp-page="/Travesias/Rentabilidad">Rentabilidad</a>
+    <a class="@On("compromisos")"  asp-page="/Travesias/Compromisos">Compromisos</a>
+    <a class="@On("caja")"         asp-page="/Travesias/Caja">Caja de travesías</a>
+    <a class="@On("extras")"       asp-page="/Travesias/Extras">Gastos e ingresos extra</a>
+</div>

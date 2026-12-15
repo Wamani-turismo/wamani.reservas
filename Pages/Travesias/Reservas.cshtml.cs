@@ -29,6 +29,9 @@ public class ReservasModel : TravBase
     // Filtro: 0 = todas las salidas
     [BindProperty(SupportsGet = true)] public int Fid { get; set; }
 
+    // Que ficha queda abierta al volver (la que se acaba de cargar)
+    [BindProperty(SupportsGet = true)] public int Abrir { get; set; }
+
     public List<TravPasajero> Pasajeros { get; set; } = new();
 
     public void OnGet()
@@ -65,8 +68,14 @@ public class ReservasModel : TravBase
     public string Fecha(DateTime? d) => d.HasValue ? d.Value.ToString("yyyy-MM-dd") : "";
 
     // ---------- ANOTAR UN GRUPO ----------
+    //
+    // Entra TODO de una: el grupo, cada pasajero con su documento y su fecha de
+    // nacimiento, y la sena. Al terminar la ficha ya esta hecha y el comprobante
+    // listo para mandar. Antes habia que cargarlo en tres pasos y era un embole.
     public IActionResult OnPostAnotar(int fechaId, string titular, int pax, decimal precioPP,
-                                      string quien, string? telefono, string? email, string? nota)
+                                      string quien, string? telefono, string? email, string? nota,
+                                      List<string> pnombre, List<string> pdni, List<string> pnac,
+                                      decimal sena, DateTime senaFecha, string? senaQuien)
     {
         if (!PuedeEditar) return Volver();
         if (string.IsNullOrWhiteSpace(titular)) { Aviso = "Poné el nombre del titular."; return Volver(); }
@@ -76,11 +85,12 @@ public class ReservasModel : TravBase
         if (precioPP <= 0)
             precioPP = Db.TravTravesias.FirstOrDefault(t => t.Id == f.TravesiaId)?.Precio ?? 0m;
 
+        var cuantos = Math.Max(1, pax);
         var r = new TravReserva
         {
             FechaId = fechaId,
             Titular = titular.Trim(),
-            Pax = Math.Max(1, pax),
+            Pax = cuantos,
             PrecioPorPersona = precioPP,
             Quien = Socio.Valido(quien),
             Telefono = Limpio(telefono),
@@ -91,18 +101,54 @@ public class ReservasModel : TravBase
         Db.TravReservas.Add(r);
         Db.SaveChanges();
 
-        // El titular ya queda cargado como primer pasajero: despues se le
-        // completan el documento y la fecha de nacimiento.
-        Db.TravPasajeros.Add(new TravPasajero
+        // Los pasajeros llegan emparejados por posicion: una fila por persona.
+        // Si alguna vino vacia igual se crea, para que la ficha tenga el lugar
+        // y se vea en rojo lo que falta.
+        var filas = Math.Max(pnombre.Count, cuantos);
+        var cargados = 0;
+        for (var i = 0; i < filas; i++)
         {
-            ReservaId = r.Id,
-            NombreCompleto = r.Titular,
-            Telefono = r.Telefono
-        });
+            var nom = i < pnombre.Count ? (pnombre[i] ?? "").Trim() : "";
+            var doc = i < pdni.Count ? Limpio(pdni[i]) : null;
+            var nac = i < pnac.Count ? ADia(pnac[i]) : null;
+
+            // La primera fila es el titular aunque no la hayan escrito
+            if (nom.Length == 0 && i == 0) nom = r.Titular;
+            if (nom.Length == 0 && doc == null && nac == null && i >= cuantos) continue;
+            if (nom.Length == 0) nom = "(sin nombre)";
+
+            Db.TravPasajeros.Add(new TravPasajero
+            {
+                ReservaId = r.Id,
+                NombreCompleto = nom,
+                Dni = doc,
+                FechaNacimiento = nac,
+                Telefono = i == 0 ? r.Telefono : null
+            });
+            cargados++;
+        }
+
+        // La sena, si ya la pago
+        if (sena > 0)
+        {
+            Db.TravPagos.Add(new TravPago
+            {
+                ReservaId = r.Id,
+                Tipo = "Seña",
+                Monto = sena,
+                Fecha = senaFecha == default ? DateTime.Today : senaFecha.Date,
+                Quien = Socio.Valido(senaQuien)
+            });
+        }
         Db.SaveChanges();
 
-        Aviso = $"{r.Titular} anotado. Cargale el documento y la fecha de nacimiento de cada pasajero.";
-        return Volver();
+        var falta = Db.TravPasajeros.Where(p => p.ReservaId == r.Id).ToList().Count(p => !p.Completo);
+        Aviso = falta == 0
+            ? $"{r.Titular}: ficha lista. Ya podés bajar el comprobante."
+            : $"{r.Titular}: ficha creada. Faltan el documento o la fecha de nacimiento de {falta} pasajero(s).";
+
+        // Vuelve a esa salida y con la ficha abierta
+        return RedirectToPage(new { fid = fechaId, abrir = r.Id });
     }
 
     // ---------- EDITAR EL GRUPO ----------
@@ -282,7 +328,7 @@ public class ReservasModel : TravBase
     }
 
     // ---------- ayudas ----------
-    private IActionResult Volver() => RedirectToPage(new { fid = Fid });
+    private IActionResult Volver() => RedirectToPage(new { fid = Fid, abrir = Abrir });
 
     private static string? Limpio(string? s)
         => string.IsNullOrWhiteSpace(s) ? null : s.Trim();

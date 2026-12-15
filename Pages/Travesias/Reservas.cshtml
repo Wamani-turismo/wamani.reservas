@@ -47,13 +47,18 @@
     </form>
 </div>
 
-@* ================= ANOTAR ================= *@
+@* ================= ANOTAR =================
+   Todo de una: el grupo, los pasajeros con sus datos y la seña. Al guardar la
+   ficha ya queda hecha y el comprobante listo para mandar. Nada de ir cargando
+   de a pedacitos. *@
 @if (ed && Model.Fechas.Count > 0)
 {
 <div class="card">
     <h2>Anotar un grupo</h2>
     <form method="post" asp-page-handler="Anotar">
         <input type="hidden" name="fid" value="@Model.Fid">
+                            <input type="hidden" name="abrir" value="@Model.Abrir">
+
         <div class="trav-filtros">
             <div class="f" style="min-width:290px">
                 <label>¿En qué salida?</label>
@@ -70,14 +75,14 @@
                 </select>
             </div>
             <div class="f" style="min-width:210px"><label>Titular</label>
-                <input type="text" name="titular" placeholder="Nombre y apellido" required></div>
+                <input type="text" name="titular" id="inTitular" placeholder="Nombre y apellido" required></div>
             <div class="f" style="width:100px"><label>Personas</label>
-                <input type="number" name="pax" value="1" min="1"></div>
+                <input type="number" name="pax" id="inPax" value="1" min="1" max="40"></div>
             <div class="f" style="width:150px"><label>Precio c/u</label>
                 <input type="number" name="precioPP" id="inPrecio" step="1000"></div>
             <div class="f" style="width:150px"><label>Teléfono</label>
                 <input type="text" name="telefono"></div>
-            <div class="f" style="width:190px"><label>Mail</label>
+            <div class="f" style="width:200px"><label>Mail</label>
                 <input type="text" name="email"></div>
             <div class="f" style="width:140px"><label>¿Quién la recibió?</label>
                 <select name="quien">
@@ -85,27 +90,133 @@
                     <option value="Canuto">Canuto</option>
                 </select>
             </div>
-            <button class="btn btn-accent" type="submit">Anotar</button>
         </div>
-        <div class="trav-hint" style="margin-top:8px">
-            El titular queda cargado como primer pasajero. Después se le completan
-            el documento y la fecha de nacimiento, y se suman los demás.
+
+        @* ---- los pasajeros, uno por persona ---- *@
+        <h3 style="margin:22px 0 8px">Los datos de cada pasajero</h3>
+        <p class="trav-hint" style="margin:0 0 10px">
+            Las filas se arman solas con el número de personas. <b>Documento</b> y
+            <b>fecha de nacimiento</b> son lo que pide el seguro: cargalos ahora y la
+            ficha sale completa.
+        </p>
+        <div class="table-wrap">
+            <table class="trav-tabla" id="tablaPax">
+                <thead>
+                    <tr>
+                        <th style="width:34px">#</th>
+                        <th>Nombre y apellido</th>
+                        <th style="width:160px">Documento</th>
+                        <th style="width:180px">Fecha de nacimiento</th>
+                    </tr>
+                </thead>
+                <tbody id="cuerpoPax"></tbody>
+            </table>
+        </div>
+
+        @* ---- la seña ---- *@
+        <h3 style="margin:22px 0 8px">La seña</h3>
+        <p class="trav-hint" style="margin:0 0 10px">
+            Si ya la pagó, cargala acá y el comprobante sale con la seña puesta y el
+            saldo que queda. Si todavía no pagó, dejala en cero.
+        </p>
+        <div class="trav-filtros">
+            <div class="f" style="width:170px"><label>Seña</label>
+                <input type="number" name="sena" id="inSena" value="0" step="1000"></div>
+            <div class="f" style="width:160px"><label>Cuándo la pagó</label>
+                <input type="date" name="senaFecha" value="@DateTime.Today.ToString("yyyy-MM-dd")"></div>
+            <div class="f" style="width:150px"><label>¿A qué cuenta entró?</label>
+                <select name="senaQuien">
+                    <option value="Wamani">Wamani</option>
+                    <option value="Canuto">Canuto</option>
+                </select>
+            </div>
+            <div class="f" style="width:200px"><label>Total del grupo</label>
+                <div class="val sm" id="verTotal" style="padding-top:4px">—</div></div>
+            <div class="f" style="width:200px"><label>Queda de saldo</label>
+                <div class="val sm" id="verSaldo" style="padding-top:4px">—</div></div>
+        </div>
+
+        <div style="margin-top:18px">
+            <button class="btn btn-accent" type="submit">Anotar y generar la ficha</button>
         </div>
     </form>
 </div>
 
-@* El precio arranca con el de la travesia elegida, y se puede pisar a mano. *@
+@* Las filas de pasajeros y las cuentas se arman en el navegador, para que todo
+   se cargue de una sola pasada y no de a pedacitos. *@
 <script>
 (function () {
-    var s = document.getElementById('selSalida'), p = document.getElementById('inPrecio');
-    if (!s || !p) return;
-    var tocado = false;
-    p.addEventListener('input', function () { tocado = true; });
-    function poner() {
-        if (tocado) return;
-        p.value = s.options[s.selectedIndex].getAttribute('data-precio') || '';
+    var sel = document.getElementById('selSalida'),
+        tit = document.getElementById('inTitular'),
+        pax = document.getElementById('inPax'),
+        pre = document.getElementById('inPrecio'),
+        sen = document.getElementById('inSena'),
+        cuerpo = document.getElementById('cuerpoPax'),
+        vTot = document.getElementById('verTotal'),
+        vSal = document.getElementById('verSaldo');
+    if (!sel || !cuerpo) return;
+
+    var precioTocado = false;
+    pre.addEventListener('input', function () { precioTocado = true; cuentas(); });
+
+    function plata(n) {
+        if (!isFinite(n)) n = 0;
+        return '$ ' + Math.round(n).toLocaleString('es-AR');
     }
-    s.addEventListener('change', poner); poner();
+
+    function cuentas() {
+        var n = Math.max(1, parseInt(pax.value || '1', 10));
+        var p = parseFloat(pre.value || '0') || 0;
+        var s = parseFloat(sen.value || '0') || 0;
+        var total = n * p;
+        vTot.textContent = plata(total);
+        vSal.textContent = plata(Math.max(0, total - s));
+    }
+
+    function precioDeLaSalida() {
+        if (precioTocado) return;
+        pre.value = sel.options[sel.selectedIndex].getAttribute('data-precio') || '';
+        cuentas();
+    }
+
+    function fila(i) {
+        var tr = document.createElement('tr');
+        tr.innerHTML =
+            '<td class="num">' + i + '</td>' +
+            '<td><input type="text" name="pnombre" style="width:100%"></td>' +
+            '<td><input type="text" name="pdni" style="width:100%"></td>' +
+            '<td><input type="date" name="pnac" style="width:100%"></td>';
+        return tr;
+    }
+
+    function armar() {
+        var n = Math.max(1, Math.min(40, parseInt(pax.value || '1', 10)));
+        while (cuerpo.children.length < n) cuerpo.appendChild(fila(cuerpo.children.length + 1));
+        while (cuerpo.children.length > n) cuerpo.removeChild(cuerpo.lastElementChild);
+        for (var i = 0; i < cuerpo.children.length; i++)
+            cuerpo.children[i].firstElementChild.textContent = (i + 1);
+        ponerTitular();
+        cuentas();
+    }
+
+    // La primera fila es el titular: se copia sola mientras nadie la haya tocado
+    var titularTocado = false;
+    function ponerTitular() {
+        var primera = cuerpo.firstElementChild;
+        if (!primera) return;
+        var campo = primera.querySelector('input[name="pnombre"]');
+        campo.addEventListener('input', function () { titularTocado = true; });
+        if (!titularTocado) campo.value = tit.value;
+    }
+
+    sel.addEventListener('change', precioDeLaSalida);
+    tit.addEventListener('input', ponerTitular);
+    pax.addEventListener('input', armar);
+    pax.addEventListener('change', armar);
+    sen.addEventListener('input', cuentas);
+
+    armar();
+    precioDeLaSalida();
 })();
 </script>
 }
@@ -165,7 +276,7 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
             var completos = Model.CompletosDe(r.Id);
             var faltanDatos = r.Pax - completos;
 
-            <details class="trav-grupo">
+            <details class="trav-grupo" id="ficha@(r.Id)" open="@(Model.Abrir == r.Id)">
                 <summary>
                     <b>@r.Titular</b>
                     <span class="trav-pill @(r.Quien == Socio.Canuto ? "pill-c" : "pill-w")">@r.Quien</span>
@@ -203,6 +314,7 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
                     {
                         <form method="post" asp-page-handler="Pasajeros">
                             <input type="hidden" name="fid" value="@Model.Fid">
+                            <input type="hidden" name="abrir" value="@Model.Abrir">
                             <div class="table-wrap">
                                 <table class="trav-tabla">
                                     <thead>
@@ -270,6 +382,7 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
                     {
                         <form method="post" asp-page-handler="SumarPasajero" style="margin-top:14px">
                             <input type="hidden" name="fid" value="@Model.Fid">
+                            <input type="hidden" name="abrir" value="@Model.Abrir">
                             <input type="hidden" name="id" value="@r.Id">
                             <div class="trav-filtros">
                                 <div class="f" style="min-width:230px"><label>Sumar un pasajero</label>
@@ -308,6 +421,7 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
                             {
                                 <form method="post" asp-page-handler="BorrarPago" style="display:inline">
                                     <input type="hidden" name="fid" value="@Model.Fid">
+                            <input type="hidden" name="abrir" value="@Model.Abrir">
                                     <input type="hidden" name="id" value="@pg.Id">
                                     <button class="btn-x" type="submit">✕</button>
                                 </form>
@@ -318,6 +432,7 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
                     {
                         <form method="post" asp-page-handler="Cobrar" style="margin-top:10px">
                             <input type="hidden" name="fid" value="@Model.Fid">
+                            <input type="hidden" name="abrir" value="@Model.Abrir">
                             <input type="hidden" name="reservaId" value="@r.Id">
                             <div class="trav-filtros">
                                 <div class="f" style="width:110px"><label>Qué es</label>
@@ -348,6 +463,7 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
                         <h3 style="margin-top:22px">Los datos del grupo</h3>
                         <form method="post" asp-page-handler="Grupo">
                             <input type="hidden" name="fid" value="@Model.Fid">
+                            <input type="hidden" name="abrir" value="@Model.Abrir">
                             <input type="hidden" name="id" value="@r.Id">
                             <div class="trav-filtros">
                                 <div class="f" style="min-width:210px"><label>Titular</label>
@@ -382,6 +498,7 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
                             <form method="post" asp-page-handler="BorrarReserva" style="display:inline"
                                   onsubmit="return confirm('¿Borrar esta reserva, sus pasajeros y sus cobros?')">
                                 <input type="hidden" name="fid" value="@Model.Fid">
+                            <input type="hidden" name="abrir" value="@Model.Abrir">
                                 <input type="hidden" name="id" value="@r.Id">
                                 <button class="btn btn-ghost" type="submit">Borrar la reserva</button>
                             </form>
@@ -396,4 +513,15 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
             </details>
         }
     </div>
+}
+
+@if (Model.Abrir > 0)
+{
+    @* La ficha que se acaba de cargar queda a la vista, sin tener que buscarla *@
+    <script>
+    (function () {
+        var f = document.getElementById('ficha@(Model.Abrir)');
+        if (f) f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    })();
+    </script>
 }

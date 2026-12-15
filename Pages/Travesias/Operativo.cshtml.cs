@@ -72,7 +72,8 @@ public class OperativoModel : TravBase
     // Las listas llegan emparejadas por posición: cada fila aporta exactamente un
     // valor a cada lista. Los tildes van por un campo oculto que siempre manda
     // valor (un checkbox sin marcar no manda nada y correría todo un lugar).
-    public async Task<IActionResult> OnPostGuardar(int fid, int guias, List<int> gid, List<decimal> precio,
+    public async Task<IActionResult> OnPostGuardar(int fid, int guias, string? guiasManual,
+        List<int> gid, List<decimal> precio,
         List<int> cuantos, List<int> dias, List<int> liberados,
         List<string> paga, List<string> fuera, List<decimal> sena, List<decimal> saldo,
         List<string> fsena, List<string> fsaldo, List<string> pagado, List<string> nota)
@@ -88,9 +89,14 @@ public class OperativoModel : TravBase
             return RedirectToPage(new { fid });
         }
 
-        // Cuantos guias van en esta salida: de aca salen todas las filas "Por guía".
+        // Cuantos guias van. Por defecto lo decide la regla (uno cada 6 pasajeros);
+        // si lo ponen a mano, manda el numero que escribieron.
         var laFecha = Db.TravFechas.FirstOrDefault(x => x.Id == fid);
-        if (laFecha != null) laFecha.Guias = Math.Max(0, guias);
+        if (laFecha != null)
+        {
+            laFecha.GuiasManual = guiasManual == "1";
+            if (laFecha.GuiasManual) laFecha.Guias = Math.Max(0, guias);
+        }
 
         var enBase = Db.TravGastos.Where(g => g.FechaId == fid).ToList();
         for (var i = 0; i < n; i++)

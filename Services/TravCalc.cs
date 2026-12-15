@@ -83,13 +83,21 @@ namespace Wamani.Reservas.Services
             Paga       = Socio.Wamani
         };
 
+        // CUANTOS GUIAS VAN. Un guia cada 6 pasajeros. Con 8 personas no se suma
+        // otro guia (se va mucha plata): se le paga un poco mas al arriero para
+        // que los acompañe de cerca. Por eso el numero se puede pisar a mano.
+        public const int PaxPorGuia = 6;
+
+        public static int GuiasSugeridos(int pax)
+            => pax <= 0 ? 1 : (int)Math.Ceiling(pax / (double)PaxPorGuia);
+
         // ---------- UNA SALIDA ----------
 
         // Todo lo que hay que saber de una salida, en un solo objeto.
         public class Rendicion
         {
             public int Pax { get; set; }
-            public int Guias { get; set; } = 2;
+            public int Guias { get; set; } = 1;
 
             public decimal CobroWamani { get; set; }
             public decimal CobroCanuto { get; set; }
@@ -139,8 +147,9 @@ namespace Wamani.Reservas.Services
 
             r.Pax = lasReservas.Sum(x => x.Pax);
 
-            // Cuantos guias van lo dice la salida, en un solo lugar y a la vista.
-            r.Guias = Math.Max(0, fecha.Guias);
+            // Cuantos guias van: lo calcula la regla (uno cada 6) salvo que en
+            // esta salida lo hayan puesto a mano.
+            r.Guias = fecha.GuiasManual ? Math.Max(0, fecha.Guias) : GuiasSugeridos(r.Pax);
 
             // Lo vendido y lo cobrado
             foreach (var res in lasReservas)

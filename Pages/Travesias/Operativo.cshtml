@@ -160,11 +160,43 @@ else
             o ese hospedaje, y la fila baja sola. <b>Quién paga</b> dice por qué cuenta sale la plata.
             <b>Fuera del reparto</b> es lo que absorbe quien lo puso y no se divide al 50.
         </div>
+        @* Los guías salen de la cantidad de gente: uno cada 6. Con 8 personas no
+           se suma otro guía (se va mucha plata): se le paga un poco más al
+           arriero. Por eso el número se puede pisar a mano. *@
         <div class="trav-libs" style="margin:0 0 14px">
             <label style="font-weight:600">Cuántos guías van en esta salida
-                <input type="number" name="guias" value="@c.Guias" min="0" max="10"
-                       style="width:70px;margin-left:8px" disabled="@(!ed)"></label>
-            <span class="trav-hint">de acá salen todas las filas «por guía»</span>
+                <input type="number" name="guias" id="inGuias" value="@c.Guias" min="0" max="10"
+                       style="width:70px;margin-left:8px" disabled="@(!ed || !s.GuiasManual)"></label>
+            <label class="trav-hint" style="display:inline-flex;gap:5px;align-items:center;margin-left:12px">
+                <input type="hidden" name="guiasManual" id="guiasManual" value="@(s.GuiasManual ? "1" : "0")">
+                <input type="checkbox" id="chkGuias" checked="@s.GuiasManual" disabled="@(!ed)"
+                       onchange="document.getElementById('guiasManual').value=this.checked?'1':'0';
+                                 document.getElementById('inGuias').disabled=!this.checked;">
+                lo pongo yo
+            </label>
+            <div class="trav-hint" style="margin-top:6px">
+                @if (s.GuiasManual)
+                {
+                    <span>
+                        Puesto a mano. Por la regla (<b>un guía cada @Wamani.Reservas.Services.TravCalc.PaxPorGuia pasajeros</b>)
+                        con @c.Pax pasajero(s) irían
+                        <b>@Wamani.Reservas.Services.TravCalc.GuiasSugeridos(c.Pax)</b>.
+                        Destildá «lo pongo yo» para volver al automático.
+                    </span>
+                }
+                else
+                {
+                    <span>
+                        Lo calcula solo: <b>un guía cada @Wamani.Reservas.Services.TravCalc.PaxPorGuia pasajeros</b>.
+                        Con @c.Pax pasajero(s) van <b>@c.Guias</b>, y sube solo cuando se anota más gente.
+                    </span>
+                }
+            </div>
+            <div class="trav-hint" style="margin-top:4px">
+                Si quedan 7 u 8 personas, antes que sumar un guía conviene pagarle
+                un poco más al <b>arriero</b> para que los acompañe de cerca: un guía
+                más se lleva mucho más que ese plus.
+            </div>
         </div>
         <div class="table-wrap">
             <table class="trav-tabla">

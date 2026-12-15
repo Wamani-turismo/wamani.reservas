@@ -59,6 +59,8 @@
                              color:var(--muted); font-weight:700 }
     .trav-filtros .f input, .trav-filtros .f select { padding:8px 10px; border:1px solid var(--line);
                              border-radius:10px; font-family:inherit; font-size:.88rem; background:#fff }
+    /* El campo de archivo viene de otra altura y desalineaba toda la fila */
+    .trav-filtros .f input[type=file] { padding:7px 10px; font-size:.78rem; line-height:1.5 }
     .trav-neg { color:var(--warn) }
     @@media (max-width:1100px) { .trav-cards { grid-template-columns:repeat(2,1fr) } }
     @@media (max-width:620px)  { .trav-cards { grid-template-columns:1fr } }

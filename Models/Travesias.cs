@@ -99,11 +99,11 @@ namespace Wamani.Reservas.Models
         [Display(Name = "Minimo para salir")]
         public int Minimo { get; set; } = 4;
 
-        // Cuantos guias van. De aca salen las filas "Por guia": si van dos, cada
-        // comida y cada noche de guia se paga por dos, salvo las que liberen.
+        // Guias de referencia para el simulador de costos. En cada salida real
+        // manda la regla de uno cada 6 pasajeros (ver TravCalc.GuiasSugeridos).
         [Range(0, 10)]
         [Display(Name = "Cuantos guias van")]
-        public int Guias { get; set; } = 2;
+        public int Guias { get; set; } = 1;
 
         [Display(Name = "Orden")]
         public int Orden { get; set; }
@@ -186,11 +186,16 @@ namespace Wamani.Reservas.Models
         [Display(Name = "Cupos")]
         public int Cupos { get; set; } = 20;
 
-        // Cuantos guias van en esta salida. Arranca con el de la travesia y se
-        // puede cambiar: una salida chica puede ir con uno solo.
+        // CUANTOS GUIAS VAN EN ESTA SALIDA.
+        // Por defecto no se carga: lo calcula la regla de uno cada 6 pasajeros
+        // (TravCalc.GuiasSugeridos). Si en esta salida se decide otra cosa, se
+        // tilda GuiasManual y manda este numero.
         [Range(0, 10)]
         [Display(Name = "Cuantos guias van")]
-        public int Guias { get; set; } = 2;
+        public int Guias { get; set; } = 1;
+
+        [Display(Name = "Los guias los pongo yo")]
+        public bool GuiasManual { get; set; }
 
         // Abierta   = se carga y se mueve con libertad.
         // Cerrada   = la cuenta quedo congelada (ver los campos Rend*) y la

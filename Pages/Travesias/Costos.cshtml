@@ -53,7 +53,7 @@ else
     <div class="trav-card">
         <div class="lab">Costo con @Model.Simular personas</div>
         <div class="val">@TravBase.Money(Model.CostoTotal)</div>
-        <div class="sub">@Model.Guias guías incluidos</div>
+        <div class="sub">@Model.Guias guía(s) · uno cada @Wamani.Reservas.Services.TravCalc.PaxPorGuia pasajeros</div>
     </div>
     <div class="trav-card">
         <div class="lab">Costo por persona</div>
@@ -116,8 +116,7 @@ else
                 <input type="number" name="cupos" value="@Model.Actual.Cupos" min="1"></div>
             <div class="f" style="width:110px"><label>Mínimo</label>
                 <input type="number" name="minimo" value="@Model.Actual.Minimo" min="1"></div>
-            <div class="f" style="width:130px"><label>Cuántos guías van</label>
-                <input type="number" name="guias" value="@Model.Actual.Guias" min="0" max="10"></div>
+            <input type="hidden" name="guias" value="@Model.Actual.Guias">
             <button class="btn btn-accent" type="submit">Guardar</button>
         </div>
     </form>
@@ -222,7 +221,7 @@ else
             </tbody>
             <tfoot>
                 <tr>
-                    <td colspan="7" style="text-align:right;font-weight:700">Costo con @Model.Simular personas y @Model.Guias guías</td>
+                    <td colspan="7" style="text-align:right;font-weight:700">Costo con @Model.Simular personas y @Model.Guias guía(s)</td>
                     <td class="num" style="font-weight:700">@TravBase.Money(Model.CostoTotal)</td>
                 </tr>
             </tfoot>

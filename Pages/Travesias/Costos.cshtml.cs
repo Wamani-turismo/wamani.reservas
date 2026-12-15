@@ -23,7 +23,7 @@ public class CostosModel : TravBase
 
     public TravTravesia Actual { get; set; } = new();
     public List<TravCosto> Filas { get; set; } = new();
-    public int Guias { get; set; } = 2;
+    public int Guias { get; set; } = 1;
 
     public void OnGet()
     {
@@ -32,8 +32,9 @@ public class CostosModel : TravBase
         if (Id <= 0 || !Travesias.Any(t => t.Id == Id)) Id = Travesias[0].Id;
         Actual = Trav(Id);
         Filas = Costos.Where(c => c.TravesiaId == Id).OrderBy(c => c.Orden).ThenBy(c => c.Id).ToList();
-        Guias = Math.Max(0, Actual.Guias);
         if (Simular <= 0) Simular = Math.Max(1, Actual.Minimo);
+        // Los guias no se cargan a mano: salen de la gente, uno cada 6.
+        Guias = TravCalc.GuiasSugeridos(Simular);
     }
 
     public decimal TotalFila(TravCosto c) => TravCalc.Total(c, Simular, Guias);
@@ -47,7 +48,7 @@ public class CostosModel : TravBase
     {
         if (Actual.Precio <= 0) return 0;
         for (var n = 1; n <= 60; n++)
-            if (n * Actual.Precio - Filas.Sum(c => TravCalc.Total(c, n, Guias)) >= 0) return n;
+            if (n * Actual.Precio - Filas.Sum(c => TravCalc.Total(c, n, TravCalc.GuiasSugeridos(n))) >= 0) return n;
         return 0;
     }
 

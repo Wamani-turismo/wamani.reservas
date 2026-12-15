@@ -221,15 +221,30 @@ else
                     var g = Model.Filas[i];
                     var total = Model.TotalFila(g);
                     var pag = Model.PagadoFila(g);
-                    var cls = total > 0 && pag >= total ? "listo" : (pag > 0 ? "media" : "");
+                    // Los mismos nombres y los mismos colores que el operativo de
+                    // Wamani: filete verde si esta pagado del todo, coral a medias.
+                    var cls = total > 0 && pag >= total ? "fila-pagada" : (pag > 0 ? "fila-a-medias" : "");
 
                     if (g.Grupo != grupoActual)
                     {
                         grupoActual = g.Grupo;
-                        <tr class="gru"><td colspan="10">@g.Grupo</td></tr>
+                        <tr class="gru">
+                            @* Repite los titulos en cada grupo: bajando veinte filas
+                               uno ya no se acuerda de que columna es cual. *@
+                            <td>@g.Grupo</td>
+                            <td class="num">Cantidad</td>
+                            <td class="num">Días</td>
+                            <td class="num">Liberados</td>
+                            <td class="num">Total</td>
+                            <td>Quién paga</td>
+                            <td class="num">Seña</td>
+                            <td class="num">Saldo</td>
+                            <td>Pagado</td>
+                            <td class="trav-acc">Comprobante</td>
+                        </tr>
                     }
 
-                    <tr class="@cls trav-fila">
+                    <tr class="@cls trav-fila" data-total="@TravBase.Num(total)">
                         <td>
                             <input type="hidden" name="gid" value="@g.Id">
                             <input type="hidden" name="nota" value="@g.Nota">
@@ -354,6 +369,31 @@ else
             <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
                 <button class="btn btn-accent" type="submit">Guardar el operativo</button>
             </div>
+            @* La fila se pinta mientras se escribe, sin esperar a guardar: igual
+               que el operativo de las excursiones. *@
+            <script>
+            (function () {
+                function plata(x) { var n = parseFloat(x); return isNaN(n) ? 0 : n; }
+                function pintar(tr) {
+                    if (!tr) return;
+                    var total = plata(tr.getAttribute('data-total'));
+                    var sena  = plata((tr.querySelector('input[name=sena]')  || {}).value);
+                    var saldo = plata((tr.querySelector('input[name=saldo]') || {}).value);
+                    var tilde = tr.querySelector('td input[type=checkbox][onchange*=pagado], input[name=pagado]');
+                    var listo = tr.querySelector('input[name=pagado]');
+                    var tildado = listo && listo.value === '1';
+                    var cargado = sena + saldo;
+                    var todo = cargado > 0 ? (total > 0 && cargado >= total) : tildado;
+                    tr.classList.toggle('fila-pagada', !!todo);
+                    tr.classList.toggle('fila-a-medias', cargado > 0 && !todo);
+                }
+                var filas = document.querySelectorAll('.trav-tabla tr.trav-fila');
+                filas.forEach(function (tr) {
+                    tr.addEventListener('input', function () { pintar(tr); });
+                    tr.addEventListener('change', function () { setTimeout(function () { pintar(tr); }, 0); });
+                });
+            })();
+            </script>
         }
     </div>
     </form>

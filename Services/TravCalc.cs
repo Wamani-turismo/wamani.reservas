@@ -70,6 +70,7 @@ namespace Wamani.Reservas.Services
         public static TravGasto DesdePlantilla(TravCosto c, int fechaId) => new TravGasto
         {
             FechaId    = fechaId,
+            CostoId    = c.Id,
             Nombre     = c.Nombre,
             Grupo      = c.Grupo,
             Base       = c.Base,

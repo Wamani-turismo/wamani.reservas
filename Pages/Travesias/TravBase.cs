@@ -115,6 +115,46 @@ public abstract class TravBase : PageModel
         return Db.TravGastos.Where(g => g.FechaId == fechaId).OrderBy(g => g.Orden).ToList();
     }
 
+    // PASAR LOS COSTOS NUEVOS A UNA SALIDA YA ABIERTA.
+    //
+    // Agrega las filas que se cargaron despues y corrige el nombre, el grupo y la
+    // base de las que se renombraron. NO toca precios ni plata: los costos de una
+    // salida quedan congelados el dia que se abre (lo mismo que en las excursiones).
+    // Devuelve: cuantas agrego y a cuantas les corrigio el nombre.
+    protected (int nuevas, int renombradas) PasarPlantilla(int fechaId)
+    {
+        var fecha = Db.TravFechas.FirstOrDefault(f => f.Id == fechaId);
+        if (fecha == null) return (0, 0);
+
+        var plantilla = Db.TravCostos.Where(c => c.TravesiaId == fecha.TravesiaId)
+                                     .OrderBy(c => c.Orden).ToList();
+        var gastos = Db.TravGastos.Where(g => g.FechaId == fechaId).ToList();
+        if (plantilla.Count == 0 || gastos.Count == 0) return (0, 0);
+
+        int nuevas = 0, renombradas = 0;
+        foreach (var c in plantilla)
+        {
+            // Primero por id; si la fila es de antes de que existiera el id, por nombre.
+            var fila = gastos.FirstOrDefault(g => g.CostoId == c.Id)
+                    ?? gastos.FirstOrDefault(g => g.CostoId == 0 && g.Nombre == c.Nombre);
+
+            if (fila == null)
+            {
+                Db.TravGastos.Add(TravCalc.DesdePlantilla(c, fechaId));
+                nuevas++;
+                continue;
+            }
+
+            fila.CostoId = c.Id;
+            if (fila.Nombre != c.Nombre) { fila.Nombre = c.Nombre; renombradas++; }
+            fila.Grupo = c.Grupo;
+            fila.Base  = c.Base;
+            fila.Orden = c.Orden;
+        }
+        Db.SaveChanges();
+        return (nuevas, renombradas);
+    }
+
     // La plata, siempre escrita igual en las nueve pantallas.
     public static string Money(decimal m)
     {

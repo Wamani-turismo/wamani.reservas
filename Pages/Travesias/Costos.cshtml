@@ -233,4 +233,26 @@ else
     }
 </div>
 </form>
+
+@* Los costos de una salida se congelan el dia que se abre el operativo. Si se
+   agrega o se renombra un costo DESPUES, esto lo pasa a las salidas abiertas
+   sin tocar ni un precio ni un peso de lo ya cargado. *@
+@if (Model.PuedeEditar && Model.SalidasAbiertas > 0)
+{
+    <div class="card">
+        <h2>Pasar estos costos a las salidas ya abiertas</h2>
+        <p class="trav-hint" style="margin:0 0 12px">
+            Esta travesía tiene <b>@Model.SalidasAbiertas salida(s) abierta(s)</b>, y cada una
+            se quedó con los costos que había el día que se abrió su operativo.
+            Esto les <b>agrega los costos nuevos</b> y les <b>corrige el nombre</b> a los que
+            se renombraron. <b>No toca ningún precio</b> ni la plata ya cargada: lo que cada
+            salida tiene cargado sigue como está.
+        </p>
+        <form method="post" asp-page-handler="Pasar"
+              onsubmit="return confirm('¿Pasar los costos nuevos a las @Model.SalidasAbiertas salida(s) abierta(s)?')">
+            <input type="hidden" name="id" value="@Model.Actual.Id">
+            <button class="btn btn-ghost" type="submit">📋 Pasarlos a las @Model.SalidasAbiertas salidas abiertas</button>
+        </form>
+    </div>
+}
 }

@@ -24,10 +24,16 @@
                      border-bottom:1px solid var(--line); font-weight:700 }
     .trav-tabla td { padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top }
     .trav-tabla td.num, .trav-tabla th.num { text-align:right; font-variant-numeric:tabular-nums }
+    .trav-tabla tr.gru td:not(:first-child) { font-weight:600; opacity:.62; text-transform:uppercase;
+                                              letter-spacing:.04em; font-size:.66rem }
     .trav-tabla tr.gru td { background:var(--dorado-soft); font-weight:700; font-size:.74rem;
                             text-transform:uppercase; letter-spacing:.05em; color:var(--verde-oscuro) }
-    .trav-tabla tr.listo td { background:var(--ok-soft) }
-    .trav-tabla tr.media td { background:var(--info-soft) }
+    /* Igual que en el operativo de las excursiones: filete verde si esta pagado
+       del todo, coral si esta pagado a medias. */
+    .trav-tabla tr.fila-pagada td { background:var(--ok-soft) }
+    .trav-tabla tr.fila-pagada td:first-child { box-shadow:inset 4px 0 0 var(--ok) }
+    .trav-tabla tr.fila-a-medias td { background:var(--warn-soft) }
+    .trav-tabla tr.fila-a-medias td:first-child { box-shadow:inset 4px 0 0 var(--warn) }
     .trav-tabla input[type=number], .trav-tabla input[type=text], .trav-tabla input[type=date],
     .trav-tabla select { width:100%; padding:5px 7px; border:1px solid var(--line);
                          border-radius:8px; font-size:.84rem; font-family:inherit; background:#fff }

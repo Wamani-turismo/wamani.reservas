@@ -356,6 +356,10 @@ namespace Wamani.Reservas.Models
         [MaxLength(40)] public string Grupo { get; set; } = "Gastos";
         [MaxLength(30)] public string Base { get; set; } = BaseCosto.Pax;
 
+        // DE QUE FILA DE LA PLANTILLA SALIO. Se guarda el id, no el nombre: asi
+        // renombrar un costo le cambia el nombre a la fila en vez de crear otra.
+        public int CostoId { get; set; }
+
         [Display(Name = "Precio")]  public decimal Precio { get; set; }
         [Display(Name = "Cuantos")] public int Cuantos { get; set; } = 1;
         [Display(Name = "Dias")]    public int Dias { get; set; } = 1;

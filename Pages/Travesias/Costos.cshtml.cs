@@ -37,6 +37,9 @@ public class CostosModel : TravBase
         Guias = TravCalc.GuiasSugeridos(Simular);
     }
 
+    // Cuantas salidas de esta travesia siguen abiertas (son las que se pueden tocar)
+    public int SalidasAbiertas => Fechas.Count(f => f.TravesiaId == Id && f.EstaAbierta);
+
     public decimal TotalFila(TravCosto c) => TravCalc.Total(c, Simular, Guias);
     public int CantFila(TravCosto c) => TravCalc.Cantidad(c, Simular, Guias);
     public decimal CostoTotal => Filas.Sum(TotalFila);
@@ -89,7 +92,30 @@ public class CostosModel : TravBase
             if (esNueva) Db.TravCostos.Add(c);
         }
         Db.SaveChanges();
-        Aviso = "Costos guardados. Las salidas que ya tienen el operativo abierto no se tocaron.";
+        Aviso = "Costos guardados. Las salidas ya abiertas no se tocaron: para pasarles los costos nuevos, usá el botón de abajo.";
+        return RedirectToPage(new { id });
+    }
+
+    // Pasa los costos nuevos (y los renombrados) a las salidas ya abiertas.
+    public IActionResult OnPostPasar(int id)
+    {
+        if (!PuedeEditar) return RedirectToPage(new { id });
+        CargarTodo();
+
+        var abiertas = Db.TravFechas.Where(f => f.TravesiaId == id && f.Estado == "Abierta")
+                                    .OrderBy(f => f.Fecha).ToList();
+        int nuevas = 0, renombradas = 0, tocadas = 0;
+        foreach (var f in abiertas)
+        {
+            var (n, r) = PasarPlantilla(f.Id);
+            nuevas += n; renombradas += r;
+            if (n > 0 || r > 0) tocadas++;
+        }
+
+        Aviso = tocadas == 0
+            ? "Las salidas abiertas ya tenían estos costos: no hubo nada que pasar."
+            : $"Listo: {nuevas} costo(s) agregado(s) y {renombradas} renombrado(s) en {tocadas} salida(s). "
+              + "No se tocó ningún precio ni la plata ya cargada.";
         return RedirectToPage(new { id });
     }
 

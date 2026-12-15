@@ -164,9 +164,15 @@ else
            se suma otro guía (se va mucha plata): se le paga un poco más al
            arriero. Por eso el número se puede pisar a mano. *@
         <div class="trav-libs" style="margin:0 0 14px">
-            <label style="font-weight:600">Cuántos guías van en esta salida
+            <span style="font-weight:600;display:inline-flex;align-items:center;gap:8px">
+                Cuántos guías van en esta salida
+                <button type="button" class="btn-cant" title="Un guía menos"
+                        onclick="moverGuias(-1)" @(ed ? "" : "disabled")>−</button>
                 <input type="number" name="guias" id="inGuias" value="@c.Guias" min="0" max="10"
-                       style="width:70px;margin-left:8px" disabled="@(!ed || !s.GuiasManual)"></label>
+                       style="width:64px;text-align:center" disabled="@(!ed || !s.GuiasManual)">
+                <button type="button" class="btn-cant" title="Un guía más"
+                        onclick="moverGuias(1)" @(ed ? "" : "disabled")>+</button>
+            </span>
             <label class="trav-hint" style="display:inline-flex;gap:5px;align-items:center;margin-left:12px">
                 <input type="hidden" name="guiasManual" id="guiasManual" value="@(s.GuiasManual ? "1" : "0")">
                 <input type="checkbox" id="chkGuias" checked="@s.GuiasManual" disabled="@(!ed)"
@@ -174,6 +180,22 @@ else
                                  document.getElementById('inGuias').disabled=!this.checked;">
                 lo pongo yo
             </label>
+            @if (ed)
+            {
+                @* Sumar un guia tiene que ser un boton, no un formulario: se aprieta,
+                   se guarda y la tabla vuelve con todas las filas «por guía» por dos. *@
+                <script>
+                function moverGuias(cuanto) {
+                    var campo = document.getElementById('inGuias');
+                    var n = Math.max(0, Math.min(10, (parseInt(campo.value, 10) || 0) + cuanto));
+                    campo.value = n;
+                    campo.disabled = false;
+                    document.getElementById('guiasManual').value = '1';
+                    document.getElementById('chkGuias').checked = true;
+                    campo.form.submit();
+                }
+                </script>
+            }
             <div class="trav-hint" style="margin-top:6px">
                 @if (s.GuiasManual)
                 {
@@ -193,6 +215,12 @@ else
                 }
             </div>
             <div class="trav-hint" style="margin-top:4px">
+                Con <b>+</b> sumás un guía y se guarda solo: todas las filas
+                <b>«por guía»</b> (sus comidas, sus noches, su sueldo) pasan a contarse
+                por @(c.Guias + 1) en vez de por @c.Guias. El guía no paga nada y no va
+                en la lista de pasajeros: es un costo nuestro, no una reserva.
+            </div>
+            <div class="trav-hint" style="margin-top:4px">
                 Si quedan 7 u 8 personas, antes que sumar un guía conviene pagarle
                 un poco más al <b>arriero</b> para que los acompañe de cerca: un guía
                 más se lleva mucho más que ese plus.
@@ -203,9 +231,9 @@ else
                 <thead>
                     <tr>
                         <th style="min-width:214px">Concepto y precio</th>
-                        <th class="num" style="width:74px">Cantidad</th>
-                        <th class="num" style="width:56px">Días</th>
-                        <th class="num" style="width:66px">Liberados</th>
+                        <th class="num" style="width:70px">Cantidad</th>
+                        <th class="num chica" style="width:66px">Días</th>
+                        <th class="num chica" style="width:66px">Liberados</th>
                         <th class="num" style="width:124px">Total</th>
                         <th style="width:156px">Quién paga</th>
                         <th class="num" style="width:120px">Seña</th>

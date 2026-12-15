@@ -60,6 +60,14 @@ public class OperativoModel : TravBase
     public string ListaDeGrupos()
         => string.Join(" · ", Anotados.Select(r => $"{r.Titular} ({r.Pax})"));
 
+    // Lo que dice al lado del precio, para que se entienda que es ese numero.
+    public string ComoSeCobra(TravGasto g) => g.Base switch
+    {
+        BaseCosto.Pax  => "por pasajero" + (g.Dias > 1 ? " por día" : ""),
+        BaseCosto.Guia => "por guía" + (g.Dias > 1 ? " por día" : ""),
+        _              => g.Dias > 1 ? "por unidad por día" : "por unidad",
+    };
+
     public decimal TotalFila(TravGasto g) => TravCalc.Total(g, Cuenta.Pax, Cuenta.Guias);
     public int CantFila(TravGasto g) => TravCalc.Cantidad(g, Cuenta.Pax, Cuenta.Guias);
     public decimal PagadoFila(TravGasto g) => TravCalc.Pagado(g, Cuenta.Pax, Cuenta.Guias);

@@ -202,18 +202,16 @@ else
             <table class="trav-tabla">
                 <thead>
                     <tr>
-                        <th style="min-width:190px">Concepto</th>
-                        <th class="num" style="width:120px">Precio</th>
-                        <th class="num" style="width:110px">Cantidad</th>
-                        <th class="num" style="width:76px">Días</th>
-                        <th style="width:130px">Guías liberados</th>
-                        <th class="num" style="width:120px">Total</th>
-                        <th style="width:130px">Quién paga</th>
-                        <th class="num" style="width:118px">Seña</th>
-                        <th class="num" style="width:118px">Saldo</th>
-                        <th style="width:60px">Pagado</th>
-                        <th style="width:150px">Comprobante</th>
-                        <th class="trav-acc" style="width:70px"></th>
+                        <th style="min-width:214px">Concepto y precio</th>
+                        <th class="num" style="width:74px">Cantidad</th>
+                        <th class="num" style="width:56px">Días</th>
+                        <th class="num" style="width:66px">Liberados</th>
+                        <th class="num" style="width:124px">Total</th>
+                        <th style="width:156px">Quién paga</th>
+                        <th class="num" style="width:120px">Seña</th>
+                        <th class="num" style="width:120px">Saldo</th>
+                        <th style="width:52px">Pagado</th>
+                        <th class="trav-acc" style="width:176px">Comprobante</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -228,7 +226,7 @@ else
                     if (g.Grupo != grupoActual)
                     {
                         grupoActual = g.Grupo;
-                        <tr class="gru"><td colspan="12">@g.Grupo</td></tr>
+                        <tr class="gru"><td colspan="10">@g.Grupo</td></tr>
                     }
 
                     <tr class="@cls trav-fila">
@@ -237,9 +235,15 @@ else
                             <input type="hidden" name="nota" value="@g.Nota">
                             <b>@g.Nombre</b>
                             @if (!string.IsNullOrEmpty(g.Nota)) { <div class="trav-hint">@g.Nota</div> }
-                            <div class="trav-hint">@g.Base</div>
+                            @* El precio va acá abajo, que es donde hay lugar para verlo
+                               entero, y deja la barra mas corta. *@
+                            <div class="trav-precio">
+                                <span>$</span>
+                                <input type="number" name="precio" value="@TravBase.Num(g.Precio)"
+                                       step="500" disabled="@(!ed)">
+                                <span class="trav-hint">@Model.ComoSeCobra(g)</span>
+                            </div>
                         </td>
-                        <td class="num"><input type="number" name="precio" value="@TravBase.Num(g.Precio)" step="500" disabled="@(!ed)"></td>
                         <td class="num">
                             @if (g.Base == BaseCosto.Fijo)
                             {
@@ -264,15 +268,13 @@ else
                                 <span class="trav-hint">—</span>
                             }
                         </td>
-                        <td>
+                        <td class="num">
                             @if (g.Base == BaseCosto.Guia && c.Guias > 0)
                             {
-                                <select name="liberados" disabled="@(!ed)">
-                                @for (var k = 0; k <= c.Guias; k++)
-                                {
-                                    <option value="@k" selected="@(g.Liberados == k)">@(k == 0 ? "ninguno" : k == 1 ? "1 guía" : k + " guías")</option>
-                                }
-                                </select>
+                                @* Con flechitas: 0, 1, 2... y de paso ocupa la mitad. *@
+                                <input type="number" name="liberados" value="@g.Liberados"
+                                       min="0" max="9" step="1" disabled="@(!ed)"
+                                       title="Cuántos guías no pagan esto">
                                 @if (g.Liberados > 0) { <div class="trav-hint ok">−@TravBase.Money(g.Liberados * g.Precio * Math.Max(1, g.Dias))</div> }
                             }
                             else
@@ -307,32 +309,32 @@ else
                             <input type="checkbox" checked="@g.Pagado" disabled="@(!ed)"
                                    onchange="this.previousElementSibling.value=this.checked?'1':'0'">
                         </td>
-                        <td>
-                            @* El comprobante del pago, igual que en el operativo de Wamani:
-                               se suben uno o varios y quedan colgados de esta fila. *@
+                        <td class="trav-acc">
+                            @* El comprobante del pago, igual que en el operativo de Wamani.
+                               La nota y el tachito van ABAJO, asi entra «Elegir archivo». *@
                             @if (ed)
                             {
                                 <input type="file" name="comp_@g.Id" accept="image/*,.pdf" multiple class="in-comp">
                             }
                             <partial name="_Adjuntos" model="@(g.Comprobante ?? "")" />
-                        </td>
-                        <td class="trav-acc">
                             @if (ed)
                             {
-                                <button type="button" class="btn-mini btn-mini-ghost btn-nota @(string.IsNullOrEmpty(g.Nota) ? "" : "con-nota")"
-                                        title="@(string.IsNullOrEmpty(g.Nota) ? "Escribir una nota sobre este gasto" : g.Nota)"
-                                        onclick="abrirNota(this)">📋</button>
-                                <button class="btn-mini btn-mini-danger" type="submit" title="Borrar esta fila"
-                                        formaction="?handler=BorrarGasto&amp;fid=@Model.Fid&amp;id=@g.Id"
-                                        formnovalidate
-                                        onclick="return confirm('¿Borrar la fila de @g.Nombre? Sale del operativo de esta salida.')">🗑</button>
+                                <div class="trav-acc-botones">
+                                    <button type="button" class="btn-mini btn-mini-ghost btn-nota @(string.IsNullOrEmpty(g.Nota) ? "" : "con-nota")"
+                                            title="@(string.IsNullOrEmpty(g.Nota) ? "Escribir una nota sobre este gasto" : g.Nota)"
+                                            onclick="abrirNota(this)">📋</button>
+                                    <button class="btn-mini btn-mini-danger" type="submit" title="Borrar esta fila"
+                                            formaction="?handler=BorrarGasto&amp;fid=@Model.Fid&amp;id=@g.Id"
+                                            formnovalidate
+                                            onclick="return confirm('¿Borrar la fila de @g.Nombre? Sale del operativo de esta salida.')">🗑</button>
+                                </div>
                             }
                         </td>
                     </tr>
                 }
                 @if (Model.Filas.Count == 0)
                 {
-                    <tr><td colspan="12" class="trav-vacio">
+                    <tr><td colspan="10" class="trav-vacio">
                         Esta travesía todavía no tiene costos cargados.
                         <a asp-page="/Travesias/Costos" asp-route-id="@Model.Travesia.Id">Cargalos acá</a>.
                     </td></tr>
@@ -340,9 +342,9 @@ else
                 </tbody>
                 <tfoot>
                     <tr>
-                        <td colspan="5" style="text-align:right;font-weight:700">Total cargado</td>
+                        <td colspan="4" style="text-align:right;font-weight:700">Total cargado</td>
                         <td class="num" style="font-weight:700">@TravBase.Money(c.Cargado)</td>
-                        <td colspan="6"></td>
+                        <td colspan="5"></td>
                     </tr>
                 </tfoot>
             </table>

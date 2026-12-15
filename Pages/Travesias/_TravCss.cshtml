@@ -84,7 +84,17 @@
 
     /* El campo de subir el comprobante viene gigante de fabrica y corria la
        columna del tachito fuera de la pantalla. Aca va compacto. */
-    .trav-tabla .in-comp { width:112px; font-size:.72rem }
+    .trav-tabla .in-comp { width:160px; font-size:.72rem }
+    /* El precio vive abajo del nombre del gasto: ahi se ve entero */
+    .trav-precio { display:flex; align-items:center; gap:4px; margin-top:4px }
+    .trav-precio > span:first-child { color:var(--muted); font-weight:700 }
+    .trav-precio input { width:106px; text-align:right }
+    /* La nota y el tachito, abajo del comprobante */
+    .trav-acc-botones { display:flex; gap:6px; margin-top:6px }
+    /* Las fechas venian anchisimas y le comian el lugar a «quién paga» */
+    .trav-tabla input[type=date] { width:116px; font-size:.78rem; padding:5px 6px }
+    .trav-tabla td.num input[type=number] { width:100% }
+    .trav-tabla select[name=paga] { width:100%; min-width:108px }
 
     /* La columna del tachito y la nota queda pegada a la derecha: por ancha que
        sea la tabla, los botones siempre estan a la vista. */

@@ -47,6 +47,62 @@ namespace Wamani.Reservas.Models
     // La cuenta es siempre cantidad x precio x dias, y los dias casi siempre son 1:
     // cada comida y cada noche es su propia fila. Los dias son para lo que se paga
     // por jornada: el sueldo del guia, el arriero, las mulas.
+    // LOS GRUPOS SON LOS DIAS DE LA TRAVESIA.
+    //
+    // Antes se agrupaba por rubro (comidas, traslados, hospedajes). Lautaro lo
+    // quiere por dia: el dia 1 es el traslado de Humahuaca a Iruya + la cena de
+    // bienvenida + la noche en Iruya, todo junto, que es como se opera. Abajo de
+    // todos los dias van los gastos del guia, y al final los seguros.
+    public static class GrupoDia
+    {
+        public const string Guia    = "Gastos del guía";
+        public const string Seguros = "Seguros";
+        public const string SinDia  = "Sin día asignado";
+
+        public static string Dia(int n) => $"Día {n}";
+
+        // La lista que se ofrece para una travesia de tantos dias.
+        public static string[] Para(int dias)
+        {
+            var l = new System.Collections.Generic.List<string>();
+            for (var i = 1; i <= Math.Max(1, dias); i++) l.Add(Dia(i));
+            l.Add(Guia); l.Add(Seguros); l.Add(SinDia);
+            return l.ToArray();
+        }
+
+        // En que orden se muestran: primero los dias, despues lo que no es de un
+        // dia, despues el guia y al final los seguros.
+        public static int Rango(string? grupo)
+        {
+            var g = (grupo ?? "").Trim();
+            var m = System.Text.RegularExpressions.Regex.Match(g, @"^D[ií]a\s+(\d+)");
+            if (m.Success && int.TryParse(m.Groups[1].Value, out var n)) return n;
+            if (g == Guia)    return 90;
+            if (g == Seguros) return 95;
+            return 80;
+        }
+
+        // Pasa un grupo viejo (Comidas, Traslados...) al nuevo. El dia sale del
+        // nombre, que ya viene escrito "Día 2 · Almuerzo en marcha".
+        public static string Modernizar(string? grupo, string? nombre, string? bas)
+        {
+            var g = (grupo ?? "").Trim();
+            // Si ya es un grupo nuevo, se deja como esta.
+            if (Rango(g) != 80 || g == SinDia) return g;
+
+            var n = (nombre ?? "").Trim();
+            var m = System.Text.RegularExpressions.Regex.Match(n, @"^D[ií]a\s+(\d+)");
+            if (m.Success) return Dia(int.Parse(m.Groups[1].Value));
+
+            var bajo = n.ToLowerInvariant();
+            if (bajo.Contains("seguro"))
+                return bas == BaseCosto.Guia ? Guia : Seguros;
+            if (bajo.Contains("sueldo de los gu")) return Guia;
+
+            return SinDia;
+        }
+    }
+
     public static class BaseCosto
     {
         public const string Pax   = "Por pasajero";

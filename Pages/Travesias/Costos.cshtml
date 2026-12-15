@@ -4,7 +4,7 @@
 @{
     ViewData["Title"] = "Costos de la travesía";
     var empatar = Model.ParaEmpatar();
-    var grupos = new[] { "Comidas", "Hospedajes", "Traslados", "Equipo", "Gastos", "Otros" };
+    var grupos = GrupoDia.Para(Model.Actual.Dias);
 }
 <partial name="_TravCss" />
 
@@ -43,17 +43,33 @@ else
             <input type="number" name="simular" value="@Model.Simular" min="1" max="60"
                    onchange="this.form.submit()">
         </div>
+        <div class="f" style="width:150px">
+            <label>…y cuántos guías</label>
+            <input type="number" name="guias" value="@Model.Guias" min="0" max="10"
+                   onchange="this.form.submit()">
+        </div>
         <div class="trav-hint" style="padding-bottom:10px">
-            Cambiá el número y mirá cómo se mueven el costo, el costo por persona y la ganancia.
+            Cambiá los números y mirá cómo se mueven el costo, el costo por persona
+            y la ganancia. Los guías los ponés vos: la regla de uno cada
+            @Wamani.Reservas.Services.TravCalc.PaxPorGuia es sólo con lo que arranca.
         </div>
     </div>
 </form>
+
+@if (Model.SinDia > 0)
+{
+    <div class="aviso-warn">
+        Hay <b>@Model.SinDia fila(s)</b> sin día asignado (al final de la lista, en
+        <b>«Sin día asignado»</b>). Elegiles el día en la columna <b>Día</b> y guardá:
+        así el operativo se lee día por día, como se opera.
+    </div>
+}
 
 <div class="trav-cards">
     <div class="trav-card">
         <div class="lab">Costo con @Model.Simular personas</div>
         <div class="val">@TravBase.Money(Model.CostoTotal)</div>
-        <div class="sub">@Model.Guias guía(s) · uno cada @Wamani.Reservas.Services.TravCalc.PaxPorGuia pasajeros</div>
+        <div class="sub">con @Model.Guias guía(s)</div>
     </div>
     <div class="trav-card">
         <div class="lab">Costo por persona</div>
@@ -141,7 +157,7 @@ else
         <table class="trav-tabla">
             <thead>
                 <tr>
-                    <th style="min-width:230px">Concepto</th><th style="width:130px">Grupo</th>
+                    <th style="min-width:230px">Concepto</th><th style="width:140px">Día</th>
                     <th style="width:180px">Para quién es</th>
                     <th class="num" style="width:130px">Precio</th>
                     <th class="num" style="width:100px">Cuántos</th>

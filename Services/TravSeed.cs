@@ -16,6 +16,7 @@ namespace Wamani.Reservas.Services
         public static void Sembrar(AppDbContext db)
         {
             Modernizar(db);
+            PasarAGrupoPorDia(db);
             LimpiarAvisos(db);
             if (db.TravTravesias.Any()) return;
 
@@ -33,7 +34,10 @@ namespace Wamani.Reservas.Services
                       int cuantos = 1, int dias = 1, string? nota = null)
                 => db.TravCostos.Add(new TravCosto
                 {
-                    TravesiaId = tid, Nombre = nombre, Grupo = grupo, Base = bas,
+                    TravesiaId = tid, Nombre = nombre, Base = bas,
+                    // El rubro que se escribe aca abajo es solo para leer el seed:
+                    // lo que se guarda es el DIA, que sale del nombre.
+                    Grupo = GrupoDia.Modernizar(grupo, nombre, bas),
                     Precio = precio, Cuantos = cuantos, Dias = dias,
                     Nota = nota, Orden = ++o
                 });
@@ -152,6 +156,24 @@ namespace Wamani.Reservas.Services
         // los guias liberados eran dos tildes. Ahora cada comida y cada noche son
         // dos filas (la de los pasajeros y la de los guias) y los liberados son un
         // numero. Esto parte las filas viejas en dos sin perder nada.
+        // LOS GRUPOS PASAN A SER LOS DIAS. Corre una sola vez: solo toca las
+        // filas que todavia tienen un rubro viejo (Comidas, Traslados...). El dia
+        // sale del nombre, que ya viene escrito "Día 2 · Almuerzo en marcha"; lo
+        // que no tiene dia queda en "Sin día asignado" para elegirlo a mano.
+        private static readonly string[] RubrosViejos =
+            { "Comidas", "Hospedajes", "Traslados", "Equipo", "Gastos", "Otros" };
+
+        private static void PasarAGrupoPorDia(AppDbContext db)
+        {
+            var costos = db.TravCostos.Where(c => RubrosViejos.Contains(c.Grupo)).ToList();
+            foreach (var c in costos) c.Grupo = GrupoDia.Modernizar(c.Grupo, c.Nombre, c.Base);
+
+            var gastos = db.TravGastos.Where(g => RubrosViejos.Contains(g.Grupo)).ToList();
+            foreach (var g in gastos) g.Grupo = GrupoDia.Modernizar(g.Grupo, g.Nombre, g.Base);
+
+            if (costos.Count > 0 || gastos.Count > 0) db.SaveChanges();
+        }
+
         private static void Modernizar(AppDbContext db)
         {
             var viejas = db.TravCostos.Where(c => c.Base == "Pasajeros y guías"

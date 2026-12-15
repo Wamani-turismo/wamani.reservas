@@ -44,7 +44,10 @@ public class OperativoModel : TravBase
         Salida = Fechas.FirstOrDefault(f => f.Id == Fid);
         if (Salida == null) return;
         Travesia = Trav(Salida.TravesiaId);
-        Filas = Gastos.Where(g => g.FechaId == Fid).OrderBy(g => g.Orden).ThenBy(g => g.Id).ToList();
+        // Se lee por dia, igual que los costos de la travesia.
+        Filas = Gastos.Where(g => g.FechaId == Fid)
+                      .OrderBy(g => GrupoDia.Rango(g.Grupo))
+                      .ThenBy(g => g.Orden).ThenBy(g => g.Id).ToList();
         Anotados = Reservas.Where(r => r.FechaId == Fid).OrderBy(r => r.Id).ToList();
         var ids = Anotados.Select(r => r.Id).ToList();
         PaxCompletos = Db.TravPasajeros.Where(p => ids.Contains(p.ReservaId)).ToList()

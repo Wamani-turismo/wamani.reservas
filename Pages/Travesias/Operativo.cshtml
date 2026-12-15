@@ -169,17 +169,11 @@ else
                 <button type="button" class="btn-cant" title="Un guía menos"
                         onclick="moverGuias(-1)" @(ed ? "" : "disabled")>−</button>
                 <input type="number" name="guias" id="inGuias" value="@c.Guias" min="0" max="10"
-                       style="width:64px;text-align:center" disabled="@(!ed || !s.GuiasManual)">
+                       style="width:64px;text-align:center" disabled="@(!ed)">
                 <button type="button" class="btn-cant" title="Un guía más"
                         onclick="moverGuias(1)" @(ed ? "" : "disabled")>+</button>
             </span>
-            <label class="trav-hint" style="display:inline-flex;gap:5px;align-items:center;margin-left:12px">
-                <input type="hidden" name="guiasManual" id="guiasManual" value="@(s.GuiasManual ? "1" : "0")">
-                <input type="checkbox" id="chkGuias" checked="@s.GuiasManual" disabled="@(!ed)"
-                       onchange="document.getElementById('guiasManual').value=this.checked?'1':'0';
-                                 document.getElementById('inGuias').disabled=!this.checked;">
-                lo pongo yo
-            </label>
+                <input type="hidden" name="guiasManual" value="1">
             @if (ed)
             {
                 @* Sumar un guia tiene que ser un boton, no un formulario: se aprieta,
@@ -189,30 +183,17 @@ else
                     var campo = document.getElementById('inGuias');
                     var n = Math.max(0, Math.min(10, (parseInt(campo.value, 10) || 0) + cuanto));
                     campo.value = n;
-                    campo.disabled = false;
-                    document.getElementById('guiasManual').value = '1';
-                    document.getElementById('chkGuias').checked = true;
                     campo.form.submit();
                 }
                 </script>
             }
             <div class="trav-hint" style="margin-top:6px">
-                @if (s.GuiasManual)
-                {
-                    <span>
-                        Puesto a mano. Por la regla (<b>un guía cada @Wamani.Reservas.Services.TravCalc.PaxPorGuia pasajeros</b>)
-                        con @c.Pax pasajero(s) irían
-                        <b>@Wamani.Reservas.Services.TravCalc.GuiasSugeridos(c.Pax)</b>.
-                        Destildá «lo pongo yo» para volver al automático.
-                    </span>
-                }
-                else
-                {
-                    <span>
-                        Lo calcula solo: <b>un guía cada @Wamani.Reservas.Services.TravCalc.PaxPorGuia pasajeros</b>.
-                        Con @c.Pax pasajero(s) van <b>@c.Guias</b>, y sube solo cuando se anota más gente.
-                    </span>
-                }
+                <span>
+                    Lo ponés vos: el sistema no lo cambia solo.
+                    Como referencia, con @c.Pax pasajero(s) la regla de
+                    <b>un guía cada @Wamani.Reservas.Services.TravCalc.PaxPorGuia</b>
+                    daría <b>@Wamani.Reservas.Services.TravCalc.GuiasSugeridos(c.Pax)</b>.
+                </span>
             </div>
             <div class="trav-hint" style="margin-top:4px">
                 Con <b>+</b> sumás un guía y se guarda solo: todas las filas

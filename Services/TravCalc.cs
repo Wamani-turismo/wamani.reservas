@@ -148,9 +148,9 @@ namespace Wamani.Reservas.Services
 
             r.Pax = lasReservas.Sum(x => x.Pax);
 
-            // Cuantos guias van: lo calcula la regla (uno cada 6) salvo que en
-            // esta salida lo hayan puesto a mano.
-            r.Guias = fecha.GuiasManual ? Math.Max(0, fecha.Guias) : GuiasSugeridos(r.Pax);
+            // CUANTOS GUIAS VAN LO DECIDE LAUTARO, no el sistema. La regla de uno
+            // cada 6 queda solo como consejo en pantalla (GuiasSugeridos).
+            r.Guias = Math.Max(0, fecha.Guias);
 
             // Lo vendido y lo cobrado
             foreach (var res in lasReservas)

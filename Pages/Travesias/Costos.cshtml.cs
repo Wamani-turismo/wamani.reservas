@@ -23,7 +23,7 @@ public class CostosModel : TravBase
 
     public TravTravesia Actual { get; set; } = new();
     public List<TravCosto> Filas { get; set; } = new();
-    public int Guias { get; set; } = 1;
+    [BindProperty(SupportsGet = true)] public int Guias { get; set; } = 1;
 
     public void OnGet()
     {
@@ -31,14 +31,21 @@ public class CostosModel : TravBase
         if (Travesias.Count == 0) return;
         if (Id <= 0 || !Travesias.Any(t => t.Id == Id)) Id = Travesias[0].Id;
         Actual = Trav(Id);
-        Filas = Costos.Where(c => c.TravesiaId == Id).OrderBy(c => c.Orden).ThenBy(c => c.Id).ToList();
+        // Se lee por dia: dia 1, dia 2... y abajo los gastos del guia y los seguros.
+        Filas = Costos.Where(c => c.TravesiaId == Id)
+                      .OrderBy(c => GrupoDia.Rango(c.Grupo))
+                      .ThenBy(c => c.Orden).ThenBy(c => c.Id).ToList();
         if (Simular <= 0) Simular = Math.Max(1, Actual.Minimo);
-        // Los guias no se cargan a mano: salen de la gente, uno cada 6.
-        Guias = TravCalc.GuiasSugeridos(Simular);
+        // Los guias los pone Lautaro. La regla de uno cada 6 es el valor con el
+        // que arranca, nada mas.
+        if (Guias <= 0) Guias = TravCalc.GuiasSugeridos(Simular);
     }
 
     // Cuantas salidas de esta travesia siguen abiertas (son las que se pueden tocar)
     public int SalidasAbiertas => Fechas.Count(f => f.TravesiaId == Id && f.EstaAbierta);
+
+    // Los que todavia no tienen dia: hay que elegirselo a mano.
+    public int SinDia => Filas.Count(c => c.Grupo == GrupoDia.SinDia);
 
     public decimal TotalFila(TravCosto c) => TravCalc.Total(c, Simular, Guias);
     public int CantFila(TravCosto c) => TravCalc.Cantidad(c, Simular, Guias);
@@ -51,7 +58,7 @@ public class CostosModel : TravBase
     {
         if (Actual.Precio <= 0) return 0;
         for (var n = 1; n <= 60; n++)
-            if (n * Actual.Precio - Filas.Sum(c => TravCalc.Total(c, n, TravCalc.GuiasSugeridos(n))) >= 0) return n;
+            if (n * Actual.Precio - Filas.Sum(c => TravCalc.Total(c, n, Guias)) >= 0) return n;
         return 0;
     }
 

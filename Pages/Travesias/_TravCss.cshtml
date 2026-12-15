@@ -65,4 +65,16 @@
     /* El separador de año en la lista de salidas */
     .trav-anio td { background:var(--surface); font-size:.78rem; letter-spacing:.08em;
                     text-transform:uppercase; color:var(--verde-oscuro); padding:6px 10px }
+
+    /* Las reservas: cada grupo es un desplegable, para que la pagina no sea un choclo */
+    .trav-grupo { border:1px solid var(--line); border-radius:10px; margin-bottom:10px;
+                  background:var(--surface); overflow:hidden }
+    .trav-grupo > summary { cursor:pointer; padding:12px 14px; list-style:none;
+                            display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+    .trav-grupo > summary::-webkit-details-marker { display:none }
+    .trav-grupo > summary:before { content:"\25B8"; color:var(--dorado); font-size:13px }
+    .trav-grupo[open] > summary:before { content:"\25BE" }
+    .trav-grupo[open] > summary { border-bottom:1px solid var(--line); background:rgba(0,0,0,.02) }
+    .trav-grupo-cuerpo { padding:16px 14px 18px }
+    .trav-grupo-cuerpo h3 { font-size:14px; margin:0 0 10px; color:var(--verde-oscuro) }
 </style>

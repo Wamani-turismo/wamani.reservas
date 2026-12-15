@@ -37,31 +37,51 @@
 @if (Model.PuedeEditar)
 {
 <div class="card">
-    <h2>Cargar fechas</h2>
+    <h2>Cargar una salida nueva</h2>
     <form method="post" asp-page-handler="Agregar">
         <div class="trav-filtros">
-            <div class="f" style="min-width:230px">
+            <div class="f" style="min-width:250px">
                 <label>Travesía</label>
-                <select name="travesiaId">
-                    @foreach (var t in Model.Travesias) { <option value="@t.Id">@t.Nombre</option> }
+                <select name="travesiaId" id="selTrav">
+                    @foreach (var t in Model.Travesias)
+                    { <option value="@t.Id" data-dias="@t.Dias">@t.Nombre</option> }
                 </select>
             </div>
             <div class="f"><label>Fecha de salida</label>
-                <input type="date" name="fecha" value="@DateTime.Today.ToString("yyyy-MM-dd")" required></div>
-            <div class="f" style="width:100px"><label>Cupos</label>
+                <input type="date" name="fecha" id="selFecha"
+                       value="@DateTime.Today.ToString("yyyy-MM-dd")" required></div>
+            <div class="f" style="width:110px"><label>Cupos</label>
                 <input type="number" name="cupos" value="20" min="1"></div>
-            <div class="f" style="width:120px"><label>…cada (días)</label>
-                <input type="number" name="cada" value="0" min="0"></div>
-            <div class="f" style="width:100px"><label>veces</label>
-                <input type="number" name="veces" value="1" min="1" max="24"></div>
             <button class="btn btn-accent" type="submit">Agregar</button>
         </div>
-        <div class="trav-hint" style="margin-top:8px">
-            Dejá "cada" en 0 para cargar una sola fecha. Con un número, carga esa tanda
-            y saltea sola las fechas que ya estaban.
+        <div class="trav-hint" style="margin-top:10px">
+            Termina el <b id="verFin">—</b>. La fecha de vuelta la saca sola de los días
+            que dura la travesía: no hace falta cargarla.
         </div>
     </form>
 </div>
+
+@* La fecha de finalizacion se calcula en el navegador, solo para que se vea
+   antes de guardar. La que vale es la que calcula el sistema con los dias. *@
+<script>
+(function () {
+    var t = document.getElementById('selTrav'), f = document.getElementById('selFecha'),
+        v = document.getElementById('verFin');
+    if (!t || !f || !v) return;
+    var ms = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto',
+              'septiembre','octubre','noviembre','diciembre'];
+    function ver() {
+        var dias = parseInt(t.options[t.selectedIndex].getAttribute('data-dias') || '1', 10);
+        var p = (f.value || '').split('-');
+        if (p.length !== 3) { v.textContent = '\u2014'; return; }
+        var d = new Date(+p[0], +p[1] - 1, +p[2]);
+        d.setDate(d.getDate() + Math.max(1, dias) - 1);
+        v.textContent = d.getDate() + ' de ' + ms[d.getMonth()] + ' de ' + d.getFullYear()
+                      + ' (' + dias + ' d\u00edas)';
+    }
+    t.addEventListener('change', ver); f.addEventListener('change', ver); ver();
+})();
+</script>
 }
 
 <div class="card">

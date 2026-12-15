@@ -17,27 +17,36 @@ public class FechasModel : TravBase
 
     public void OnGet() => CargarTodo();
 
-    public IActionResult OnPostAgregar(int travesiaId, DateTime fecha, int cupos,
-                                       int cada, int veces)
+    // Cargar una salida nueva. Se pide lo minimo: que travesia, que dia sale y
+    // cuantos cupos. La fecha de vuelta NO se carga: sale sola de los dias que
+    // dura la travesia. Todo lo demas se hace despues en el operativo.
+    public IActionResult OnPostAgregar(int travesiaId, DateTime fecha, int cupos)
     {
         if (!PuedeEditar) return RedirectToPage();
-        if (cupos < 1) cupos = 20;
-        if (veces < 1) veces = 1;
-        if (veces > 24) veces = 24;
 
-        var puestas = 0;
-        for (var i = 0; i < veces; i++)
+        var t = Db.TravTravesias.FirstOrDefault(x => x.Id == travesiaId);
+        if (t == null) { Aviso = "Elegi una travesia."; return RedirectToPage(); }
+        if (fecha == default) { Aviso = "Poné la fecha de salida."; return RedirectToPage(); }
+        if (cupos < 1) cupos = t.Cupos > 0 ? t.Cupos : 20;
+
+        var dia = fecha.Date;
+        if (Db.TravFechas.Any(f => f.TravesiaId == travesiaId && f.Fecha == dia))
         {
-            var dia = cada > 0 ? fecha.Date.AddDays((long)cada * i) : fecha.Date;
-            // No repite una fecha que ya está cargada para esa travesía
-            if (Db.TravFechas.Any(f => f.TravesiaId == travesiaId && f.Fecha == dia)) continue;
-            Db.TravFechas.Add(new TravFecha { TravesiaId = travesiaId, Fecha = dia, Cupos = cupos });
-            puestas++;
-            if (cada <= 0) break;
+            Aviso = "Esa salida ya estaba cargada.";
+            return RedirectToPage();
         }
+
+        Db.TravFechas.Add(new TravFecha
+        {
+            TravesiaId = travesiaId,
+            Fecha = dia,
+            Cupos = cupos,
+            Guias = t.Guias
+        });
         Db.SaveChanges();
-        Aviso = puestas == 0 ? "Esa fecha ya estaba cargada."
-                             : $"Se cargaron {puestas} salida(s).";
+
+        var hasta = dia.AddDays(Math.Max(1, t.Dias) - 1);
+        Aviso = $"{t.Nombre}: sale el {dia:dd/MM/yyyy} y vuelve el {hasta:dd/MM/yyyy}.";
         return RedirectToPage();
     }
 

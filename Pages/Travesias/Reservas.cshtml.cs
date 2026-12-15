@@ -1,0 +1,300 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Hosting;
+using Wamani.Reservas.Data;
+using Wamani.Reservas.Models;
+
+namespace Wamani.Reservas.Pages.Travesias;
+
+// LAS RESERVAS DE LAS TRAVESIAS.
+//
+// Aca se anota la gente. Antes esto vivia dentro del operativo y lo hacia
+// larguisimo: el operativo es la salida (gastos, proveedores, rendicion) y
+// las reservas son las personas. Son dos cosas distintas.
+//
+// De cada pasajero se guardan los datos que pide el SEGURO: nombre completo,
+// documento y fecha de nacimiento. Si falta alguno, la fila avisa en rojo.
+// Y de cada grupo se puede bajar el comprobante de reserva, el mismo PDF que
+// reciben los clientes de Wamani.
+public class ReservasModel : TravBase
+{
+    private readonly IWebHostEnvironment _env;
+    public ReservasModel(AppDbContext db, IWebHostEnvironment env) : base(db) => _env = env;
+
+    // Filtro: 0 = todas las salidas
+    [BindProperty(SupportsGet = true)] public int Fid { get; set; }
+
+    public List<TravPasajero> Pasajeros { get; set; } = new();
+
+    public void OnGet()
+    {
+        CargarTodo();
+        Pasajeros = Db.TravPasajeros.OrderBy(p => p.Id).ToList();
+    }
+
+    // ---------- atajos para la vista ----------
+    // Con una salida elegida se muestra esa. Sin filtro se muestran solo las que
+    // TIENEN gente: si no, la pagina se hace larguisima con salidas vacias.
+    public List<TravFecha> SalidasAMostrar()
+        => Fid > 0
+            ? Fechas.Where(f => f.Id == Fid).ToList()
+            : Fechas.Where(f => Reservas.Any(r => r.FechaId == f.Id)).ToList();
+
+    // Las que todavia no tienen a nadie
+    public int SalidasVacias() => Fechas.Count(f => !Reservas.Any(r => r.FechaId == f.Id));
+
+    public List<TravReserva> GruposDe(int fechaId)
+        => Reservas.Where(r => r.FechaId == fechaId).OrderBy(r => r.Id).ToList();
+
+    public List<TravPasajero> PaxDe(int reservaId)
+        => Pasajeros.Where(p => p.ReservaId == reservaId).ToList();
+
+    public List<TravPago> PagosDe(int reservaId)
+        => Pagos.Where(p => p.ReservaId == reservaId).OrderBy(p => p.Fecha).ToList();
+
+    public decimal CobradoDe(int reservaId) => PagosDe(reservaId).Sum(p => p.Monto);
+
+    // Cuantos pasajeros de ese grupo estan listos para el seguro
+    public int CompletosDe(int reservaId) => PaxDe(reservaId).Count(p => p.Completo);
+
+    public string Fecha(DateTime? d) => d.HasValue ? d.Value.ToString("yyyy-MM-dd") : "";
+
+    // ---------- ANOTAR UN GRUPO ----------
+    public IActionResult OnPostAnotar(int fechaId, string titular, int pax, decimal precioPP,
+                                      string quien, string? telefono, string? email, string? nota)
+    {
+        if (!PuedeEditar) return Volver();
+        if (string.IsNullOrWhiteSpace(titular)) { Aviso = "Poné el nombre del titular."; return Volver(); }
+
+        var f = Db.TravFechas.FirstOrDefault(x => x.Id == fechaId);
+        if (f == null) { Aviso = "Elegí la salida."; return Volver(); }
+        if (precioPP <= 0)
+            precioPP = Db.TravTravesias.FirstOrDefault(t => t.Id == f.TravesiaId)?.Precio ?? 0m;
+
+        var r = new TravReserva
+        {
+            FechaId = fechaId,
+            Titular = titular.Trim(),
+            Pax = Math.Max(1, pax),
+            PrecioPorPersona = precioPP,
+            Quien = Socio.Valido(quien),
+            Telefono = Limpio(telefono),
+            Email = Limpio(email),
+            Nota = Limpio(nota),
+            Creada = DateTime.Today
+        };
+        Db.TravReservas.Add(r);
+        Db.SaveChanges();
+
+        // El titular ya queda cargado como primer pasajero: despues se le
+        // completan el documento y la fecha de nacimiento.
+        Db.TravPasajeros.Add(new TravPasajero
+        {
+            ReservaId = r.Id,
+            NombreCompleto = r.Titular,
+            Telefono = r.Telefono
+        });
+        Db.SaveChanges();
+
+        Aviso = $"{r.Titular} anotado. Cargale el documento y la fecha de nacimiento de cada pasajero.";
+        return Volver();
+    }
+
+    // ---------- EDITAR EL GRUPO ----------
+    public IActionResult OnPostGrupo(int id, string titular, int pax, decimal precioPP,
+                                     string quien, string? telefono, string? email, string? nota)
+    {
+        if (!PuedeEditar) return Volver();
+        var r = Db.TravReservas.FirstOrDefault(x => x.Id == id);
+        if (r == null) return Volver();
+
+        if (!string.IsNullOrWhiteSpace(titular)) r.Titular = titular.Trim();
+        r.Pax = Math.Max(1, pax);
+        if (precioPP > 0) r.PrecioPorPersona = precioPP;
+        r.Quien = Socio.Valido(quien);
+        r.Telefono = Limpio(telefono);
+        r.Email = Limpio(email);
+        r.Nota = Limpio(nota);
+        Db.SaveChanges();
+        Aviso = "Grupo guardado.";
+        return Volver();
+    }
+
+    public IActionResult OnPostBorrarReserva(int id)
+    {
+        if (!PuedeEditar) return Volver();
+        var r = Db.TravReservas.FirstOrDefault(x => x.Id == id);
+        if (r != null)
+        {
+            Db.TravPagos.RemoveRange(Db.TravPagos.Where(p => p.ReservaId == id));
+            Db.TravPasajeros.RemoveRange(Db.TravPasajeros.Where(p => p.ReservaId == id));
+            Db.TravReservas.Remove(r);
+            Db.SaveChanges();
+            Aviso = "Reserva borrada.";
+        }
+        return Volver();
+    }
+
+    // ---------- LOS PASAJEROS ----------
+    //
+    // Las listas llegan emparejadas por posicion: cada fila aporta exactamente
+    // un valor a cada lista. Las fechas vienen como texto y se parsean a mano,
+    // que es mas seguro que confiar en el modelo.
+    public IActionResult OnPostPasajeros(List<int> pid, List<string> nombre, List<string> dni,
+                                         List<string> nac, List<string> tel)
+    {
+        if (!PuedeEditar) return Volver();
+
+        var n = pid.Count;
+        if (nombre.Count != n || dni.Count != n || nac.Count != n || tel.Count != n)
+        {
+            Aviso = "No se guardó: los datos llegaron incompletos. Probá de nuevo.";
+            return Volver();
+        }
+
+        for (var i = 0; i < n; i++)
+        {
+            var p = Db.TravPasajeros.FirstOrDefault(x => x.Id == pid[i]);
+            if (p == null) continue;
+            var nom = (nombre[i] ?? "").Trim();
+            if (nom.Length > 0) p.NombreCompleto = nom;
+            p.Dni = Limpio(dni[i]);
+            p.FechaNacimiento = ADia(nac[i]);
+            p.Telefono = Limpio(tel[i]);
+        }
+        Db.SaveChanges();
+        Aviso = "Pasajeros guardados.";
+        return Volver();
+    }
+
+    public IActionResult OnPostSumarPasajero(int id, string nombre, string? dni,
+                                             string? nac, string? tel)
+    {
+        if (!PuedeEditar) return Volver();
+        if (string.IsNullOrWhiteSpace(nombre)) { Aviso = "Poné el nombre del pasajero."; return Volver(); }
+        if (!Db.TravReservas.Any(r => r.Id == id)) return Volver();
+
+        Db.TravPasajeros.Add(new TravPasajero
+        {
+            ReservaId = id,
+            NombreCompleto = nombre.Trim(),
+            Dni = Limpio(dni),
+            FechaNacimiento = ADia(nac),
+            Telefono = Limpio(tel)
+        });
+        Db.SaveChanges();
+        Aviso = "Pasajero agregado.";
+        return Volver();
+    }
+
+    public IActionResult OnPostBorrarPasajero(int id)
+    {
+        if (!PuedeEditar) return Volver();
+        var p = Db.TravPasajeros.FirstOrDefault(x => x.Id == id);
+        if (p != null) { Db.TravPasajeros.Remove(p); Db.SaveChanges(); }
+        return Volver();
+    }
+
+    // ---------- LOS COBROS ----------
+    public IActionResult OnPostCobrar(int reservaId, string tipo, decimal monto,
+                                      DateTime fecha, string quien)
+    {
+        if (!PuedeEditar) return Volver();
+        if (monto == 0) return Volver();
+        Db.TravPagos.Add(new TravPago
+        {
+            ReservaId = reservaId,
+            Tipo = string.IsNullOrWhiteSpace(tipo) ? "Seña" : tipo,
+            Monto = monto,
+            Fecha = fecha == default ? DateTime.Today : fecha.Date,
+            Quien = Socio.Valido(quien)
+        });
+        Db.SaveChanges();
+        Aviso = "Cobro anotado.";
+        return Volver();
+    }
+
+    public IActionResult OnPostBorrarPago(int id)
+    {
+        if (!PuedeEditar) return Volver();
+        var p = Db.TravPagos.FirstOrDefault(x => x.Id == id);
+        if (p != null) { Db.TravPagos.Remove(p); Db.SaveChanges(); }
+        return Volver();
+    }
+
+    // ---------- EL COMPROBANTE ----------
+    //
+    // Es el MISMO comprobante que reciben los clientes de Wamani: se arma una
+    // reserva en memoria con los datos del grupo y se la manda al generador de
+    // siempre. No se guarda nada en las tablas de Wamani.
+    public IActionResult OnGetPdf(int id)
+    {
+        var r = Db.TravReservas.FirstOrDefault(x => x.Id == id);
+        if (r == null) return RedirectToPage();
+
+        var f = Db.TravFechas.FirstOrDefault(x => x.Id == r.FechaId);
+        if (f == null) return RedirectToPage();
+        var t = Db.TravTravesias.FirstOrDefault(x => x.Id == f.TravesiaId) ?? new TravTravesia();
+
+        var pagos = Db.TravPagos.Where(p => p.ReservaId == id).OrderBy(p => p.Fecha).ToList();
+        var esSena = pagos.Where(p => (p.Tipo ?? "").StartsWith("Se", StringComparison.OrdinalIgnoreCase)).ToList();
+        var resto = pagos.Except(esSena).ToList();
+        var sena = esSena.Sum(p => p.Monto);
+        var saldo = resto.Sum(p => p.Monto);
+
+        var falsa = new Reserva
+        {
+            Excursion = t.Nombre,
+            EsTravesia = true,
+            NombreCliente = r.Titular,
+            CantidadPersonas = Math.Max(1, r.Pax),
+            PrecioPorPersona = r.PrecioPorPersona,
+            FechaDesde = f.Fecha.Date,
+            FechaHasta = f.Fecha.Date.AddDays(Math.Max(1, t.Dias) - 1),
+            Telefono = r.Telefono,
+            Email = r.Email,
+            SenaMonto = sena > 0 ? sena : (decimal?)null,
+            SenaFecha = esSena.Count > 0 ? esSena[0].Fecha : (DateTime?)null,
+            SaldoMonto = saldo > 0 ? saldo : (decimal?)null,
+            SaldoFecha = resto.Count > 0 ? resto[resto.Count - 1].Fecha : (DateTime?)null
+        };
+
+        var lista = Db.TravPasajeros.Where(p => p.ReservaId == id).OrderBy(p => p.Id)
+            .Select(p => new Pasajero
+            {
+                NombreCompleto = p.NombreCompleto,
+                Dni = p.Dni,
+                FechaNacimiento = p.FechaNacimiento,
+                Telefono = p.Telefono
+            }).ToList();
+
+        var logo = Path.Combine(_env.WebRootPath, "logo", "logo-pdf.png");
+        var montanas = Path.Combine(_env.WebRootPath, "logo", "pdf-montanas.png");
+        var pdf = Wamani.Reservas.Services.ReservaPdf.Generar(falsa, lista, null, logo, montanas);
+
+        var nombre = $"Reserva - {Limpiar(r.Titular)} - {f.Fecha:dd-MM-yyyy}.pdf";
+        return File(pdf, "application/pdf", nombre);
+    }
+
+    // ---------- ayudas ----------
+    private IActionResult Volver() => RedirectToPage(new { fid = Fid });
+
+    private static string? Limpio(string? s)
+        => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    private static DateTime? ADia(string? s)
+        => DateTime.TryParseExact((s ?? "").Trim(), "yyyy-MM-dd",
+               CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+           ? d.Date : (DateTime?)null;
+
+    private static string Limpiar(string s)
+    {
+        foreach (var c in Path.GetInvalidFileNameChars()) s = s.Replace(c, ' ');
+        return s.Trim();
+    }
+}

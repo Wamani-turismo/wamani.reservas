@@ -10,9 +10,9 @@ namespace Wamani.Reservas.Pages.Travesias;
 
 // EL OPERATIVO DE UNA SALIDA. La pantalla donde se trabaja todos los días.
 //
-// Arriba la gente anotada, con quién la cobró. Abajo los gastos, con el tilde
-// de liberado por guía y quién paga cada uno. Al pie, la rendición: cuánto
-// puso cada uno y quién le tiene que pasar plata a quién.
+// Arriba, el resumen de la gente anotada (los pasajeros se cargan en Reservas).
+// Abajo los gastos, con los guías liberados y quién paga cada uno. Al pie, la
+// rendición: cuánto puso cada uno y quién le tiene que pasar plata a quién.
 public class OperativoModel : TravBase
 {
     public OperativoModel(AppDbContext db) : base(db) { }
@@ -43,11 +43,14 @@ public class OperativoModel : TravBase
         Travesia = Trav(Salida.TravesiaId);
         Filas = Gastos.Where(g => g.FechaId == Fid).OrderBy(g => g.Orden).ThenBy(g => g.Id).ToList();
         Anotados = Reservas.Where(r => r.FechaId == Fid).OrderBy(r => r.Id).ToList();
+        var ids = Anotados.Select(r => r.Id).ToList();
+        PaxCompletos = Db.TravPasajeros.Where(p => ids.Contains(p.ReservaId)).ToList()
+                         .Count(p => p.Completo);
         Cuenta = R(Fid);
     }
 
-    public List<TravPago> PagosDe(int reservaId) => Pagos.Where(p => p.ReservaId == reservaId).ToList();
-    public decimal CobradoDe(int reservaId) => PagosDe(reservaId).Sum(p => p.Monto);
+    // Cuantos pasajeros de la salida tienen los datos que pide el seguro
+    public int PaxCompletos { get; set; }
 
     public decimal TotalFila(TravGasto g) => TravCalc.Total(g, Cuenta.Pax, Cuenta.Guias);
     public int CantFila(TravGasto g) => TravCalc.Cantidad(g, Cuenta.Pax, Cuenta.Guias);
@@ -107,68 +110,6 @@ public class OperativoModel : TravBase
     }
 
     // ---------- LA GENTE ----------
-    public IActionResult OnPostAnotar(int fid, string titular, int pax,
-                                      decimal precioPP, string quien, string? telefono)
-    {
-        if (!PuedeEditar) return RedirectToPage(new { fid });
-        if (string.IsNullOrWhiteSpace(titular)) return RedirectToPage(new { fid });
-
-        var f = Db.TravFechas.FirstOrDefault(x => x.Id == fid);
-        if (f == null) return RedirectToPage(new { fid });
-        if (precioPP <= 0) precioPP = Db.TravTravesias.FirstOrDefault(t => t.Id == f.TravesiaId)?.Precio ?? 0m;
-
-        Db.TravReservas.Add(new TravReserva
-        {
-            FechaId = fid, Titular = titular.Trim(), Pax = Math.Max(1, pax),
-            PrecioPorPersona = precioPP, Quien = Socio.Valido(quien),
-            Telefono = string.IsNullOrWhiteSpace(telefono) ? null : telefono.Trim(),
-            Creada = DateTime.Today
-        });
-        Db.SaveChanges();
-        Aviso = "Pasajero anotado.";
-        return RedirectToPage(new { fid });
-    }
-
-    public IActionResult OnPostBorrarReserva(int fid, int id)
-    {
-        if (!PuedeEditar) return RedirectToPage(new { fid });
-        var r = Db.TravReservas.FirstOrDefault(x => x.Id == id);
-        if (r != null)
-        {
-            Db.TravPagos.RemoveRange(Db.TravPagos.Where(p => p.ReservaId == id));
-            Db.TravReservas.Remove(r);
-            Db.SaveChanges();
-            Aviso = "Reserva borrada.";
-        }
-        return RedirectToPage(new { fid });
-    }
-
-    public IActionResult OnPostCobrar(int fid, int reservaId, string tipo,
-                                      decimal monto, DateTime fecha, string quien)
-    {
-        if (!PuedeEditar) return RedirectToPage(new { fid });
-        if (monto == 0) return RedirectToPage(new { fid });
-        Db.TravPagos.Add(new TravPago
-        {
-            ReservaId = reservaId,
-            Tipo = string.IsNullOrWhiteSpace(tipo) ? "Seña" : tipo,
-            Monto = monto,
-            Fecha = fecha == default ? DateTime.Today : fecha.Date,
-            Quien = Socio.Valido(quien)
-        });
-        Db.SaveChanges();
-        Aviso = "Cobro anotado.";
-        return RedirectToPage(new { fid });
-    }
-
-    public IActionResult OnPostBorrarPago(int fid, int id)
-    {
-        if (!PuedeEditar) return RedirectToPage(new { fid });
-        var p = Db.TravPagos.FirstOrDefault(x => x.Id == id);
-        if (p != null) { Db.TravPagos.Remove(p); Db.SaveChanges(); }
-        return RedirectToPage(new { fid });
-    }
-
     // ---------- CERRAR Y LIQUIDAR ----------
     //
     // Son DOS momentos, igual que seña y saldo:

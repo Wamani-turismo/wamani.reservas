@@ -12,7 +12,7 @@
     <div>
         <h1>🏔 Operativo</h1>
         <p class="subtitle" style="margin:0">
-            La gente anotada y los gastos de una salida, con quién cobró y quién paga cada cosa.
+            Los gastos de una salida: quién paga cada cosa y cómo queda la rendición.
         </p>
     </div>
 </div>
@@ -71,113 +71,56 @@ else
         </div>
     </div>
 
-    @* ================= LA GENTE ================= *@
+    @* ================= LA GENTE =================
+       El alta de pasajeros se fue a la pantalla de Reservas: el operativo es la
+       SALIDA (gastos, proveedores, rendicion) y las reservas son las PERSONAS.
+       Aca queda solo el resumen, para saber con cuanta gente se esta contando. *@
     <div class="card">
         <h2>La gente anotada</h2>
-        <div class="table-wrap">
-            <table class="trav-tabla">
-                <thead>
-                    <tr>
-                        <th>Titular</th><th class="num">Personas</th><th class="num">Precio c/u</th>
-                        <th class="num">Total</th><th>Quién la recibió</th>
-                        <th class="num">Cobrado</th><th class="num">Falta</th><th>Cobros</th><th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                @if (Model.Anotados.Count == 0)
-                {
-                    <tr><td colspan="9" class="trav-vacio">Nadie anotado todavía.</td></tr>
-                }
-                @foreach (var r in Model.Anotados)
-                {
-                    var cob = Model.CobradoDe(r.Id);
-                    var falta = r.Total - cob;
-                    <tr>
-                        <td><b>@r.Titular</b>
-                            @if (!string.IsNullOrEmpty(r.Telefono)) { <div class="trav-hint">@r.Telefono</div> }
-                        </td>
-                        <td class="num">@r.Pax</td>
-                        <td class="num">@TravBase.Money(r.PrecioPorPersona)</td>
-                        <td class="num"><b>@TravBase.Money(r.Total)</b></td>
-                        <td><span class="trav-pill @(r.Quien == Socio.Canuto ? "pill-c" : "pill-w")">@r.Quien</span></td>
-                        <td class="num">@TravBase.Money0(cob)</td>
-                        <td class="num">
-                            @if (falta > 0) { <span class="trav-hint al">@TravBase.Money(falta)</span> }
-                            else { <span class="trav-hint ok">cobrado</span> }
-                        </td>
-                        <td>
-                            @foreach (var p in Model.PagosDe(r.Id))
-                            {
-                                <div class="trav-hint">
-                                    @p.Tipo @TravBase.Money(p.Monto) ·
-                                    <span class="trav-pill @(p.Quien == Socio.Canuto ? "pill-c" : "pill-w")">@p.Quien</span>
-                                    · @p.Fecha.ToString("dd/MM")
-                                    @if (ed)
-                                    {
-                                        <form method="post" asp-page-handler="BorrarPago" style="display:inline">
-                                            <input type="hidden" name="fid" value="@Model.Fid">
-                                            <input type="hidden" name="id" value="@p.Id">
-                                            <button class="btn-x" type="submit">✕</button>
-                                        </form>
-                                    }
-                                </div>
-                            }
-                            @if (ed && falta != 0)
-                            {
-                                <form method="post" asp-page-handler="Cobrar" style="display:flex;gap:4px;margin-top:6px;flex-wrap:wrap">
-                                    <input type="hidden" name="fid" value="@Model.Fid">
-                                    <input type="hidden" name="reservaId" value="@r.Id">
-                                    <select name="tipo" style="width:92px">
-                                        <option value="Seña">Seña</option>
-                                        <option value="Saldo">Saldo</option>
-                                        <option value="Pago">Pago</option>
-                                    </select>
-                                    <input type="number" name="monto" value="@TravBase.Num(falta)" style="width:116px">
-                                    <input type="date" name="fecha" value="@DateTime.Today.ToString("yyyy-MM-dd")" style="width:140px">
-                                    <select name="quien" style="width:104px">
-                                        <option value="Wamani">Wamani</option>
-                                        <option value="Canuto">Canuto</option>
-                                    </select>
-                                    <button class="btn-mini" type="submit">Cobrar</button>
-                                </form>
-                            }
-                        </td>
-                        <td>
-                            @if (ed)
-                            {
-                                <form method="post" asp-page-handler="BorrarReserva" style="display:inline"
-                                      onsubmit="return confirm('¿Borrar esta reserva y sus cobros?')">
-                                    <input type="hidden" name="fid" value="@Model.Fid">
-                                    <input type="hidden" name="id" value="@r.Id">
-                                    <button class="btn-x" type="submit">✕</button>
-                                </form>
-                            }
-                        </td>
-                    </tr>
-                }
-                </tbody>
-            </table>
-        </div>
-
-        @if (ed)
-        {
-            <form method="post" asp-page-handler="Anotar" style="margin-top:16px">
-                <input type="hidden" name="fid" value="@Model.Fid">
-                <div class="trav-filtros">
-                    <div class="f" style="min-width:220px"><label>Anotar pasajero</label>
-                        <input type="text" name="titular" placeholder="Nombre y apellido" required></div>
-                    <div class="f" style="width:100px"><label>Personas</label>
-                        <input type="number" name="pax" value="1" min="1"></div>
-                    <div class="f" style="width:150px"><label>Precio c/u</label>
-                        <input type="number" name="precioPP" value="@TravBase.Num(Model.Travesia.Precio)" step="1000"></div>
-                    <div class="f" style="width:150px"><label>Teléfono</label>
-                        <input type="text" name="telefono"></div>
-                    <div class="f" style="width:140px"><label>¿Quién la recibió?</label>
-                        <select name="quien"><option value="Wamani">Wamani</option><option value="Canuto">Canuto</option></select></div>
-                    <button class="btn btn-accent" type="submit">Anotar</button>
+        <div class="trav-cards">
+            <div class="trav-card">
+                <div class="lab">Personas</div>
+                <div class="val sm">@c.Pax <span class="sub">de @s.Cupos cupos</span></div>
+                <div class="sub">@Model.Anotados.Count grupo(s) anotado(s)</div>
+            </div>
+            <div class="trav-card">
+                <div class="lab">Vendido</div>
+                <div class="val sm">@TravBase.Money(c.Vendido)</div>
+                <div class="sub">
+                    @if (c.FaltaCobrar > 0)
+                    {
+                        <span class="trav-neg">falta cobrar @TravBase.Money(c.FaltaCobrar)</span>
+                    }
+                    else
+                    {
+                        <span>todo cobrado</span>
+                    }
                 </div>
-            </form>
-        }
+            </div>
+            <div class="trav-card">
+                <div class="lab">Datos del seguro</div>
+                <div class="val sm">@Model.PaxCompletos <span class="sub">de @c.Pax</span></div>
+                <div class="sub">
+                    @if (Model.PaxCompletos < c.Pax)
+                    {
+                        <span class="trav-neg">faltan documento o fecha de nacimiento</span>
+                    }
+                    else
+                    {
+                        <span>listos</span>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="trav-hint" style="margin-top:12px">
+            Los pasajeros se anotan y se les cargan los datos en <b>Reservas</b>,
+            y de ahí sale el comprobante para mandarle al cliente.
+        </div>
+        <div style="margin-top:12px">
+            <a class="btn btn-accent" asp-page="/Travesias/Reservas" asp-route-fid="@Model.Fid">
+                Ver las reservas de esta salida
+            </a>
+        </div>
     </div>
 
     @* ================= LOS GASTOS ================= *@

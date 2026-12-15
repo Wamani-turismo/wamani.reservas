@@ -257,6 +257,10 @@ namespace Wamani.Reservas.Models
         [Display(Name = "Telefono")]
         public string? Telefono { get; set; }
 
+        [MaxLength(160)]
+        [Display(Name = "Mail")]
+        public string? Email { get; set; }
+
         [MaxLength(300)]
         [Display(Name = "Nota")]
         public string? Nota { get; set; }
@@ -268,6 +272,39 @@ namespace Wamani.Reservas.Models
     }
 
     // Un cobro de una reserva. Quien dice por que cuenta entro.
+    // LOS PASAJEROS DE UN GRUPO.
+    //
+    // El seguro pide nombre, documento y fecha de nacimiento de cada persona que
+    // sube. Sin esos tres datos la persona NO esta cubierta, asi que la pantalla
+    // de reservas avisa en rojo cuando falta alguno. Tabla propia, como todo lo
+    // de travesias: no toca los Pasajeros de Wamani.
+    public class TravPasajero
+    {
+        public int Id { get; set; }
+        public int ReservaId { get; set; }
+
+        [Required, MaxLength(160)]
+        [Display(Name = "Nombre y apellido")]
+        public string NombreCompleto { get; set; } = "";
+
+        [MaxLength(20)]
+        [Display(Name = "Documento")]
+        public string? Dni { get; set; }
+
+        [DataType(DataType.Date)]
+        [Display(Name = "Fecha de nacimiento")]
+        public DateTime? FechaNacimiento { get; set; }
+
+        [MaxLength(60)]
+        [Display(Name = "Telefono")]
+        public string? Telefono { get; set; }
+
+        // Listo para el seguro
+        public bool Completo => !string.IsNullOrWhiteSpace(NombreCompleto)
+                             && !string.IsNullOrWhiteSpace(Dni)
+                             && FechaNacimiento.HasValue;
+    }
+
     public class TravPago
     {
         public int Id { get; set; }

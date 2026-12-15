@@ -48,6 +48,7 @@ namespace Wamani.Reservas.Data
         public DbSet<TravFecha> TravFechas => Set<TravFecha>();
         public DbSet<TravReserva> TravReservas => Set<TravReserva>();
         public DbSet<TravPago> TravPagos => Set<TravPago>();
+        public DbSet<TravPasajero> TravPasajeros => Set<TravPasajero>();
         public DbSet<TravGasto> TravGastos => Set<TravGasto>();
         public DbSet<TravExtra> TravExtras => Set<TravExtra>();
         public DbSet<TravLiquidacion> TravLiquidaciones => Set<TravLiquidacion>();

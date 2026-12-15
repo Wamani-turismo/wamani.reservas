@@ -7,6 +7,9 @@
     var salidas = Model.SalidasAMostrar();
     var hoy = DateTime.Today;
     var proxima = Model.Fechas.FirstOrDefault(f => f.Fecha.Date >= hoy) ?? Model.Fechas.FirstOrDefault();
+
+    // Para meter un texto adentro de un onclick sin que las comillas rompan nada
+    Func<string?, string> Js = t => System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(t ?? "");
 }
 <partial name="_TravCss" />
 
@@ -300,6 +303,30 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
                     {
                         <span class="trav-pill pill-ok">listo para el seguro</span>
                     }
+                    @if (!string.IsNullOrEmpty(r.Nota))
+                    {
+                        <span class="trav-hint" title="@r.Nota">📋 @r.Nota</span>
+                    }
+
+                    @* Las acciones de la fila, igual que en las reservas de Wamani:
+                       el comprobante, la nota y el tachito, siempre a la vista. *@
+                    <span class="trav-acciones" onclick="event.stopPropagation()">
+                        <a class="btn-mini" asp-page-handler="Pdf" asp-route-id="@r.Id"
+                           asp-route-fid="@Model.Fid" title="Bajar el comprobante de reserva">📄</a>
+                        @if (ed)
+                        {
+                            <button type="button" class="btn-mini btn-nota @(string.IsNullOrEmpty(r.Nota) ? "" : "con-nota")"
+                                    title="@(string.IsNullOrEmpty(r.Nota) ? "Escribir una nota sobre esta reserva" : r.Nota)"
+                                    onclick="notaReserva(@r.Id, '@Html.Raw(Js(r.Titular))', '@Html.Raw(Js(r.Nota))')">📋</button>
+                            <form method="post" asp-page-handler="BorrarReserva" style="display:inline"
+                                  onsubmit="return confirm('¿Borrar la reserva de @r.Titular, sus pasajeros y sus cobros? No se puede deshacer.')">
+                                <input type="hidden" name="fid" value="@Model.Fid">
+                                <input type="hidden" name="abrir" value="@Model.Abrir">
+                                <input type="hidden" name="id" value="@r.Id">
+                                <button class="btn-x" type="submit" title="Borrar la reserva">🗑</button>
+                            </form>
+                        }
+                    </span>
                 </summary>
 
                 <div class="trav-grupo-cuerpo">
@@ -523,5 +550,41 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
         var f = document.getElementById('ficha@(Model.Abrir)');
         if (f) f.scrollIntoView({ behavior: 'smooth', block: 'center' });
     })();
+    </script>
+}
+
+@if (ed)
+{
+    @* Ventanita para la nota de una reserva. Va fuera de todo formulario, igual
+       que la del operativo: el texto se manda solo cuando se toca Guardar. *@
+    <div id="modalNota" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(35,51,46,.55);z-index:999;align-items:center;justify-content:center;padding:16px">
+        <form method="post" asp-page-handler="Nota"
+              style="background:var(--surface);color:var(--ink);width:100%;max-width:520px;padding:22px;border-radius:14px;box-shadow:0 14px 44px rgba(0,0,0,.25)">
+            <input type="hidden" name="fid" value="@Model.Fid">
+            <input type="hidden" name="abrir" value="@Model.Abrir">
+            <input type="hidden" name="id" id="notaId" value="0">
+            <h2 id="notaTitulo" style="margin:0 0 4px">Nota</h2>
+            <p class="trav-hint" style="margin:0 0 14px">
+                Lo que haga falta acordarse de <b>esta reserva</b>: cómo pagó, qué pidió,
+                con quién se arregló. No entra en ninguna cuenta.
+            </p>
+            <textarea name="nota" id="notaTexto" rows="7" style="width:100%"
+                      placeholder="Ej: paga el saldo en efectivo el día de la salida."></textarea>
+            <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">
+                <button type="button" class="btn btn-ghost" onclick="cerrarNota()">Cancelar</button>
+                <button type="submit" class="btn btn-accent">💾 Guardar</button>
+            </div>
+        </form>
+    </div>
+    <script>
+        function notaReserva(id, titular, texto) {
+            document.getElementById('notaId').value = id;
+            document.getElementById('notaTitulo').textContent = 'Nota · ' + titular;
+            var t = document.getElementById('notaTexto');
+            t.value = texto;
+            document.getElementById('modalNota').style.display = 'flex';
+            t.focus();
+        }
+        function cerrarNota() { document.getElementById('modalNota').style.display = 'none'; }
     </script>
 }

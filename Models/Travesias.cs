@@ -386,6 +386,11 @@ namespace Wamani.Reservas.Models
         [Display(Name = "Pagado")]
         public bool Pagado { get; set; }
 
+        // Los comprobantes de pago que se suben (uno o varios). Se guarda igual
+        // que en el operativo de Wamani: el texto lo arma Services/Adjuntos.
+        [Display(Name = "Comprobante")]
+        public string? Comprobante { get; set; }
+
         public bool EsDeGuias => Base == BaseCosto.Guia;
     }
 

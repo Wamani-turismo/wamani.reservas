@@ -124,7 +124,7 @@ else
     </div>
 
     @* ================= LOS GASTOS ================= *@
-    <form method="post" asp-page-handler="Guardar">
+    <form method="post" asp-page-handler="Guardar" enctype="multipart/form-data">
     <input type="hidden" name="fid" value="@Model.Fid">
     <div class="card">
         <h2>Los gastos y proveedores</h2>
@@ -153,6 +153,8 @@ else
                         <th class="num" style="width:118px">Seña</th>
                         <th class="num" style="width:118px">Saldo</th>
                         <th style="width:60px">Pagado</th>
+                        <th style="width:150px">Comprobante</th>
+                        <th class="trav-acc" style="width:70px"></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -167,10 +169,10 @@ else
                     if (g.Grupo != grupoActual)
                     {
                         grupoActual = g.Grupo;
-                        <tr class="gru"><td colspan="10">@g.Grupo</td></tr>
+                        <tr class="gru"><td colspan="12">@g.Grupo</td></tr>
                     }
 
-                    <tr class="@cls">
+                    <tr class="@cls trav-fila">
                         <td>
                             <input type="hidden" name="gid" value="@g.Id">
                             <input type="hidden" name="nota" value="@g.Nota">
@@ -246,11 +248,32 @@ else
                             <input type="checkbox" checked="@g.Pagado" disabled="@(!ed)"
                                    onchange="this.previousElementSibling.value=this.checked?'1':'0'">
                         </td>
+                        <td>
+                            @* El comprobante del pago, igual que en el operativo de Wamani:
+                               se suben uno o varios y quedan colgados de esta fila. *@
+                            @if (ed)
+                            {
+                                <input type="file" name="comp_@g.Id" accept="image/*,.pdf" multiple class="in-comp">
+                            }
+                            <partial name="_Adjuntos" model="@(g.Comprobante ?? "")" />
+                        </td>
+                        <td class="trav-acc">
+                            @if (ed)
+                            {
+                                <button type="button" class="btn-mini btn-nota @(string.IsNullOrEmpty(g.Nota) ? "" : "con-nota")"
+                                        title="@(string.IsNullOrEmpty(g.Nota) ? "Escribir una nota sobre este gasto" : g.Nota)"
+                                        onclick="abrirNota(this)">📋</button>
+                                <button class="btn-x" type="submit" title="Borrar esta fila"
+                                        formaction="?handler=BorrarGasto&amp;fid=@Model.Fid&amp;id=@g.Id"
+                                        formnovalidate
+                                        onclick="return confirm('¿Borrar la fila de @g.Nombre? Sale del operativo de esta salida.')">🗑</button>
+                            }
+                        </td>
                     </tr>
                 }
                 @if (Model.Filas.Count == 0)
                 {
-                    <tr><td colspan="10" class="trav-vacio">
+                    <tr><td colspan="12" class="trav-vacio">
                         Esta travesía todavía no tiene costos cargados.
                         <a asp-page="/Travesias/Costos" asp-route-id="@Model.Travesia.Id">Cargalos acá</a>.
                     </td></tr>
@@ -260,7 +283,7 @@ else
                     <tr>
                         <td colspan="5" style="text-align:right;font-weight:700">Total cargado</td>
                         <td class="num" style="font-weight:700">@TravBase.Money(c.Cargado)</td>
-                        <td colspan="4"></td>
+                        <td colspan="6"></td>
                     </tr>
                 </tfoot>
             </table>
@@ -383,4 +406,50 @@ else
             </div>
         }
     </div>
+}
+
+@if (Model.PuedeEditar)
+{
+    @* Ventanita para la nota de un gasto. Va FUERA del formulario a propósito:
+       así el textarea no se manda como un campo más y no desacomoda las listas
+       que viajan emparejadas por posición. *@
+    <div id="modalNota" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(35,51,46,.55);z-index:999;align-items:center;justify-content:center;padding:16px">
+        <div style="background:var(--surface);color:var(--ink);width:100%;max-width:520px;padding:22px;border-radius:14px;box-shadow:0 14px 44px rgba(0,0,0,.25)">
+            <h2 id="notaTitulo" style="margin:0 0 4px">Nota</h2>
+            <p class="trav-hint" style="margin:0 0 14px">
+                Lo que haga falta acordarse de esto <b>en esta salida</b>: con quién se
+                arregló, qué incluye, por qué salió distinto. No entra en ninguna cuenta.
+            </p>
+            <textarea id="notaTexto" rows="7" style="width:100%"
+                      placeholder="Ej: se pagó en efectivo a Don Ramón, incluye la cena de los dos guías."></textarea>
+            <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">
+                <button type="button" class="btn btn-ghost" onclick="cerrarNota()">Cancelar</button>
+                <button type="button" class="btn btn-accent" onclick="guardarNota()">💾 Guardar</button>
+            </div>
+        </div>
+    </div>
+    <script>
+    // La nota de cada gasto (el botón 📋), igual que en el operativo de Wamani:
+    // el texto vive en un campo escondido de la fila y la ventanita lo lee y lo
+    // escribe. Al guardar se manda el operativo entero.
+    var filaNota = null;
+    function abrirNota(btn) {
+        filaNota = btn.closest('.trav-fila');
+        var nombre = filaNota.querySelector('b');
+        document.getElementById('notaTitulo').textContent =
+            nombre ? ('Nota · ' + nombre.textContent.trim()) : 'Nota';
+        var t = document.getElementById('notaTexto');
+        t.value = filaNota.querySelector('input[name=nota]').value;
+        document.getElementById('modalNota').style.display = 'flex';
+        t.focus();
+    }
+    function cerrarNota() { document.getElementById('modalNota').style.display = 'none'; filaNota = null; }
+    function guardarNota() {
+        if (!filaNota) return;
+        filaNota.querySelector('input[name=nota]').value = document.getElementById('notaTexto').value;
+        var form = filaNota.closest('form');
+        cerrarNota();
+        if (form) form.submit();
+    }
+    </script>
 }

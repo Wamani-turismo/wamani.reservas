@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Wamani.Reservas.Data;
 using Wamani.Reservas.Models;
@@ -15,7 +17,8 @@ namespace Wamani.Reservas.Pages.Travesias;
 // rendición: cuánto puso cada uno y quién le tiene que pasar plata a quién.
 public class OperativoModel : TravBase
 {
-    public OperativoModel(AppDbContext db) : base(db) { }
+    private readonly IWebHostEnvironment _env;
+    public OperativoModel(AppDbContext db, IWebHostEnvironment env) : base(db) => _env = env;
 
     [BindProperty(SupportsGet = true)] public int Fid { get; set; }
 
@@ -64,7 +67,7 @@ public class OperativoModel : TravBase
     // Las listas llegan emparejadas por posición: cada fila aporta exactamente un
     // valor a cada lista. Los tildes van por un campo oculto que siempre manda
     // valor (un checkbox sin marcar no manda nada y correría todo un lugar).
-    public IActionResult OnPostGuardar(int fid, int guias, List<int> gid, List<decimal> precio,
+    public async Task<IActionResult> OnPostGuardar(int fid, int guias, List<int> gid, List<decimal> precio,
         List<int> cuantos, List<int> dias, List<int> liberados,
         List<string> paga, List<string> fuera, List<decimal> sena, List<decimal> saldo,
         List<string> fsena, List<string> fsaldo, List<string> pagado, List<string> nota)
@@ -103,9 +106,38 @@ public class OperativoModel : TravBase
             g.Pagado          = Si(pagado, i);
             g.Nota            = string.IsNullOrWhiteSpace(nota.ElementAtOrDefault(i))
                                 ? null : nota[i]!.Trim();
+
+            // Los comprobantes del pago: se suman a los que ya tenia la fila,
+            // igual que en el operativo de Wamani.
+            g.Comprobante     = await GuardarArchivosAsync($"comp_{g.Id}", g.Comprobante);
         }
         Db.SaveChanges();
         Aviso = "Operativo guardado.";
+        return RedirectToPage(new { fid });
+    }
+
+    // Guarda los archivos que vinieron en ese campo y los agrega a los que ya
+    // estaban (asi un gasto puede tener dos o tres comprobantes).
+    private async Task<string?> GuardarArchivosAsync(string campo, string? actual)
+    {
+        var archivos = Request.Form.Files.GetFiles(campo);
+        if (archivos == null || archivos.Count == 0) return actual;
+        var carpeta = Wamani.Reservas.Services.Comprobantes.Carpeta(_env);
+        return await Wamani.Reservas.Services.Adjuntos.AgregarAsync(archivos, carpeta, actual);
+    }
+
+    // Borrar una fila del operativo de ESTA salida. No toca la plantilla de
+    // costos de la travesia: la fila vuelve con "Rehacer desde la plantilla".
+    public IActionResult OnPostBorrarGasto(int fid, int id)
+    {
+        if (!PuedeEditar) return RedirectToPage(new { fid });
+        var g = Db.TravGastos.FirstOrDefault(x => x.Id == id && x.FechaId == fid);
+        if (g != null)
+        {
+            Db.TravGastos.Remove(g);
+            Db.SaveChanges();
+            Aviso = $"Se borró «{g.Nombre}» de esta salida.";
+        }
         return RedirectToPage(new { fid });
     }
 

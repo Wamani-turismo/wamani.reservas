@@ -150,6 +150,7 @@ using (var scope = app.Services.CreateScope())
     EnsureSqliteColumn(db, "TravFechas", "Guias", "INTEGER NOT NULL DEFAULT 2");
     EnsureSqliteColumn(db, "TravCostos", "Liberados", "INTEGER NOT NULL DEFAULT 0");
     EnsureSqliteColumn(db, "TravReservas", "Email", "TEXT NULL");
+    EnsureSqliteColumn(db, "TravGastos", "Comprobante", "TEXT NULL");
     EnsureSqliteColumn(db, "TravGastos", "Liberados", "INTEGER NOT NULL DEFAULT 0");
     EnsureSqliteColumn(db, "Reservas", "PrecioManual", "INTEGER NOT NULL DEFAULT 0");
     EnsureSqliteColumn(db, "Reservas", "EsTravesia", "INTEGER NOT NULL DEFAULT 0");
@@ -588,6 +589,7 @@ using (var scope = app.Services.CreateScope())
         db.Database.ExecuteSqlRaw(@"ALTER TABLE ""TravFechas"" ADD COLUMN IF NOT EXISTS ""Guias"" integer NOT NULL DEFAULT 2;");
         db.Database.ExecuteSqlRaw(@"ALTER TABLE ""TravCostos"" ADD COLUMN IF NOT EXISTS ""Liberados"" integer NOT NULL DEFAULT 0;");
         db.Database.ExecuteSqlRaw(@"ALTER TABLE ""TravReservas"" ADD COLUMN IF NOT EXISTS ""Email"" text NULL;");
+        db.Database.ExecuteSqlRaw(@"ALTER TABLE ""TravGastos"" ADD COLUMN IF NOT EXISTS ""Comprobante"" text NULL;");
         db.Database.ExecuteSqlRaw(@"ALTER TABLE ""TravGastos"" ADD COLUMN IF NOT EXISTS ""Liberados"" integer NOT NULL DEFAULT 0;");
         // Quién movió plata: se anota una línea por cada guardado que cambia dinero
         // Libreta de alias de los proveedores (a quien transferir), agrupada por region

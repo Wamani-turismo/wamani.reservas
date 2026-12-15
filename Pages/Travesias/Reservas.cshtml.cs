@@ -171,6 +171,20 @@ public class ReservasModel : TravBase
         return Volver();
     }
 
+    // La nota de una reserva: la ventanita del boton 📋, igual que en el operativo.
+    public IActionResult OnPostNota(int id, string? nota)
+    {
+        if (!PuedeEditar) return Volver();
+        var r = Db.TravReservas.FirstOrDefault(x => x.Id == id);
+        if (r == null) return Volver();
+        var t = (nota ?? "").Trim();
+        if (t.Length > 300) t = t.Substring(0, 300);
+        r.Nota = t.Length == 0 ? null : t;
+        Db.SaveChanges();
+        Aviso = "Nota guardada.";
+        return Volver();
+    }
+
     public IActionResult OnPostBorrarReserva(int id)
     {
         if (!PuedeEditar) return Volver();

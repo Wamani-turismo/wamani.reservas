@@ -45,82 +45,109 @@ else
 {
     var s = Model.Salida!;
 
-    <div class="trav-cards">
-        <div class="trav-card">
-            <div class="lab">Personas / guías</div>
-            <div class="val">@c.Pax <span style="font-size:.9rem;color:var(--muted)">/ @c.Guias</span></div>
-            <div class="sub">cupos: @s.Cupos</div>
-        </div>
-        <div class="trav-card">
-            <div class="lab">Previsto (la plantilla)</div>
-            <div class="val sm">@TravBase.Money(Model.Teorico)</div>
-            <div class="sub">con esta cantidad de gente</div>
-        </div>
-        <div class="trav-card">
-            <div class="lab">Cargado en la salida</div>
-            <div class="val sm">@TravBase.Money(c.Cargado)</div>
-            <div class="sub">
-                @if (c.SinPagar > 0) { <span class="trav-neg">falta pagar @TravBase.Money(c.SinPagar)</span> }
-                else { <text>todo pagado</text> }
-            </div>
-        </div>
-        <div class="trav-card ok">
-            <div class="lab">Ganancia de la salida</div>
-            <div class="val sm">@TravBase.Money(c.Ganancia)</div>
-            <div class="sub">le toca a cada uno @TravBase.Money(c.CadaUno)</div>
+    @* El encabezado va igual que el de "Preparar salida" de las excursiones:
+       primero quiénes van, después cuánto sale. Nada de tarjetas sueltas con
+       datos mezclados. *@
+    <p class="subtitle" style="margin:-4px 0 18px">
+        <b>@Model.Travesia.Nombre</b> ·
+        @s.DiaSemana() @s.Fecha.ToString("dd/MM/yyyy")
+        al @s.Fecha.AddDays(Math.Max(1, Model.Travesia.Dias) - 1).ToString("dd/MM/yyyy")
+        · @Model.Travesia.Dias días
+        @if (!s.EstaAbierta) { <span class="trav-pill pill-in">@s.Estado</span> }
+    </p>
+
+    @* ---------- Quiénes van ---------- *@
+    <div class="card">
+        <h2>Pasajeros de esta salida (@c.Pax)</h2>
+        @if (Model.Anotados.Count == 0)
+        {
+            <p class="trav-vacio" style="margin:0">Nadie anotado todavía.</p>
+        }
+        else
+        {
+            <div>@Model.ListaDeGrupos()</div>
+            <p class="trav-hint" style="margin:10px 0 0">
+                @c.Pax de @s.Cupos cupos (@Math.Max(0, s.Cupos - c.Pax) libres) ·
+                vendido <b>@TravBase.Money(c.Vendido)</b> ·
+                @if (c.FaltaCobrar > 0)
+                {
+                    <span class="al">falta cobrar @TravBase.Money(c.FaltaCobrar)</span>
+                }
+                else
+                {
+                    <span class="ok">todo cobrado</span>
+                }
+            </p>
+            <p class="trav-hint" style="margin:6px 0 0">
+                Datos del seguro:
+                @if (Model.PaxCompletos < c.Pax)
+                {
+                    <span class="al">
+                        @Model.PaxCompletos de @c.Pax — faltan el documento o la fecha
+                        de nacimiento de @(c.Pax - Model.PaxCompletos)
+                    </span>
+                }
+                else
+                {
+                    <span class="ok">los @c.Pax listos ✔</span>
+                }
+            </p>
+        }
+        <div style="margin-top:12px">
+            <a class="btn btn-ghost" asp-page="/Travesias/Reservas" asp-route-fid="@Model.Fid">
+                👥 Ver todas las reservas de esta salida
+            </a>
         </div>
     </div>
 
-    @* ================= LA GENTE =================
-       El alta de pasajeros se fue a la pantalla de Reservas: el operativo es la
-       SALIDA (gastos, proveedores, rendicion) y las reservas son las PERSONAS.
-       Aca queda solo el resumen, para saber con cuanta gente se esta contando. *@
+    @* ---------- Cuánto sale ---------- *@
+    var sinCargar = Math.Max(0, Model.Teorico - c.Cargado);
+    var deMas     = Math.Max(0, c.Cargado - Model.Teorico);
+
     <div class="card">
-        <h2>La gente anotada</h2>
-        <div class="trav-cards">
-            <div class="trav-card">
-                <div class="lab">Personas</div>
-                <div class="val sm">@c.Pax <span class="sub">de @s.Cupos cupos</span></div>
-                <div class="sub">@Model.Anotados.Count grupo(s) anotado(s)</div>
+        <h2>Cuánto sale esta salida</h2>
+        <div class="resumen">
+            <div class="item">
+                <div class="label">Previsto (según la travesía)</div>
+                <div class="val">@TravBase.Money(Model.Teorico)</div>
             </div>
-            <div class="trav-card">
-                <div class="lab">Vendido</div>
-                <div class="val sm">@TravBase.Money(c.Vendido)</div>
-                <div class="sub">
-                    @if (c.FaltaCobrar > 0)
-                    {
-                        <span class="trav-neg">falta cobrar @TravBase.Money(c.FaltaCobrar)</span>
-                    }
-                    else
-                    {
-                        <span>todo cobrado</span>
-                    }
+            <div class="item">
+                <div class="label">Cargado en este operativo</div>
+                <div class="val">@TravBase.Money(c.Cargado)</div>
+            </div>
+            @if (sinCargar > 0)
+            {
+                <div class="item">
+                    <div class="label">Sin cargar</div>
+                    <div class="val" style="color:#b91c1c">🔴 @TravBase.Money(sinCargar)</div>
+                </div>
+            }
+            else if (deMas > 0)
+            {
+                <div class="item">
+                    <div class="label">Cargado de más que lo previsto</div>
+                    <div class="val" style="color:var(--warn)">@TravBase.Money(deMas)</div>
+                </div>
+            }
+            else
+            {
+                <div class="item">
+                    <div class="label">Sin cargar</div>
+                    <div class="val" style="color:var(--ok)">✔ nada</div>
+                </div>
+            }
+            <div class="item">
+                <div class="label">Falta pagar</div>
+                <div class="val" style="@(c.SinPagar > 0 ? "color:#b91c1c" : "color:var(--ok)")">
+                    @(c.SinPagar > 0 ? TravBase.Money(c.SinPagar) : "✔ nada")
                 </div>
             </div>
-            <div class="trav-card">
-                <div class="lab">Datos del seguro</div>
-                <div class="val sm">@Model.PaxCompletos <span class="sub">de @c.Pax</span></div>
-                <div class="sub">
-                    @if (Model.PaxCompletos < c.Pax)
-                    {
-                        <span class="trav-neg">faltan documento o fecha de nacimiento</span>
-                    }
-                    else
-                    {
-                        <span>listos</span>
-                    }
-                </div>
-            </div>
         </div>
-        <div class="trav-hint" style="margin-top:12px">
-            Los pasajeros se anotan y se les cargan los datos en <b>Reservas</b>,
-            y de ahí sale el comprobante para mandarle al cliente.
-        </div>
-        <div style="margin-top:12px">
-            <a class="btn btn-accent" asp-page="/Travesias/Reservas" asp-route-fid="@Model.Fid">
-                Ver las reservas de esta salida
-            </a>
-        </div>
+        <p class="trav-hint" style="margin:12px 0 0">
+            El previsto sale de los costos de la travesía con @c.Pax pasajero(s) y
+            @c.Guias guía(s), <b>sin nada liberado</b>. La ganancia y lo que le toca a
+            cada uno están al pie, en la rendición.
+        </p>
     </div>
 
     @* ================= LOS GASTOS ================= *@
@@ -260,10 +287,10 @@ else
                         <td class="trav-acc">
                             @if (ed)
                             {
-                                <button type="button" class="btn-mini btn-nota @(string.IsNullOrEmpty(g.Nota) ? "" : "con-nota")"
+                                <button type="button" class="btn-mini btn-mini-ghost btn-nota @(string.IsNullOrEmpty(g.Nota) ? "" : "con-nota")"
                                         title="@(string.IsNullOrEmpty(g.Nota) ? "Escribir una nota sobre este gasto" : g.Nota)"
                                         onclick="abrirNota(this)">📋</button>
-                                <button class="btn-x" type="submit" title="Borrar esta fila"
+                                <button class="btn-mini btn-mini-danger" type="submit" title="Borrar esta fila"
                                         formaction="?handler=BorrarGasto&amp;fid=@Model.Fid&amp;id=@g.Id"
                                         formnovalidate
                                         onclick="return confirm('¿Borrar la fila de @g.Nombre? Sale del operativo de esta salida.')">🗑</button>

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Hosting;
@@ -72,7 +73,7 @@ public class ReservasModel : TravBase
     // Entra TODO de una: el grupo, cada pasajero con su documento y su fecha de
     // nacimiento, y la sena. Al terminar la ficha ya esta hecha y el comprobante
     // listo para mandar. Antes habia que cargarlo en tres pasos y era un embole.
-    public IActionResult OnPostAnotar(int fechaId, string titular, int pax, decimal precioPP,
+    public async Task<IActionResult> OnPostAnotar(int fechaId, string titular, int pax, decimal precioPP,
                                       string quien, string? telefono, string? email, string? nota,
                                       List<string> pnombre, List<string> pdni, List<string> pnac,
                                       decimal sena, DateTime senaFecha, string? senaQuien)
@@ -137,7 +138,9 @@ public class ReservasModel : TravBase
                 Tipo = "Seña",
                 Monto = sena,
                 Fecha = senaFecha == default ? DateTime.Today : senaFecha.Date,
-                Quien = Socio.Valido(senaQuien)
+                Quien = Socio.Valido(senaQuien),
+                // El comprobante que mandó el cliente, igual que en la reserva de Wamani
+                Comprobante = await GuardarArchivosAsync("senaArchivo", null)
             });
         }
         Db.SaveChanges();
@@ -261,8 +264,8 @@ public class ReservasModel : TravBase
     }
 
     // ---------- LOS COBROS ----------
-    public IActionResult OnPostCobrar(int reservaId, string tipo, decimal monto,
-                                      DateTime fecha, string quien)
+    public async Task<IActionResult> OnPostCobrar(int reservaId, string tipo, decimal monto,
+                                                 DateTime fecha, string quien)
     {
         if (!PuedeEditar) return Volver();
         if (monto == 0) return Volver();
@@ -272,7 +275,8 @@ public class ReservasModel : TravBase
             Tipo = string.IsNullOrWhiteSpace(tipo) ? "Seña" : tipo,
             Monto = monto,
             Fecha = fecha == default ? DateTime.Today : fecha.Date,
-            Quien = Socio.Valido(quien)
+            Quien = Socio.Valido(quien),
+            Comprobante = await GuardarArchivosAsync("pagoArchivo", null)
         });
         Db.SaveChanges();
         Aviso = "Cobro anotado.";
@@ -339,6 +343,16 @@ public class ReservasModel : TravBase
 
         var nombre = $"Reserva - {Limpiar(r.Titular)} - {f.Fecha:dd-MM-yyyy}.pdf";
         return File(pdf, "application/pdf", nombre);
+    }
+
+    // Guarda los archivos que vinieron en ese campo y los agrega a los que ya
+    // habia. Es el mismo servicio que usan las reservas y el operativo de Wamani.
+    private async Task<string?> GuardarArchivosAsync(string campo, string? actual)
+    {
+        var archivos = Request.Form.Files.GetFiles(campo);
+        if (archivos == null || archivos.Count == 0) return actual;
+        var carpeta = Wamani.Reservas.Services.Comprobantes.Carpeta(_env);
+        return await Wamani.Reservas.Services.Adjuntos.AgregarAsync(archivos, carpeta, actual);
     }
 
     // ---------- ayudas ----------

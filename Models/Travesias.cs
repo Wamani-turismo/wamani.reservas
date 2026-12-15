@@ -328,6 +328,11 @@ namespace Wamani.Reservas.Models
         [MaxLength(200)]
         [Display(Name = "Nota")]
         public string? Nota { get; set; }
+
+        // El comprobante que mando el cliente (la captura de la transferencia).
+        // Igual que en la reserva de Wamani: lo arma Services/Adjuntos.
+        [Display(Name = "Comprobante")]
+        public string? Comprobante { get; set; }
     }
 
     // EL OPERATIVO DE UNA SALIDA: la copia de la plantilla, congelada.

@@ -58,7 +58,7 @@
 {
 <div class="card">
     <h2>Anotar un grupo</h2>
-    <form method="post" asp-page-handler="Anotar">
+    <form method="post" asp-page-handler="Anotar" enctype="multipart/form-data">
         <input type="hidden" name="fid" value="@Model.Fid">
                             <input type="hidden" name="abrir" value="@Model.Abrir">
 
@@ -133,10 +133,16 @@
                     <option value="Canuto">Canuto</option>
                 </select>
             </div>
-            <div class="f" style="width:200px"><label>Total del grupo</label>
-                <div class="val sm" id="verTotal" style="padding-top:4px">—</div></div>
-            <div class="f" style="width:200px"><label>Queda de saldo</label>
-                <div class="val sm" id="verSaldo" style="padding-top:4px">—</div></div>
+            <div class="f" style="min-width:230px"><label>Comprobante de la seña</label>
+                <input type="file" name="senaArchivo" accept="image/*,.pdf" multiple>
+                <div class="trav-hint">La captura que mandó el cliente. Podés subir más de una.</div>
+            </div>
+        </div>
+        <div class="trav-filtros" style="margin-top:14px">
+            <div class="f" style="min-width:210px"><label>Total del grupo</label>
+                <div class="trav-plata" id="verTotal">—</div></div>
+            <div class="f" style="min-width:210px"><label>Queda de saldo</label>
+                <div class="trav-plata resta" id="verSaldo">—</div></div>
         </div>
 
         <div style="margin-top:18px">
@@ -311,11 +317,11 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
                     @* Las acciones de la fila, igual que en las reservas de Wamani:
                        el comprobante, la nota y el tachito, siempre a la vista. *@
                     <span class="trav-acciones" onclick="event.stopPropagation()">
-                        <a class="btn-mini" asp-page-handler="Pdf" asp-route-id="@r.Id"
+                        <a class="btn-mini btn-mini-ghost" asp-page-handler="Pdf" asp-route-id="@r.Id"
                            asp-route-fid="@Model.Fid" title="Bajar el comprobante de reserva">📄</a>
                         @if (ed)
                         {
-                            <button type="button" class="btn-mini btn-nota @(string.IsNullOrEmpty(r.Nota) ? "" : "con-nota")"
+                            <button type="button" class="btn-mini btn-mini-ghost btn-nota @(string.IsNullOrEmpty(r.Nota) ? "" : "con-nota")"
                                     title="@(string.IsNullOrEmpty(r.Nota) ? "Escribir una nota sobre esta reserva" : r.Nota)"
                                     onclick="notaReserva(@r.Id, '@Html.Raw(Js(r.Titular))', '@Html.Raw(Js(r.Nota))')">📋</button>
                             <form method="post" asp-page-handler="BorrarReserva" style="display:inline"
@@ -323,7 +329,7 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
                                 <input type="hidden" name="fid" value="@Model.Fid">
                                 <input type="hidden" name="abrir" value="@Model.Abrir">
                                 <input type="hidden" name="id" value="@r.Id">
-                                <button class="btn-x" type="submit" title="Borrar la reserva">🗑</button>
+                                <button class="btn-mini btn-mini-danger" type="submit" title="Borrar la reserva">🗑</button>
                             </form>
                         }
                     </span>
@@ -385,7 +391,7 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
                                             <td>
                                                 @if (ed)
                                                 {
-                                                    <button class="btn-x" type="submit"
+                                                    <button class="btn-mini btn-mini-danger" type="submit"
                                                             formaction="?handler=BorrarPasajero&amp;id=@p.Id"
                                                             formnovalidate
                                                             onclick="return confirm('¿Sacar a este pasajero?')">✕</button>
@@ -440,24 +446,25 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
                     }
                     @foreach (var pg in Model.PagosDe(r.Id))
                     {
-                        <div class="trav-hint">
-                            @pg.Tipo @TravBase.Money(pg.Monto) ·
+                        <div class="trav-hint" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                            <span>@pg.Tipo <b>@TravBase.Money(pg.Monto)</b></span>
                             <span class="trav-pill @(pg.Quien == Socio.Canuto ? "pill-c" : "pill-w")">@pg.Quien</span>
-                            · @pg.Fecha.ToString("dd/MM/yyyy")
+                            <span>@pg.Fecha.ToString("dd/MM/yyyy")</span>
+                            <partial name="_Adjuntos" model="@(pg.Comprobante ?? "")" />
                             @if (ed)
                             {
                                 <form method="post" asp-page-handler="BorrarPago" style="display:inline">
                                     <input type="hidden" name="fid" value="@Model.Fid">
                             <input type="hidden" name="abrir" value="@Model.Abrir">
                                     <input type="hidden" name="id" value="@pg.Id">
-                                    <button class="btn-x" type="submit">✕</button>
+                                    <button class="btn-mini btn-mini-danger" type="submit" title="Borrar este cobro">🗑</button>
                                 </form>
                             }
                         </div>
                     }
                     @if (ed && falta != 0)
                     {
-                        <form method="post" asp-page-handler="Cobrar" style="margin-top:10px">
+                        <form method="post" asp-page-handler="Cobrar" enctype="multipart/form-data" style="margin-top:10px">
                             <input type="hidden" name="fid" value="@Model.Fid">
                             <input type="hidden" name="abrir" value="@Model.Abrir">
                             <input type="hidden" name="reservaId" value="@r.Id">
@@ -479,6 +486,8 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
                                         <option value="Canuto">Canuto</option>
                                     </select>
                                 </div>
+                                <div class="f" style="min-width:210px"><label>Comprobante del pago</label>
+                                    <input type="file" name="pagoArchivo" accept="image/*,.pdf" multiple></div>
                                 <button class="btn btn-accent" type="submit">Cobrar</button>
                             </div>
                         </form>

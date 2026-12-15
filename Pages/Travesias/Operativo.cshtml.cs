@@ -55,6 +55,11 @@ public class OperativoModel : TravBase
     // Cuantos pasajeros de la salida tienen los datos que pide el seguro
     public int PaxCompletos { get; set; }
 
+    // Los grupos anotados, escritos como en el operativo de Wamani:
+    // "Marcela Quispe (3) · Pedro Luna (2)"
+    public string ListaDeGrupos()
+        => string.Join(" · ", Anotados.Select(r => $"{r.Titular} ({r.Pax})"));
+
     public decimal TotalFila(TravGasto g) => TravCalc.Total(g, Cuenta.Pax, Cuenta.Guias);
     public int CantFila(TravGasto g) => TravCalc.Cantidad(g, Cuenta.Pax, Cuenta.Guias);
     public decimal PagadoFila(TravGasto g) => TravCalc.Pagado(g, Cuenta.Pax, Cuenta.Guias);

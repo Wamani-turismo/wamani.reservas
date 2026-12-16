@@ -103,6 +103,24 @@ public class CostosModel : TravBase
         return RedirectToPage(new { id });
     }
 
+    // Saca una fila del molde de la travesia (el tachito).
+    //
+    // Toca SOLO la plantilla: las salidas que ya tienen el operativo abierto se
+    // quedan con lo que tienen cargado, que es lo que de verdad se pago.
+    public IActionResult OnPostBorrarFila(int tid, int fila)
+    {
+        if (!PuedeEditar) return RedirectToPage(new { id = tid });
+        var c = Db.TravCostos.FirstOrDefault(x => x.Id == fila && x.TravesiaId == tid);
+        if (c == null) { Aviso = "Esa fila ya no está."; return RedirectToPage(new { id = tid }); }
+
+        var nombre = c.Nombre;
+        Db.TravCostos.Remove(c);
+        Db.SaveChanges();
+        Aviso = $"Se borró «{nombre}» del molde de la travesía. "
+              + "Las salidas con el operativo abierto quedaron como estaban.";
+        return RedirectToPage(new { id = tid });
+    }
+
     // Pasa los costos nuevos (y los renombrados) a las salidas ya abiertas.
     public IActionResult OnPostPasar(int id)
     {

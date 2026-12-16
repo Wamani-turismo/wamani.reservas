@@ -173,6 +173,7 @@ else
                     <th class="num" style="width:90px">Días</th>
                     <th style="width:120px">Guías liberados</th>
                     <th class="num" style="width:140px">Con @Model.Simular</th>
+                    <th class="trav-acc" style="width:104px"></th>
                 </tr>
             </thead>
             <tbody>
@@ -185,7 +186,7 @@ else
             {
                 var c = filas[i];
                 var nueva = c.Id == 0;
-                <tr>
+                <tr class="trav-fila">
                     <td>
                         <input type="hidden" name="fid" value="@c.Id">
                         <input type="text" name="nombre" value="@c.Nombre"
@@ -241,6 +242,21 @@ else
                             <div class="trav-hint">@Model.CantFila(c) × @TravBase.Money(c.Precio)@(c.Dias > 1 ? " × " + c.Dias + " días" : "")</div>
                         }
                     </td>
+                    @* Los mismos dos botones que en el operativo: la nota y el tachito. *@
+                    <td class="trav-acc">
+                        @if (Model.PuedeEditar && !nueva)
+                        {
+                            <div class="trav-acc-botones">
+                                <button type="button" class="btn-mini btn-mini-ghost btn-nota @(string.IsNullOrEmpty(c.Nota) ? "" : "con-nota")"
+                                        title="@(string.IsNullOrEmpty(c.Nota) ? "Escribir una nota sobre este costo" : c.Nota)"
+                                        onclick="abrirNota(this)">📋</button>
+                                <button class="btn-mini btn-mini-danger" type="submit" title="Borrar esta fila"
+                                        formaction="?handler=BorrarFila&amp;tid=@Model.Id&amp;fila=@c.Id"
+                                        formnovalidate
+                                        onclick="return confirm('¿Borrar «@c.Nombre» del molde de la travesía? Las salidas que ya tienen el operativo abierto no se tocan.')">🗑</button>
+                            </div>
+                        }
+                    </td>
                 </tr>
             }
             </tbody>
@@ -248,6 +264,7 @@ else
                 <tr>
                     <td colspan="7" style="text-align:right;font-weight:700">Costo con @Model.Simular personas y @Model.Guias guía(s)</td>
                     <td class="num" style="font-weight:700">@TravBase.Money(Model.CostoTotal)</td>
+                    <td class="trav-acc"></td>
                 </tr>
             </tfoot>
         </table>
@@ -280,4 +297,50 @@ else
         </form>
     </div>
 }
+}
+
+@if (Model.PuedeEditar)
+{
+    @* Ventanita para la nota de un costo. Va FUERA del formulario a propósito:
+       así el textarea no se manda como un campo más y no desacomoda las listas
+       que viajan emparejadas por posición. *@
+    <div id="modalNota" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(35,51,46,.55);z-index:999;align-items:center;justify-content:center;padding:16px">
+        <div style="background:var(--surface);color:var(--ink);width:100%;max-width:520px;padding:22px;border-radius:14px;box-shadow:0 14px 44px rgba(0,0,0,.25)">
+            <h2 id="notaTitulo" style="margin:0 0 4px">Nota</h2>
+            <p class="trav-hint" style="margin:0 0 14px">
+                Lo que haga falta acordarse de este costo <b>en todas las salidas</b>: con
+                quién se arregla, qué incluye, cada cuánto cambia. No entra en ninguna cuenta.
+            </p>
+            <textarea id="notaTexto" rows="7" style="width:100%"
+                      placeholder="Ej: lo arreglamos con Doña Rosa, incluye cena y desayuno."></textarea>
+            <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">
+                <button type="button" class="btn btn-ghost" onclick="cerrarNota()">Cancelar</button>
+                <button type="button" class="btn btn-accent" onclick="guardarNota()">💾 Guardar</button>
+            </div>
+        </div>
+    </div>
+    <script>
+    // La nota de cada costo (el botón 📋), igual que en el operativo: el texto
+    // vive en un campo escondido de la fila y la ventanita lo lee y lo escribe.
+    // Al guardar se manda la tabla entera.
+    var filaNota = null;
+    function abrirNota(btn) {
+        filaNota = btn.closest('.trav-fila');
+        var nombre = filaNota.querySelector('input[name=nombre]');
+        document.getElementById('notaTitulo').textContent =
+            nombre && nombre.value ? ('Nota · ' + nombre.value.trim()) : 'Nota';
+        var t = document.getElementById('notaTexto');
+        t.value = filaNota.querySelector('input[name=nota]').value;
+        document.getElementById('modalNota').style.display = 'flex';
+        t.focus();
+    }
+    function cerrarNota() { document.getElementById('modalNota').style.display = 'none'; filaNota = null; }
+    function guardarNota() {
+        if (!filaNota) return;
+        filaNota.querySelector('input[name=nota]').value = document.getElementById('notaTexto').value;
+        var form = filaNota.closest('form');
+        cerrarNota();
+        if (form) form.submit();
+    }
+    </script>
 }

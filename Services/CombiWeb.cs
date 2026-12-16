@@ -723,7 +723,6 @@ var INFO = {
  intro:'Una jornada para descubrir los paisajes más impactantes de Jujuy. Desde los cerros multicolores de la Quebrada de Humahuaca hasta la inmensidad blanca de Salinas Grandes, recorremos caminos de montaña, pueblos tradicionales y miradores panorámicos de la Puna.',
  datos:[['Duración','Aproximadamente 10 horas'],['Guía','En español']],
  ruta:[['Tilcara','Primera parada para desayunar y realizar una pausa antes del ascenso a la Puna.'],
-  ['Purmamarca','Parada en el mirador del Cerro de los Siete Colores.'],
   ['Cuesta de Lipán','Recorrido panorámico por uno de los caminos de montaña más imponentes del norte argentino.'],
   ['Abra de Potrerillos (4.170 msnm)','Punto más alto del recorrido, con vistas espectaculares de la cordillera.'],
   ['Salinas Grandes','Tiempo libre para caminar por el salar, tomar fotografías y conocer los piletones de extracción y los Ojos del Salar (sujetos a temporada y condiciones climáticas).'],
@@ -735,13 +734,12 @@ var INFO = {
  nota:''
 },
 32:{
- intro:'Una jornada para descubrir la exuberante selva de montaña de Jujuy. Viajamos desde San Salvador de Jujuy hacia las Yungas, atravesando los paisajes productivos del ramal jujeño, para recorrer dos circuitos del Parque Nacional Calilegua y conocer algunos de sus rincones más especiales: la Fuente del Jaguar, el Refugio del Tapir y el Cañón de los Loros.',
+ intro:'Una jornada para descubrir la exuberante selva de montaña de Jujuy. Viajamos desde San Salvador de Jujuy hacia las Yungas, atravesando los paisajes productivos del ramal jujeño, para recorrer el Parque Nacional Calilegua y conocer algunos de sus rincones más especiales: la Fuente del Jaguar, el Refugio del Tapir y el Cañón de los Loros.',
  datos:[['Duración','Jornada completa'],['Guía','En español']],
  ruta:[['Camino a las Yungas','Atravesamos la zona productiva del ramal jujeño, entre extensos cañaverales y paisajes característicos de la región.'],
-  ['Parque Nacional Calilegua · Primer circuito','Caminata interpretativa por senderos habilitados, acompañados por el guía de la excursión. Durante el recorrido descubrimos la flora y buscamos avistar aves y fauna autóctona.'],
   ['Fuente del Jaguar, Refugio del Tapir y Cañón de los Loros','Visitamos estos atractivos naturales en un recorrido por el corazón de las Yungas, acompañados por un guía local de San Francisco, que nos acerca a la riqueza natural de la región.'],
   ['San Francisco','Pausa en el pueblo para almorzar (almuerzo no incluido).'],
-  ['Parque Nacional Calilegua · Segundo circuito','Después del almuerzo regresamos al parque para realizar una segunda caminata guiada por un sendero diferente, acompañados por el guía de la excursión.']],
+  ['Parque Nacional Calilegua · Sendero','Después del almuerzo regresamos al parque para realizar una caminata guiada por un sendero, acompañados por el guía de la excursión.']],
  cierre:'Regreso a San Salvador de Jujuy al finalizar el recorrido.',
  si:['Traslado ida y vuelta en combi desde San Salvador de Jujuy.','Wi-Fi a bordo.','Guía acompañante durante todo el recorrido.','Guía local de San Francisco para el circuito Fuente del Jaguar, Refugio del Tapir y Cañón de los Loros.','Coordinación y asistencia durante la excursión.','Seguro de pasajeros.','<b class="kitx">Kit de Wamani</b> para cada pasajero.'],
  no:['Almuerzo y otras comidas.','Actividades opcionales.','Gastos personales.'],

@@ -160,7 +160,8 @@ else
         las mulas) y ahí la cantidad la ponés vos.
         Una comida o una noche se cargan en <b>dos filas</b>: la de los pasajeros y la de los guías.
         Los <b>días</b> casi siempre son 1; se usan sólo para lo que se paga por jornada.
-        Borrá el nombre de una fila y guardá para sacarla.
+        Abajo de todo hay <b>seis renglones en blanco</b>: escribí los que necesites y guardá una
+        sola vez — las que dejes vacías no se guardan. Para sacar una fila, el <b>🗑</b> de la derecha.
     </div>
     <div class="table-wrap">
         <table class="trav-tabla">
@@ -179,8 +180,14 @@ else
             <tbody>
             @{
                 var filas = Model.Filas.ToList();
-                // una fila vacía al final para agregar sin botones
-                filas.Add(new TravCosto { Id = 0, Grupo = "Comidas", Base = BaseCosto.Pax, Cuantos = 1, Dias = 1 });
+                // VARIAS filas vacías al final, no una sola: cargar un día entero
+                // son cinco o seis renglones y volver a guardar cada vez es un
+                // suplicio. Las que queden sin nombre no se guardan.
+                for (var k = 0; k < 6; k++)
+                {
+                    filas.Add(new TravCosto { Id = 0, Grupo = GrupoDia.SinDia,
+                                              Base = BaseCosto.Pax, Cuantos = 1, Dias = 1 });
+                }
             }
             @for (var i = 0; i < filas.Count; i++)
             {

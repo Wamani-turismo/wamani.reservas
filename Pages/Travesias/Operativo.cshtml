@@ -261,11 +261,21 @@ else
                             @if (!string.IsNullOrEmpty(g.Nota)) { <div class="trav-hint">@g.Nota</div> }
                             @* El precio va acá abajo, que es donde hay lugar para verlo
                                entero, y deja la barra mas corta. *@
+                            @* El precio viene trabado a proposito: es el que se congelo
+                               cuando se abrio esta salida. Para cambiarlo hay que apretar
+                               «corregir», y la fila queda marcada mientras se edita, asi
+                               nadie lo toca de pasada ni lo pisa sin querer. *@
                             <div class="trav-precio">
                                 <span>$</span>
                                 <input type="number" name="precio" value="@TravBase.Num(g.Precio)"
-                                       step="500" disabled="@(!ed)">
+                                       step="500" disabled="@(!ed)" readonly="@ed">
                                 <span class="trav-hint">@Model.ComoSeCobra(g)</span>
+                                @if (ed)
+                                {
+                                    <button type="button" class="link-mini btn-corregir"
+                                            title="Cambiar este precio sólo en esta salida"
+                                            onclick="corregirPrecio(this)">✏️ corregir</button>
+                                }
                             </div>
                         </td>
                         <td class="num">
@@ -396,7 +406,28 @@ else
                     tr.classList.toggle('fila-pagada', !!todo);
                     tr.classList.toggle('fila-a-medias', cargado > 0 && !todo);
                 }
-                var filas = document.querySelectorAll('.trav-tabla tr.trav-fila');
+                // EL PRECIO VIENE TRABADO. Se destraba fila por fila con «corregir» y
+    // mientras esta abierto la fila queda pintada, para que se vea que se
+    // esta tocando un numero que ya estaba cerrado.
+    window.corregirPrecio = function (btn) {
+        var tr  = btn.closest('.trav-fila');
+        var inp = tr.querySelector('input[name=precio]');
+        if (!inp) return;
+        if (inp.readOnly) {
+            inp.readOnly = false;
+            tr.classList.add('fila-editando');
+            btn.textContent = '🔒 listo';
+            btn.title = 'Volver a trabarlo';
+            inp.focus(); inp.select();
+        } else {
+            inp.readOnly = true;
+            tr.classList.remove('fila-editando');
+            btn.textContent = '✏️ corregir';
+            btn.title = 'Cambiar este precio sólo en esta salida';
+        }
+    };
+
+    var filas = document.querySelectorAll('.trav-tabla tr.trav-fila');
                 filas.forEach(function (tr) {
                     tr.addEventListener('input', function () { pintar(tr); });
                     tr.addEventListener('change', function () { setTimeout(function () { pintar(tr); }, 0); });

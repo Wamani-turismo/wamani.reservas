@@ -118,4 +118,17 @@
     /* La plata del alta: grande, que se lea de lejos mientras se carga */
     .trav-plata { font-size:1.45rem; font-weight:700; color:var(--verde-oscuro); line-height:1.15 }
     .trav-plata.resta { color:var(--naranja, #D2673A) }
+
+    /* EL PRECIO DEL OPERATIVO VIENE TRABADO: se ve, pero no se escribe hasta
+       apretar «corregir». Asi nadie pisa de pasada un numero ya cerrado. */
+    .trav-precio input[readonly] { background:var(--dorado-soft); border-style:dashed;
+                                   color:var(--ink-soft); cursor:default }
+    .trav-precio .btn-corregir { white-space:nowrap; font-size:.7rem }
+    /* La fila mientras se le esta tocando el precio. Va DESPUES de pagada y a
+       medias para que gane el color de «ojo, esto se esta editando». */
+    .trav-tabla tr.fila-editando td { background:var(--dorado-soft) }
+    .trav-tabla tr.fila-editando td:first-child { box-shadow:inset 4px 0 0 var(--dorado) }
+    .trav-tabla tr.fila-editando .trav-precio input { background:var(--surface);
+                                                      border-style:solid; color:var(--ink);
+                                                      font-weight:700 }
 </style>

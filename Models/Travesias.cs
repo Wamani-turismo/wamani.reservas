@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
+using System.Linq;
 
 namespace Wamani.Reservas.Models
 {
@@ -62,6 +63,27 @@ namespace Wamani.Reservas.Models
         public const string SinDia  = "Sin día asignado";
 
         public static string Dia(int n) => $"Día {n}";
+
+        // DONDE SE DUERME CADA DIA. Se carga en la travesia, un lugar por linea
+        // (o separados por coma) y en orden: el primero es el dia 1.
+        public static string[] Lugares(string? texto)
+            => (texto ?? "").Split(new[] { '\n', '\r', ',', ';' },
+                                   StringSplitOptions.RemoveEmptyEntries)
+                            .Select(x => x.Trim())
+                            .Where(x => x.Length > 0)
+                            .ToArray();
+
+        // Como se LEE el grupo en pantalla: "Día 2" con los lugares cargados se
+        // lee "Día 2 · Chiyayoc". Lo que se GUARDA en cada fila sigue siendo
+        // "Día 2" a secas, asi cambiarle el lugar a un dia no mueve ni una fila.
+        public static string Etiqueta(string? grupo, string? lugares)
+        {
+            var g = (grupo ?? "").Trim();
+            var n = Rango(g);
+            if (n < 1 || n > 60) return g;      // no es un dia
+            var l = Lugares(lugares);
+            return n <= l.Length ? $"{g} · {l[n - 1]}" : g;
+        }
 
         // La lista que se ofrece para una travesia de tantos dias.
         public static string[] Para(int dias)
@@ -147,6 +169,13 @@ namespace Wamani.Reservas.Models
         [Range(1, 30)]
         [Display(Name = "Dias")]
         public int Dias { get; set; } = 5;
+
+        // El lugar de cada dia, en orden, separados por coma: "Iruya, Chiyayoc,
+        // Rodeo Colorado, Cuesta Azul, Nazareno". Es solo para LEER mejor la
+        // lista de dias; no cambia ninguna cuenta.
+        [MaxLength(400)]
+        [Display(Name = "Lugar de cada dia")]
+        public string? Lugares { get; set; }
 
         [Display(Name = "Precio por persona")]
         public decimal Precio { get; set; }

@@ -126,6 +126,9 @@ else
                 <input type="text" name="detalle" value="@Model.Actual.Detalle"></div>
             <div class="f" style="width:90px"><label>Días</label>
                 <input type="number" name="dias" value="@Model.Actual.Dias" min="1"></div>
+            <div class="f" style="min-width:320px"><label>Lugar de cada día</label>
+                <input type="text" name="lugares" value="@Model.Actual.Lugares"
+                       placeholder="Iruya, Chiyayoc, Rodeo Colorado, Cuesta Azul, Nazareno"></div>
             <div class="f" style="width:160px"><label>Precio por persona</label>
                 <input type="number" name="precio" value="@TravBase.Num(Model.Actual.Precio)" step="1000"></div>
             <div class="f" style="width:90px"><label>Cupos</label>
@@ -135,6 +138,12 @@ else
             <input type="hidden" name="guias" value="@Model.Actual.Guias">
             <button class="btn btn-accent" type="submit">Guardar</button>
         </div>
+        <p class="trav-hint" style="margin:10px 0 0">
+            <b>Lugar de cada día</b>: escribilos separados por coma y en orden — el primero es el
+            día 1. Así la columna <b>Día</b> y el operativo se leen
+            «@GrupoDia.Etiqueta(GrupoDia.Dia(1), Model.Actual.Lugares)» en vez de «Día 1».
+            Los días siguen siendo los mismos: cambiarle el lugar a uno no mueve ninguna fila.
+        </p>
     </form>
 </div>
 }
@@ -157,7 +166,7 @@ else
         <table class="trav-tabla">
             <thead>
                 <tr>
-                    <th style="min-width:230px">Concepto</th><th style="width:140px">Día</th>
+                    <th style="min-width:230px">Concepto</th><th style="width:235px">Día</th>
                     <th style="width:180px">Para quién es</th>
                     <th class="num" style="width:130px">Precio</th>
                     <th class="num" style="width:100px">Cuántos</th>
@@ -187,7 +196,7 @@ else
                     <td>
                         <select name="grupo" disabled="@(!Model.PuedeEditar)">
                         @foreach (var gr in grupos)
-                        { <option value="@gr" selected="@(c.Grupo == gr)">@gr</option> }
+                        { <option value="@gr" selected="@(c.Grupo == gr)">@GrupoDia.Etiqueta(gr, Model.Actual.Lugares)</option> }
                         </select>
                     </td>
                     <td>

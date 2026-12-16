@@ -18,6 +18,7 @@ namespace Wamani.Reservas.Services
             Modernizar(db);
             PasarAGrupoPorDia(db);
             LimpiarAvisos(db);
+            PonerLugares(db);
             if (db.TravTravesias.Any()) return;
 
             // ---------------- IRUYA - NAZARENO ----------------
@@ -25,7 +26,8 @@ namespace Wamani.Reservas.Services
             {
                 Nombre = "Iruya – Nazareno",
                 Detalle = "5 días · pueblos y cordones de altura",
-                Dias = 5, Precio = 1_100_000m, Cupos = 20, Minimo = 6, Guias = 2, Orden = 1
+                Dias = 5, Precio = 1_100_000m, Cupos = 20, Minimo = 6, Guias = 2, Orden = 1,
+                Lugares = LugaresIruya
             };
             db.TravTravesias.Add(iruya); db.SaveChanges();
 
@@ -160,6 +162,20 @@ namespace Wamani.Reservas.Services
         // filas que todavia tienen un rubro viejo (Comidas, Traslados...). El dia
         // sale del nombre, que ya viene escrito "Día 2 · Almuerzo en marcha"; lo
         // que no tiene dia queda en "Sin día asignado" para elegirlo a mano.
+        // El lugar de cada dia de Iruya-Nazareno, que es el que ya esta cerrado.
+        // Las otras dos travesias las carga Lautaro desde la pantalla de costos.
+        private const string LugaresIruya = "Iruya, Chiyayoc, Rodeo Colorado, Cuesta Azul, Nazareno";
+
+        // Le pone el lugar a cada dia de Iruya si todavia no lo tiene. Si Lautaro
+        // ya escribio algo, no se toca.
+        private static void PonerLugares(AppDbContext db)
+        {
+            var t = db.TravTravesias.FirstOrDefault(x => x.Nombre.Contains("Iruya"));
+            if (t == null || !string.IsNullOrWhiteSpace(t.Lugares)) return;
+            t.Lugares = LugaresIruya;
+            db.SaveChanges();
+        }
+
         private static readonly string[] RubrosViejos =
             { "Comidas", "Hospedajes", "Traslados", "Equipo", "Gastos", "Otros", "Seguros" };
 

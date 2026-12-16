@@ -127,7 +127,8 @@ public class CostosModel : TravBase
     }
 
     public IActionResult OnPostDatos(int id, string nombre, string? detalle,
-                                     int dias, decimal precio, int cupos, int minimo, int guias)
+                                     int dias, decimal precio, int cupos, int minimo, int guias,
+                                     string? lugares)
     {
         if (!PuedeEditar) return RedirectToPage(new { id });
         var t = Db.TravTravesias.FirstOrDefault(x => x.Id == id);
@@ -136,6 +137,7 @@ public class CostosModel : TravBase
             t.Nombre  = (nombre ?? "").Trim();
             t.Detalle = Limpio(detalle);
             t.Dias    = Math.Max(1, dias);
+            t.Lugares = Limpio(lugares);
             t.Precio  = precio;
             t.Cupos   = Math.Max(1, cupos);
             t.Minimo  = Math.Max(1, minimo);

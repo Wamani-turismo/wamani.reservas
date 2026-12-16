@@ -161,7 +161,7 @@ namespace Wamani.Reservas.Services
         // sale del nombre, que ya viene escrito "Día 2 · Almuerzo en marcha"; lo
         // que no tiene dia queda en "Sin día asignado" para elegirlo a mano.
         private static readonly string[] RubrosViejos =
-            { "Comidas", "Hospedajes", "Traslados", "Equipo", "Gastos", "Otros" };
+            { "Comidas", "Hospedajes", "Traslados", "Equipo", "Gastos", "Otros", "Seguros" };
 
         private static void PasarAGrupoPorDia(AppDbContext db)
         {

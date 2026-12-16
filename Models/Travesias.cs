@@ -56,7 +56,9 @@ namespace Wamani.Reservas.Models
     public static class GrupoDia
     {
         public const string Guia    = "Gastos del guía";
-        public const string Seguros = "Seguros";
+        // "Extra" es el cajon de lo que no es de un dia: el arriero, las mulas,
+        // los snacks, el seguro. Lo arma Lautaro como quiere.
+        public const string Extra = "Extra";
         public const string SinDia  = "Sin día asignado";
 
         public static string Dia(int n) => $"Día {n}";
@@ -66,7 +68,7 @@ namespace Wamani.Reservas.Models
         {
             var l = new System.Collections.Generic.List<string>();
             for (var i = 1; i <= Math.Max(1, dias); i++) l.Add(Dia(i));
-            l.Add(Guia); l.Add(Seguros); l.Add(SinDia);
+            l.Add(Guia); l.Add(Extra); l.Add(SinDia);
             return l.ToArray();
         }
 
@@ -78,7 +80,7 @@ namespace Wamani.Reservas.Models
             var m = System.Text.RegularExpressions.Regex.Match(g, @"^D[ií]a\s+(\d+)");
             if (m.Success && int.TryParse(m.Groups[1].Value, out var n)) return n;
             if (g == Guia)    return 90;
-            if (g == Seguros) return 95;
+            if (g == Extra)   return 95;
             return 80;
         }
 
@@ -87,6 +89,8 @@ namespace Wamani.Reservas.Models
         public static string Modernizar(string? grupo, string? nombre, string? bas)
         {
             var g = (grupo ?? "").Trim();
+            // El grupo "Seguros" de la primera version pasa a ser "Extra".
+            if (g == "Seguros") return Extra;
             // Si ya es un grupo nuevo, se deja como esta.
             if (Rango(g) != 80 || g == SinDia) return g;
 
@@ -96,7 +100,7 @@ namespace Wamani.Reservas.Models
 
             var bajo = n.ToLowerInvariant();
             if (bajo.Contains("seguro"))
-                return bas == BaseCosto.Guia ? Guia : Seguros;
+                return bas == BaseCosto.Guia ? Guia : Extra;
             if (bajo.Contains("sueldo de los gu")) return Guia;
 
             return SinDia;

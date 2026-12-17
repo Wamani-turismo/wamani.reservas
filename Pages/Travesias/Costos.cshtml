@@ -116,8 +116,9 @@ else
         las mulas) y ahí la cantidad la ponés vos.
         Una comida o una noche se cargan en <b>dos filas</b>: la de los pasajeros y la de los guías.
         Los <b>días</b> casi siempre son 1; se usan sólo para lo que se paga por jornada.
-        Abajo de todo hay <b>seis renglones en blanco</b>: escribí los que necesites y guardá una
-        sola vez — las que dejes vacías no se guardan. Para sacar una fila, el <b>🗑</b> de la derecha.
+        Para sumar un gasto, el <b>+ Agregar un gasto</b> que está abajo de la tabla: apretalo
+        las veces que haga falta y guardá todo junto una sola vez. Para sacar una fila, el
+        <b>🗑</b> de la derecha.
     </div>
     <div class="table-wrap">
         <table class="trav-tabla">
@@ -132,22 +133,13 @@ else
                     <th class="trav-acc" style="width:104px"></th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody id="costosBody">
             @{
-                var filas = Model.Filas.ToList();
-                // VARIAS filas vacías al final, no una sola: cargar un día entero
-                // son cinco o seis renglones y volver a guardar cada vez es un
-                // suplicio. Las que queden sin nombre no se guardan.
-                for (var k = 0; k < 6; k++)
+                // UNA SOLA RECETA PARA DIBUJAR LA FILA. La usan las filas que ya
+                // estan cargadas y tambien el molde de la fila nueva, mas abajo:
+                // asi las dos no se pueden ir separando con el tiempo.
+                async Task FilaCosto(TravCosto c, bool nueva)
                 {
-                    filas.Add(new TravCosto { Id = 0, Grupo = GrupoDia.SinDia,
-                                              Base = BaseCosto.Pax, Cuantos = 1, Dias = 1 });
-                }
-            }
-            @for (var i = 0; i < filas.Count; i++)
-            {
-                var c = filas[i];
-                var nueva = c.Id == 0;
                 <tr class="trav-fila">
                     <td>
                         <input type="hidden" name="fid" value="@c.Id">
@@ -204,7 +196,17 @@ else
                     </td>
                     @* Los mismos dos botones que en el operativo: la nota y el tachito. *@
                     <td class="trav-acc">
-                        @if (Model.PuedeEditar && !nueva)
+                        @if (Model.PuedeEditar && nueva)
+                        {
+                            @* La fila recien agregada todavia no existe en la base:
+                               el tachito la saca de la pantalla y listo. *@
+                            <div class="trav-acc-botones">
+                                <button type="button" class="btn-mini btn-mini-danger"
+                                        title="Sacar este renglón"
+                                        onclick="this.closest('tr').remove()">🗑</button>
+                            </div>
+                        }
+                        else if (Model.PuedeEditar)
                         {
                             <div class="trav-acc-botones">
                                 <button type="button" class="btn-mini btn-mini-ghost btn-nota @(string.IsNullOrEmpty(c.Nota) ? "" : "con-nota")"
@@ -218,12 +220,37 @@ else
                         }
                     </td>
                 </tr>
+                }
+            }
+            @foreach (var c in Model.Filas)
+            {
+                await FilaCosto(c, false);
+            }
+            @* EL BOTON +. Antes habia seis renglones en blanco siempre puestos al
+               final: quedaban colgados en "Sin dia asignado" y parecian gastos a
+               medio cargar. Ahora la fila aparece cuando se la pide. *@
+            @if (Model.PuedeEditar)
+            {
+                <tr class="trav-add">
+                    <td colspan="8">
+                        <button type="button" class="btn-mini btn-mini-ghost"
+                                onclick="agregarCosto()">+ Agregar un gasto</button>
+                    </td>
+                </tr>
             }
             </tbody>
         </table>
     </div>
     @if (Model.PuedeEditar)
     {
+        @* EL MOLDE DE LA FILA NUEVA. Dentro de un <template> los campos no viajan
+           con el formulario: recien cuentan cuando el boton + copia la fila. *@
+        <template id="tplCosto">
+            @{
+                await FilaCosto(new TravCosto { Id = 0, Grupo = GrupoDia.SinDia,
+                                          Base = BaseCosto.Pax, Cuantos = 1, Dias = 1 }, true);
+            }
+        </template>
         <div style="margin-top:16px"><button class="btn btn-accent" type="submit">Guardar los costos</button></div>
     }
 </div>
@@ -281,6 +308,19 @@ else
     // La nota de cada costo (el botón 📋), igual que en el operativo: el texto
     // vive en un campo escondido de la fila y la ventanita lo lee y lo escribe.
     // Al guardar se manda la tabla entera.
+    // EL BOTON +: copia el molde y lo deja arriba del propio boton. Se puede
+    // apretar las veces que haga falta y se guarda todo junto una sola vez.
+    function agregarCosto() {
+        var tpl = document.getElementById('tplCosto');
+        if (!tpl) return;
+        var fila = tpl.content.firstElementChild.cloneNode(true);
+        var ancla = document.querySelector('#costosBody .trav-add');
+        if (ancla) ancla.parentNode.insertBefore(fila, ancla);
+        else document.getElementById('costosBody').appendChild(fila);
+        var n = fila.querySelector('input[name=nombre]');
+        if (n) n.focus();
+    }
+
     var filaNota = null;
     function abrirNota(btn) {
         filaNota = btn.closest('.trav-fila');

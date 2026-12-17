@@ -3,86 +3,287 @@
 @using Wamani.Reservas.Models
 @{
     ViewData["Title"] = "Rentabilidad de las travesías";
-    var g = Model.Totales;
+    string Num(decimal m) => m.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 }
 <partial name="_TravCss" />
 
 <div class="toolbar">
     <div>
         <h1>🏔 Rentabilidad</h1>
-        <p class="subtitle" style="margin:0">Cuánto deja cada salida y cuánto le toca a cada uno.</p>
+        <p class="subtitle" style="margin:0">
+            Elegí la travesía, sumale gente y mirá cuánto sale y cuánto deja.
+        </p>
     </div>
 </div>
 
 <partial name="_Nav" model="Model" />
 
-<div class="trav-aviso">
-    La ganancia total se ve siempre, porque sirve para decidir.
-    <b>El 50 % de cada uno no se suma hasta que se cierra la salida</b>: hasta entonces queda
-    al lado, como pendiente. Es la misma regla del previsto del operativo — el estimado va
-    al lado, nunca sumado al número bueno.
+<div class="trav-nav">
+    @foreach (var t in Model.Travesias)
+    {
+        <a class="@(t.Id == Model.Id ? "on" : "")" asp-page="/Travesias/Rentabilidad" asp-route-id="@t.Id">@t.Nombre</a>
+    }
 </div>
 
-<div class="trav-cards">
-    <div class="trav-card ok">
-        <div class="lab">Le toca a cada uno · cerradas</div>
-        <div class="val">@TravBase.Money(g.GananciaCerrada)</div>
+@if (Model.Travesias.Count == 0)
+{
+    <div class="card"><div class="trav-vacio">Todavía no hay travesías cargadas.</div></div>
+}
+else if (Model.Filas.Count == 0)
+{
+    <div class="card">
+        <div class="trav-vacio">
+            @Model.Actual.Nombre todavía no tiene costos cargados.
+            <a asp-page="/Travesias/Costos" asp-route-id="@Model.Id">Cargalos acá</a>.
+        </div>
     </div>
-    <div class="trav-card">
-        <div class="lab">Pendiente de cierre · NO sumado</div>
-        <div class="val">@TravBase.Money(g.GananciaAbierta)</div>
-    </div>
-    <div class="trav-card">
-        <div class="lab">Ganancia total del conjunto</div>
-        <div class="val">@TravBase.Money((g.GananciaCerrada + g.GananciaAbierta) * 2)</div>
-    </div>
-    <div class="trav-card">
-        <div class="lab">Salidas</div>
-        <div class="val">@Model.Fechas.Count <span style="font-size:.85rem;color:var(--muted)">cargadas</span></div>
-    </div>
-</div>
+}
+else
+{
+    <div class="card">
+        <h2>@Model.Actual.Nombre</h2>
+        <p class="trav-hint" style="margin:0 0 14px">
+            @Model.Actual.Dias días · se vende a <b>@TravBase.Money(Model.Actual.Precio)</b> por persona
+            · cupo @Model.Cupos · mínimo @Model.Minimo
+        </p>
 
-<div class="card">
-    <h2>Salida por salida</h2>
-    <div class="table-wrap">
-        <table class="trav-tabla">
-            <thead>
-                <tr>
-                    <th>Salida</th><th class="num">Personas</th><th class="num">Vendido</th>
-                    <th class="num">Costo teórico</th><th class="num">Costo cargado</th>
-                    <th class="num">Ganancia total</th><th class="num">Le toca a cada uno</th><th>Estado</th>
-                </tr>
-            </thead>
-            <tbody>
-            @if (Model.Fechas.Count == 0)
-            {
-                <tr><td colspan="8" class="trav-vacio">No hay salidas cargadas.</td></tr>
-            }
-            @foreach (var f in Model.Fechas)
-            {
-                var r = Model.R(f.Id);
-                var cerrada = f.EstaCerrada;
-                var mio = Model.CadaUnoFirme(f);
-                <tr>
-                    <td><b>@Model.Trav(f.TravesiaId).Nombre</b>
-                        <div class="trav-hint">@Model.Rango(f) · @f.Fecha.ToString("dd/MM/yyyy")</div></td>
-                    <td class="num">@r.Pax</td>
-                    <td class="num">@TravBase.Money0(r.Vendido)</td>
-                    <td class="num">@TravBase.Money0(r.Teorico)</td>
-                    <td class="num">@TravBase.Money0(r.Cargado)</td>
-                    <td class="num"><b>@TravBase.Money0(r.Ganancia)</b></td>
-                    <td class="num">
-                        @if (cerrada) { <b>@TravBase.Money(mio)</b> }
-                        else { <span class="trav-hint">al cerrar · @TravBase.Money(mio)</span> }
-                    </td>
-                    <td>
-                        @if (f.Estado == TravFecha.Liquidada) { <span class="trav-pill pill-ok">Liquidada</span> }
-                        else if (f.Estado == TravFecha.Cerrada) { <span class="trav-pill pill-in">Cerrada</span> }
-                        else { <span class="trav-pill pill-mu">Abierta</span> }
-                    </td>
-                </tr>
-            }
-            </tbody>
-        </table>
+        @* Los dos números que mueven todo: cuánta gente y cuántos guías. Los guías
+           arrancan con la regla de uno cada 6 y quedan fijos apenas se los toca. *@
+        <div class="trav-libs" style="margin:0">
+            <span style="font-weight:600;display:inline-flex;align-items:center;gap:8px">
+                Cuánta gente va
+                <button type="button" class="btn-cant" onclick="moverPax(-1)" title="Uno menos">−</button>
+                <input type="number" id="inPax" value="@Model.Minimo" min="1" max="60"
+                       style="width:70px;text-align:center" onchange="pintar()">
+                <button type="button" class="btn-cant" onclick="moverPax(1)" title="Uno más">+</button>
+            </span>
+            <span style="font-weight:600;display:inline-flex;align-items:center;gap:8px;margin-left:22px">
+                Cuántos guías
+                <button type="button" class="btn-cant" onclick="moverGuias(-1)" title="Un guía menos">−</button>
+                <input type="number" id="inGuias" value="1" min="0" max="10"
+                       style="width:64px;text-align:center" onchange="marcarGuiasAMano()">
+                <button type="button" class="btn-cant" onclick="moverGuias(1)" title="Un guía más">+</button>
+            </span>
+            <div class="trav-hint" style="margin-top:8px" id="notaGuias"></div>
+        </div>
     </div>
-</div>
+
+    <div class="trav-cards">
+        <div class="trav-card">
+            <div class="lab">Lo que sale la salida</div>
+            <div class="val" id="vCosto">—</div>
+            <div class="sub" id="sCosto"></div>
+        </div>
+        <div class="trav-card">
+            <div class="lab">Costo por persona</div>
+            <div class="val sm" id="vPorPax">—</div>
+            <div class="sub">se vende a @TravBase.Money(Model.Actual.Precio)</div>
+        </div>
+        <div class="trav-card">
+            <div class="lab">Lo que entra</div>
+            <div class="val sm" id="vVendido">—</div>
+            <div class="sub" id="sVendido"></div>
+        </div>
+        <div class="trav-card ok">
+            <div class="lab">Ganancia total</div>
+            <div class="val sm" id="vGanancia">—</div>
+            <div class="sub" id="sGanancia"></div>
+        </div>
+        <div class="trav-card">
+            <div class="lab">Le toca a cada uno</div>
+            <div class="val sm" id="vMitad">—</div>
+            <div class="sub">el 50 % es de Canuto</div>
+        </div>
+        <div class="trav-card" id="cardEmpatar">
+            <div class="lab">Para empatar</div>
+            <div class="val sm" id="vEmpatar">—</div>
+            <div class="sub" id="sEmpatar"></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>De dónde sale el costo</h2>
+        <p class="trav-hint" style="margin:0 0 12px">
+            Una travesía se paga en tres partes, y conviene tenerlas separadas: lo del grupo
+            se paga igual vaya quien vaya, así que cuanta más gente, menos le toca a cada uno.
+        </p>
+        <div class="table-wrap">
+            <table class="trav-tabla">
+                <thead>
+                    <tr>
+                        <th>Parte</th>
+                        <th class="num" style="width:160px">Cada uno</th>
+                        <th class="num" style="width:120px">Cuántos</th>
+                        <th class="num" style="width:170px">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><b>Por pasajero</b><div class="trav-hint">comidas, noches, pasajes, seguro</div></td>
+                        <td class="num" id="uPax">—</td>
+                        <td class="num" id="nPax">—</td>
+                        <td class="num"><b id="tPax">—</b></td>
+                    </tr>
+                    <tr>
+                        <td><b>Por guía</b><div class="trav-hint">sus comidas, sus noches y el sueldo</div></td>
+                        <td class="num" id="uGuia">—</td>
+                        <td class="num" id="nGuia">—</td>
+                        <td class="num"><b id="tGuia">—</b></td>
+                    </tr>
+                    <tr>
+                        <td><b>Del grupo</b><div class="trav-hint">traffic, camioneta, arriero, mulas</div></td>
+                        <td class="num" id="uFijo">—</td>
+                        <td class="num">1</td>
+                        <td class="num"><b id="tFijo">—</b></td>
+                    </tr>
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="3" style="text-align:right;font-weight:700">Total</td>
+                        <td class="num" style="font-weight:700" id="tTodo">—</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Ganancia según cuánta gente vaya</h2>
+        <div id="grafico" class="graf"></div>
+        <p class="trav-hint" style="margin-top:10px">
+            La barra más alta es donde más deja. Tocá cualquiera para ver esa cuenta arriba.
+            Cuando entra un guía más, la ganancia baja y después vuelve a subir.
+        </p>
+    </div>
+
+    <script>
+    (function () {
+        // Las filas del molde, tal como las cuenta el sistema:
+        // cantidad × precio × días, y la cantidad sale de para quién es.
+        var FILAS = [
+            @foreach (var c in Model.Filas)
+            {
+                <text>{ modo: "@Wamani.Reservas.Pages.Travesias.RentabilidadModel.Modo(c)", precio: @Num(c.Precio), cuantos: @c.Cuantos, dias: @Math.Max(1, c.Dias), lib: @c.Liberados },</text>
+            }
+        ];
+        var PRECIO  = @Num(Model.Actual.Precio);
+        var MIN     = @Model.Minimo;
+        var MAX     = @Model.Cupos;
+        var PORGUIA = @Wamani.Reservas.Services.TravCalc.PaxPorGuia;
+
+        var pax = MIN;
+        var guias = sugeridos(MIN);
+        var guiasAMano = false;
+
+        function money(n) { return "$ " + Math.round(n).toLocaleString("es-AR"); }
+        function sugeridos(p) { return p <= 0 ? 1 : Math.ceil(p / PORGUIA); }
+
+        function cant(f, p, g) {
+            if (f.modo === "pax")  return Math.max(0, p);
+            if (f.modo === "guia") return Math.max(0, g - f.lib);
+            return Math.max(0, f.cuantos);
+        }
+        function parte(modo, p, g) {
+            var t = 0;
+            FILAS.forEach(function (f) {
+                if (f.modo === modo) t += cant(f, p, g) * f.precio * f.dias;
+            });
+            return t;
+        }
+        function costo(p, g) { return parte("pax", p, g) + parte("guia", p, g) + parte("fijo", p, g); }
+        function ganancia(p) {
+            var g = guiasAMano ? guias : sugeridos(p);
+            return PRECIO * p - costo(p, g);
+        }
+
+        // Lo que suma UN pasajero y lo que cuesta UN guía, para leer la tabla.
+        function unoPax()  { return parte("pax", 1, 0); }
+        function unoGuia() { return parte("guia", 0, 1); }
+
+        function empatar(g) {
+            if (PRECIO <= 0) return 0;
+            for (var n = 1; n <= 60; n++) if (PRECIO * n - costo(n, g) >= 0) return n;
+            return 0;
+        }
+
+        function set(id, txt) { var e = document.getElementById(id); if (e) e.textContent = txt; }
+
+        function pintar() {
+            pax = Math.max(1, Math.min(60, parseInt(document.getElementById("inPax").value, 10) || 1));
+            if (!guiasAMano) guias = sugeridos(pax);
+            else guias = Math.max(0, Math.min(10, parseInt(document.getElementById("inGuias").value, 10) || 0));
+            document.getElementById("inPax").value = pax;
+            document.getElementById("inGuias").value = guias;
+
+            var tPax = parte("pax", pax, guias), tGuia = parte("guia", pax, guias), tFijo = parte("fijo", pax, guias);
+            var total = tPax + tGuia + tFijo;
+            var vendido = PRECIO * pax;
+            var gan = vendido - total;
+            var emp = empatar(guias);
+
+            set("vCosto", money(total));
+            set("sCosto", pax + " persona(s) y " + guias + " guía(s)");
+            set("vPorPax", money(pax > 0 ? total / pax : 0));
+            set("vVendido", money(vendido));
+            set("sVendido", pax + " × " + money(PRECIO));
+            set("vGanancia", money(gan));
+            set("sGanancia", vendido > 0 ? Math.round(gan / vendido * 100) + " % de lo que entra" : "");
+            set("vMitad", money(gan / 2));
+            set("vEmpatar", emp > 0 ? emp + " personas" : "—");
+            set("sEmpatar", emp > 0 ? (pax >= emp ? "ya estamos arriba" : "todavía no llega") : "no cierra ni lleno");
+            var card = document.getElementById("cardEmpatar");
+            if (card) card.className = "trav-card" + (emp > 0 && pax < emp ? " net" : "");
+
+            set("uPax", money(unoPax()));   set("nPax", pax);       set("tPax", money(tPax));
+            set("uGuia", money(unoGuia())); set("nGuia", guias);    set("tGuia", money(tGuia));
+            set("uFijo", money(tFijo));                             set("tFijo", money(tFijo));
+            set("tTodo", money(total));
+
+            set("notaGuias", "Los ponés vos. Con " + pax + " la regla de un guía cada " + PORGUIA +
+                             " daría " + sugeridos(pax) + "." +
+                             (guiasAMano ? " Ahora mandás vos." : " Se mueve solo hasta que los toques."));
+
+            document.querySelectorAll(".graf-row").forEach(function (r) {
+                r.classList.toggle("activo", parseInt(r.getAttribute("data-pax"), 10) === pax);
+            });
+        }
+        window.pintar = pintar;
+        window.moverPax = function (d) {
+            document.getElementById("inPax").value = Math.max(1, Math.min(60, pax + d));
+            pintar();
+        };
+        window.moverGuias = function (d) {
+            guiasAMano = true;
+            document.getElementById("inGuias").value = Math.max(0, Math.min(10, guias + d));
+            pintar();
+        };
+        window.marcarGuiasAMano = function () { guiasAMano = true; pintar(); };
+
+        // El gráfico: una barra por cada cantidad de gente, del mínimo al cupo.
+        var graf = document.getElementById("grafico");
+        if (graf) {
+            var maxGan = 0, optimo = MIN, mejor = -Infinity;
+            for (var p = MIN; p <= MAX; p++) {
+                var g = ganancia(p);
+                if (g > maxGan) maxGan = g;
+                if (g > mejor) { mejor = g; optimo = p; }
+            }
+            for (var p2 = MIN; p2 <= MAX; p2++) {
+                var gg = ganancia(p2);
+                var h = maxGan > 0 ? Math.max(2, gg / maxGan * 100) : 2;
+                var row = document.createElement("div");
+                row.className = "graf-row" + (p2 === optimo ? " optimo" : "");
+                row.setAttribute("data-pax", p2);
+                row.onclick = (function (pp) {
+                    return function () { document.getElementById("inPax").value = pp; pintar(); };
+                })(p2);
+                row.innerHTML = '<span class="graf-pax">' + p2 + ' pax</span>' +
+                                '<span class="graf-bar"><span style="width:' + h + '%"></span></span>' +
+                                '<span class="graf-val">' + money(gg) + (p2 === optimo ? ' ⭐' : '') + '</span>';
+                graf.appendChild(row);
+            }
+        }
+        pintar();
+    })();
+    </script>
+}

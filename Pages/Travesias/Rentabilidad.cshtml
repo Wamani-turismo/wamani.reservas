@@ -4,6 +4,7 @@
 @{
     ViewData["Title"] = "Rentabilidad de las travesías";
     string Num(decimal m) => m.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    var a = Model.Actual;
 }
 <partial name="_TravCss" />
 
@@ -33,77 +34,103 @@ else if (Model.Filas.Count == 0)
 {
     <div class="card">
         <div class="trav-vacio">
-            @Model.Actual.Nombre todavía no tiene costos cargados.
+            @a.Nombre todavía no tiene costos cargados.
             <a asp-page="/Travesias/Costos" asp-route-id="@Model.Id">Cargalos acá</a>.
         </div>
     </div>
 }
 else
 {
-    <div class="card">
-        <h2>@Model.Actual.Nombre</h2>
-        <p class="trav-hint" style="margin:0 0 14px">
-            @Model.Actual.Dias días · se vende a <b>@TravBase.Money(Model.Actual.Precio)</b> por persona
-            · cupo @Model.Cupos · mínimo @Model.Minimo
-        </p>
-
-        @* Los dos números que mueven todo: cuánta gente y cuántos guías. Los guías
-           arrancan con la regla de uno cada 6 y quedan fijos apenas se los toca. *@
-        <div class="trav-libs" style="margin:0">
-            <span style="font-weight:600;display:inline-flex;align-items:center;gap:8px">
-                Cuánta gente va
-                <button type="button" class="btn-cant" onclick="moverPax(-1)" title="Uno menos">−</button>
-                <input type="number" id="inPax" value="@Model.Minimo" min="1" max="60"
-                       style="width:70px;text-align:center" onchange="pintar()">
-                <button type="button" class="btn-cant" onclick="moverPax(1)" title="Uno más">+</button>
-            </span>
-            <span style="font-weight:600;display:inline-flex;align-items:center;gap:8px;margin-left:22px">
-                Cuántos guías
-                <button type="button" class="btn-cant" onclick="moverGuias(-1)" title="Un guía menos">−</button>
-                <input type="number" id="inGuias" value="1" min="0" max="10"
-                       style="width:64px;text-align:center" onchange="marcarGuiasAMano()">
-                <button type="button" class="btn-cant" onclick="moverGuias(1)" title="Un guía más">+</button>
-            </span>
-            <div class="trav-hint" style="margin-top:8px" id="notaGuias"></div>
+    <div class="toolbar" style="margin:22px 0 14px">
+        <div>
+            <h1 style="margin:0">@a.Nombre</h1>
+            <p class="subtitle" style="margin:4px 0 0">
+                @a.Dias días · <b>@TravBase.Money(a.Precio)</b> por persona
+                · cupo @Model.Cupos · mínimo @Model.Minimo · al 50 % con Canuto
+            </p>
+        </div>
+        <div class="salida-pills">
+            <a class="btn btn-ghost" asp-page="/Travesias/Costos" asp-route-id="@Model.Id">✏️ Editar costos</a>
         </div>
     </div>
 
-    <div class="trav-cards">
-        <div class="trav-card">
-            <div class="lab">Lo que sale la salida</div>
-            <div class="val" id="vCosto">—</div>
-            <div class="sub" id="sCosto"></div>
+    @* La calculadora, igual que en la ficha de una excursión: los dos números
+       que mueven todo, grandes, y debajo la plata. *@
+    <div class="card">
+        <div class="calc-top">
+            <div class="calc-pax">
+                <span class="calc-lbl">Pasajeros</span>
+                <div class="stepper">
+                    <button type="button" onclick="cambiarPax(-1)">−</button>
+                    <span id="outPax">@Model.Minimo</span>
+                    <button type="button" onclick="cambiarPax(1)">+</button>
+                </div>
+            </div>
+            <div class="calc-pax">
+                <span class="calc-lbl">Guías</span>
+                <div class="stepper">
+                    <button type="button" onclick="cambiarGuias(-1)">−</button>
+                    <span id="outGuias">1</span>
+                    <button type="button" onclick="cambiarGuias(1)">+</button>
+                </div>
+            </div>
+            <div class="calc-info">
+                <div id="notaGuias">🧭</div>
+            </div>
         </div>
-        <div class="trav-card">
-            <div class="lab">Costo por persona</div>
-            <div class="val sm" id="vPorPax">—</div>
-            <div class="sub">se vende a @TravBase.Money(Model.Actual.Precio)</div>
+
+        <div class="fin-cards" style="margin-top:20px">
+            <div class="fin-card">
+                <div class="fin-label">Ingreso</div>
+                <div class="fin-val" id="fIngreso">$ 0</div>
+                <div class="trav-hint" id="sIngreso"></div>
+            </div>
+            <div class="fin-card">
+                <div class="fin-label">Costo</div>
+                <div class="fin-val" style="color:var(--warn)" id="fCosto">$ 0</div>
+                <div class="trav-hint" id="sCosto"></div>
+            </div>
+            <div class="fin-card gana">
+                <div class="fin-label">Ganancia</div>
+                <div class="fin-val" style="color:var(--ok)" id="fGanancia">$ 0</div>
+                <div class="trav-hint" id="sGanancia"></div>
+            </div>
+            <div class="fin-card">
+                <div class="fin-label">Margen</div>
+                <div class="fin-val" style="color:var(--ok)" id="fMargen">0 %</div>
+                <div class="trav-hint">de lo que entra</div>
+            </div>
         </div>
-        <div class="trav-card">
-            <div class="lab">Lo que entra</div>
-            <div class="val sm" id="vVendido">—</div>
-            <div class="sub" id="sVendido"></div>
+
+        <div class="fin-cards">
+            <div class="fin-card">
+                <div class="fin-label">Costo por persona</div>
+                <div class="fin-val" id="fPorPax">$ 0</div>
+                <div class="trav-hint">se vende a @TravBase.Money(a.Precio)</div>
+            </div>
+            <div class="fin-card gana">
+                <div class="fin-label">Le toca a cada uno</div>
+                <div class="fin-val" style="color:var(--ok)" id="fMitad">$ 0</div>
+                <div class="trav-hint">el otro 50 % es de Canuto</div>
+            </div>
+            <div class="fin-card">
+                <div class="fin-label">Cada persona más deja</div>
+                <div class="fin-val" id="fExtra">$ 0</div>
+                <div class="trav-hint">el precio menos lo que gasta</div>
+            </div>
+            <div class="fin-card">
+                <div class="fin-label">Para empatar</div>
+                <div class="fin-val" id="fEmpatar">—</div>
+                <div class="trav-hint" id="sEmpatar"></div>
+            </div>
         </div>
-        <div class="trav-card ok">
-            <div class="lab">Ganancia total</div>
-            <div class="val sm" id="vGanancia">—</div>
-            <div class="sub" id="sGanancia"></div>
-        </div>
-        <div class="trav-card">
-            <div class="lab">Le toca a cada uno</div>
-            <div class="val sm" id="vMitad">—</div>
-            <div class="sub">el 50 % es de Canuto</div>
-        </div>
-        <div class="trav-card" id="cardEmpatar">
-            <div class="lab">Para empatar</div>
-            <div class="val sm" id="vEmpatar">—</div>
-            <div class="sub" id="sEmpatar"></div>
-        </div>
+
+        <div id="avisoEmpatar" class="aviso-ok" style="margin:4px 0 0"></div>
     </div>
 
     <div class="card">
         <h2>De dónde sale el costo</h2>
-        <p class="trav-hint" style="margin:0 0 12px">
+        <p class="hint" style="margin:0 0 14px">
             Una travesía se paga en tres partes, y conviene tenerlas separadas: lo del grupo
             se paga igual vaya quien vaya, así que cuanta más gente, menos le toca a cada uno.
         </p>
@@ -112,35 +139,43 @@ else
                 <thead>
                     <tr>
                         <th>Parte</th>
-                        <th class="num" style="width:160px">Cada uno</th>
-                        <th class="num" style="width:120px">Cuántos</th>
-                        <th class="num" style="width:170px">Total</th>
+                        <th class="num" style="width:170px">Cada uno</th>
+                        <th class="num" style="width:110px">Cuántos</th>
+                        <th class="num" style="width:180px">Total</th>
+                        <th style="width:150px">Cuánto pesa</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td><b>Por pasajero</b><div class="trav-hint">comidas, noches, pasajes, seguro</div></td>
+                        <td><span class="trav-pill pill-ok">Por pasajero</span>
+                            <div class="trav-hint">comidas, noches, pasajes, seguro</div></td>
                         <td class="num" id="uPax">—</td>
                         <td class="num" id="nPax">—</td>
                         <td class="num"><b id="tPax">—</b></td>
+                        <td><div class="barra"><span id="bPax" style="display:block;height:100%;background:var(--ok);width:0"></span></div></td>
                     </tr>
                     <tr>
-                        <td><b>Por guía</b><div class="trav-hint">sus comidas, sus noches y el sueldo</div></td>
+                        <td><span class="trav-pill pill-in">Por guía</span>
+                            <div class="trav-hint">sus comidas, sus noches y el sueldo</div></td>
                         <td class="num" id="uGuia">—</td>
                         <td class="num" id="nGuia">—</td>
                         <td class="num"><b id="tGuia">—</b></td>
+                        <td><div class="barra"><span id="bGuia" style="display:block;height:100%;background:var(--dorado);width:0"></span></div></td>
                     </tr>
                     <tr>
-                        <td><b>Del grupo</b><div class="trav-hint">traffic, camioneta, arriero, mulas</div></td>
+                        <td><span class="trav-pill pill-mu">Del grupo</span>
+                            <div class="trav-hint">traffic, camioneta, arriero, mulas</div></td>
                         <td class="num" id="uFijo">—</td>
                         <td class="num">1</td>
                         <td class="num"><b id="tFijo">—</b></td>
+                        <td><div class="barra"><span id="bFijo" style="display:block;height:100%;background:var(--warn);width:0"></span></div></td>
                     </tr>
                 </tbody>
                 <tfoot>
                     <tr>
                         <td colspan="3" style="text-align:right;font-weight:700">Total</td>
                         <td class="num" style="font-weight:700" id="tTodo">—</td>
+                        <td></td>
                     </tr>
                 </tfoot>
             </table>
@@ -150,7 +185,7 @@ else
     <div class="card">
         <h2>Ganancia según cuánta gente vaya</h2>
         <div id="grafico" class="graf"></div>
-        <p class="trav-hint" style="margin-top:10px">
+        <p class="hint" style="margin-top:10px">
             La barra más alta es donde más deja. Tocá cualquiera para ver esa cuenta arriba.
             Cuando entra un guía más, la ganancia baja y después vuelve a subir.
         </p>
@@ -166,7 +201,7 @@ else
                 <text>{ modo: "@Wamani.Reservas.Pages.Travesias.RentabilidadModel.Modo(c)", precio: @Num(c.Precio), cuantos: @c.Cuantos, dias: @Math.Max(1, c.Dias), lib: @c.Liberados },</text>
             }
         ];
-        var PRECIO  = @Num(Model.Actual.Precio);
+        var PRECIO  = @Num(a.Precio);
         var MIN     = @Model.Minimo;
         var MAX     = @Model.Cupos;
         var PORGUIA = @Wamani.Reservas.Services.TravCalc.PaxPorGuia;
@@ -195,8 +230,6 @@ else
             var g = guiasAMano ? guias : sugeridos(p);
             return PRECIO * p - costo(p, g);
         }
-
-        // Lo que suma UN pasajero y lo que cuesta UN guía, para leer la tabla.
         function unoPax()  { return parte("pax", 1, 0); }
         function unoGuia() { return parte("guia", 0, 1); }
 
@@ -207,13 +240,12 @@ else
         }
 
         function set(id, txt) { var e = document.getElementById(id); if (e) e.textContent = txt; }
+        function ancho(id, p) { var e = document.getElementById(id); if (e) e.style.width = p + "%"; }
 
         function pintar() {
-            pax = Math.max(1, Math.min(60, parseInt(document.getElementById("inPax").value, 10) || 1));
             if (!guiasAMano) guias = sugeridos(pax);
-            else guias = Math.max(0, Math.min(10, parseInt(document.getElementById("inGuias").value, 10) || 0));
-            document.getElementById("inPax").value = pax;
-            document.getElementById("inGuias").value = guias;
+            set("outPax", pax);
+            set("outGuias", guias);
 
             var tPax = parte("pax", pax, guias), tGuia = parte("guia", pax, guias), tFijo = parte("fijo", pax, guias);
             var total = tPax + tGuia + tFijo;
@@ -221,43 +253,56 @@ else
             var gan = vendido - total;
             var emp = empatar(guias);
 
-            set("vCosto", money(total));
+            set("fIngreso", money(vendido));
+            set("sIngreso", pax + " × " + money(PRECIO));
+            set("fCosto", money(total));
             set("sCosto", pax + " persona(s) y " + guias + " guía(s)");
-            set("vPorPax", money(pax > 0 ? total / pax : 0));
-            set("vVendido", money(vendido));
-            set("sVendido", pax + " × " + money(PRECIO));
-            set("vGanancia", money(gan));
-            set("sGanancia", vendido > 0 ? Math.round(gan / vendido * 100) + " % de lo que entra" : "");
-            set("vMitad", money(gan / 2));
-            set("vEmpatar", emp > 0 ? emp + " personas" : "—");
-            set("sEmpatar", emp > 0 ? (pax >= emp ? "ya estamos arriba" : "todavía no llega") : "no cierra ni lleno");
-            var card = document.getElementById("cardEmpatar");
-            if (card) card.className = "trav-card" + (emp > 0 && pax < emp ? " net" : "");
+            set("fGanancia", money(gan));
+            set("sGanancia", "entre los dos socios");
+            set("fMargen", (vendido > 0 ? Math.round(gan / vendido * 100) : 0) + " %");
+            set("fPorPax", money(pax > 0 ? total / pax : 0));
+            set("fMitad", money(gan / 2));
+            set("fExtra", money(PRECIO - unoPax()));
+            set("fEmpatar", emp > 0 ? emp + " personas" : "—");
+            set("sEmpatar", emp > 0 ? (pax >= emp ? "ya estamos arriba" : "todavía no llega") : "");
 
-            set("uPax", money(unoPax()));   set("nPax", pax);       set("tPax", money(tPax));
-            set("uGuia", money(unoGuia())); set("nGuia", guias);    set("tGuia", money(tGuia));
-            set("uFijo", money(tFijo));                             set("tFijo", money(tFijo));
+            var av = document.getElementById("avisoEmpatar");
+            if (av) {
+                if (PRECIO <= 0) {
+                    av.innerHTML = "Poné el precio por persona en los costos y te digo cuánta gente hace falta para no perder plata.";
+                } else if (emp === 0) {
+                    av.innerHTML = '<span style="color:var(--warn)"><b>Con este precio no cierra ni con la travesía llena.</b> ' +
+                                   'Hay que subir el precio o bajar los costos.</span>';
+                } else {
+                    av.innerHTML = 'Para no perder plata hay que vender <b style="font-size:1.25em">' + emp +
+                                   '</b> de ' + MAX + (emp === 1 ? ' lugar' : ' lugares') + '. ' +
+                                   'Se paga igual vaya quien vaya: <b>' + money(parte("fijo", pax, guias) + parte("guia", pax, guias)) +
+                                   '</b> (el grupo y ' + guias + ' guía(s)) · cada persona suma <b>' + money(unoPax()) + '</b>';
+                }
+            }
+
+            set("uPax", money(unoPax()));   set("nPax", pax);    set("tPax", money(tPax));
+            set("uGuia", money(unoGuia())); set("nGuia", guias); set("tGuia", money(tGuia));
+            set("uFijo", money(tFijo));                          set("tFijo", money(tFijo));
             set("tTodo", money(total));
+            ancho("bPax",  total > 0 ? tPax  / total * 100 : 0);
+            ancho("bGuia", total > 0 ? tGuia / total * 100 : 0);
+            ancho("bFijo", total > 0 ? tFijo / total * 100 : 0);
 
-            set("notaGuias", "Los ponés vos. Con " + pax + " la regla de un guía cada " + PORGUIA +
+            set("notaGuias", "🧭 La regla es un guía cada " + PORGUIA + ": con " + pax +
                              " daría " + sugeridos(pax) + "." +
-                             (guiasAMano ? " Ahora mandás vos." : " Se mueve solo hasta que los toques."));
+                             (guiasAMano ? " Ahora los ponés vos." : " Se mueven solos hasta que los toques."));
 
             document.querySelectorAll(".graf-row").forEach(function (r) {
                 r.classList.toggle("activo", parseInt(r.getAttribute("data-pax"), 10) === pax);
             });
         }
-        window.pintar = pintar;
-        window.moverPax = function (d) {
-            document.getElementById("inPax").value = Math.max(1, Math.min(60, pax + d));
-            pintar();
-        };
-        window.moverGuias = function (d) {
+        window.cambiarPax = function (d) { pax = Math.max(1, Math.min(60, pax + d)); pintar(); };
+        window.cambiarGuias = function (d) {
             guiasAMano = true;
-            document.getElementById("inGuias").value = Math.max(0, Math.min(10, guias + d));
+            guias = Math.max(0, Math.min(10, guias + d));
             pintar();
         };
-        window.marcarGuiasAMano = function () { guiasAMano = true; pintar(); };
 
         // El gráfico: una barra por cada cantidad de gente, del mínimo al cupo.
         var graf = document.getElementById("grafico");
@@ -274,9 +319,7 @@ else
                 var row = document.createElement("div");
                 row.className = "graf-row" + (p2 === optimo ? " optimo" : "");
                 row.setAttribute("data-pax", p2);
-                row.onclick = (function (pp) {
-                    return function () { document.getElementById("inPax").value = pp; pintar(); };
-                })(p2);
+                row.onclick = (function (pp) { return function () { pax = pp; pintar(); }; })(p2);
                 row.innerHTML = '<span class="graf-pax">' + p2 + ' pax</span>' +
                                 '<span class="graf-bar"><span style="width:' + h + '%"></span></span>' +
                                 '<span class="graf-val">' + money(gg) + (p2 === optimo ? ' ⭐' : '') + '</span>';

@@ -243,12 +243,12 @@ public abstract class TravBase : PageModel
         }
 
         // Las que se borraron de los costos y en esta salida no se usaron nunca.
-        // Una fila cargada a mano en el operativo (CostoId 0 y sin pareja por
-        // nombre) NO es de la plantilla: esa se queda.
+        // En el operativo de una travesia no se pueden agregar filas a mano:
+        // todas salen de la plantilla. Por eso una fila que ya no tiene pareja
+        // alla es una fila borrada, aunque le falte el CostoId por ser vieja.
         if (borrarLasQueNoEstan)
         {
             var sobran = gastos.Where(g => !usadas.Contains(g.Id)
-                                        && g.CostoId != 0
                                         && !TienePlata(g)).ToList();
             Db.TravGastos.RemoveRange(sobran);
             sacadas = sobran.Count;
@@ -288,7 +288,7 @@ public abstract class TravBase : PageModel
                 (fila.Precio != c.Precio || fila.Cuantos != c.Cuantos || fila.Dias != c.Dias))
                 distintas++;
         }
-        var sobran = gastos.Count(g => !usadas.Contains(g.Id) && g.CostoId != 0 && !TienePlata(g));
+        var sobran = gastos.Count(g => !usadas.Contains(g.Id) && !TienePlata(g));
         return (distintas, faltan, sobran);
     }
 

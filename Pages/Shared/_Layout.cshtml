@@ -51,11 +51,18 @@
         <symbol id="ic-travesias" viewBox="0 0 24 24"><path d="M2.5 19h19"/><path d="M8.5 19 14 6l5.5 13"/><path d="M11.4 12.2 13 10.5l1.6 1.7"/><path d="M2.5 19 6.5 11l2.6 4.5"/></symbol>
         <symbol id="ic-compromisos" viewBox="0 0 24 24"><path d="M3 8h13"/><path d="M12.5 4.5 16 8l-3.5 3.5"/><path d="M21 16H8"/><path d="M11.5 12.5 8 16l3.5 3.5"/></symbol>
     </svg>
+@{
+    var esLimitado = Wamani.Reservas.Services.Permisos.EsLimitado(User);
+    var soloTrav = Wamani.Reservas.Services.Permisos.SoloTravesias(User);
+    // A donde lleva el logo: el usuario de Canuto no tiene panel, asi que el
+    // suyo lo deja en las travesias en vez de rebotarlo.
+    var inicio = soloTrav ? "/Travesias/Index" : "/Index";
+}
     <div class="app-shell">
         <!-- ── Menú lateral ─────────────────────────────── -->
         <aside class="sidebar" id="sidebar">
             <div class="sb-top">
-                <a class="sb-brand" asp-page="/Index" aria-label="Wamani - Inicio">
+                <a class="sb-brand" asp-page="@inicio" aria-label="Wamani - Inicio">
                     <img class="brand-logo-full" src="~/logo/logo-completo.webp" alt="Wamani" />
                     <img class="brand-logo-mini" src="~/logo/montana.png" alt="Wamani" />
                 </a>
@@ -65,10 +72,6 @@
             @* Un colaborador con acceso a una sola excursión ve un menú corto: sólo su
                operativo y sus reservas. Las demás pantallas, además de no estar acá,
                están bloqueadas del lado del servidor (ver el candado en Program.cs). *@
-            @{
-                var esLimitado = Wamani.Reservas.Services.Permisos.EsLimitado(User);
-                var soloTrav = Wamani.Reservas.Services.Permisos.SoloTravesias(User);
-            }
             @if (soloTrav)
             {
                 @* El usuario de Canuto Trekking: ve las travesías compartidas y nada más. *@
@@ -162,7 +165,8 @@
             }
 
             <div class="sb-foot">
-                @if (!esLimitado)
+                @* Ni el de Canuto ni un colaborador de afuera manejan usuarios. *@
+                @if (!esLimitado && !soloTrav)
                 {
                     <a class="sb-item sb-item-foot @Activo("/usuarios")" asp-page="/Usuarios/Index" title="Usuarios">
                         <span class="sb-ico"><svg class="ic"><use href="#ic-usuarios"/></svg></span> <span>Usuarios</span>
@@ -177,7 +181,7 @@
         <div class="main-area">
             <header class="topbar2">
                 <button class="hamb" type="button" onclick="toggleSidebar()" aria-label="Abrir menú">☰</button>
-                <a class="topbar-brand-mobile" asp-page="/Index">Wamani</a>
+                <a class="topbar-brand-mobile" asp-page="@inicio">Wamani</a>
                 <div class="topbar-right">
                     @await Component.InvokeAsync("Recordatorios")
                     @if (User.Identity?.IsAuthenticated == true)

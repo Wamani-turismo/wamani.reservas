@@ -99,6 +99,7 @@ public class ReservasModel : TravBase
             Nota = Limpio(nota),
             Creada = DateTime.Today
         };
+        Firmar(r);
         Db.TravReservas.Add(r);
         Db.SaveChanges();
 
@@ -169,6 +170,7 @@ public class ReservasModel : TravBase
         r.Telefono = Limpio(telefono);
         r.Email = Limpio(email);
         r.Nota = Limpio(nota);
+        Firmar(r);
         Db.SaveChanges();
         Aviso = "Grupo guardado.";
         return Volver();

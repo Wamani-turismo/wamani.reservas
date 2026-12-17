@@ -155,6 +155,143 @@ public abstract class TravBase : PageModel
         return (nuevas, renombradas);
     }
 
+    // ---------- EL SELLO DE QUIEN TOCO ----------
+    //
+    // Trabajamos de a dos empresas: cuando un numero esta mal, lo primero que
+    // hay que saber es de quien es. Cada fila que se guarda queda firmada.
+    public string QuienSoy
+        => string.IsNullOrWhiteSpace(User?.Identity?.Name) ? "?" : User!.Identity!.Name!;
+
+    protected void Firmar(TravGasto g)   { g.QuienToco = QuienSoy; g.TocadoEl = Reloj.AhoraJujuy(); }
+    protected void Firmar(TravCosto c)   { c.QuienToco = QuienSoy; c.TocadoEl = Reloj.AhoraJujuy(); }
+    protected void Firmar(TravReserva r) { r.QuienToco = QuienSoy; r.TocadoEl = Reloj.AhoraJujuy(); }
+    protected void Firmar(TravExtra e)   { e.QuienToco = QuienSoy; e.TocadoEl = Reloj.AhoraJujuy(); }
+
+    // Como se lee el sello en pantalla: "Lautaro · 17/12".
+    public static string Sello(string? quien, DateTime? cuando)
+    {
+        if (string.IsNullOrWhiteSpace(quien)) return "";
+        return cuando == null ? quien! : $"{quien} \u00b7 {cuando:dd/MM}";
+    }
+
+    // ---------- LA SALIDA QUE TODAVIA NO SALIO A LA VENTA ----------
+    //
+    // Congelar los costos el dia que se abre el operativo esta bien cuando ya
+    // hay gente anotada: lo que se le cobro al pasajero no se mueve mas.
+    // Pero una salida de 2027 sin una sola reserva no tiene nada que congelar,
+    // y mientras se termina de cargar la travesia el operativo mostraba $ 0
+    // donde los costos ya decian 20.000. Eso no puede pasar: lo que se carga
+    // tiene que ser lo que se ve.
+    //
+    // Entonces: mientras la salida este ABIERTA y SIN NADIE ANOTADO, el
+    // operativo sigue a los costos solo. En cuanto entra la primera reserva
+    // queda congelado como siempre.
+    //
+    // Nunca se tocan las filas que ya tienen plata, tilde, nota o comprobante,
+    // ni las que se agregaron a mano en esta salida.
+    protected (int precios, int nuevas, int sacadas) SeguirLaPlantilla(int fechaId)
+    {
+        var f = Db.TravFechas.FirstOrDefault(x => x.Id == fechaId);
+        if (f == null || !f.EstaAbierta) return (0, 0, 0);
+        if (Db.TravReservas.Any(r => r.FechaId == fechaId)) return (0, 0, 0);
+        return TraerPrecios(fechaId, borrarLasQueNoEstan: true);
+    }
+
+    // TRAER LOS PRECIOS DE LOS COSTOS a una salida ya abierta. Pisa el precio,
+    // los cuantos, los dias y los liberados de las filas que todavia no tienen
+    // plata encima. Devuelve cuantas cambio, cuantas agrego y cuantas saco.
+    protected (int precios, int nuevas, int sacadas) TraerPrecios(int fechaId, bool borrarLasQueNoEstan)
+    {
+        var f = Db.TravFechas.FirstOrDefault(x => x.Id == fechaId);
+        if (f == null) return (0, 0, 0);
+
+        var plantilla = Db.TravCostos.Where(c => c.TravesiaId == f.TravesiaId)
+                                     .OrderBy(c => c.Orden).ThenBy(c => c.Id).ToList();
+        if (plantilla.Count == 0) return (0, 0, 0);
+
+        var gastos = Db.TravGastos.Where(g => g.FechaId == fechaId).ToList();
+        int precios = 0, nuevas = 0, sacadas = 0;
+        var usadas = new HashSet<int>();
+
+        foreach (var c in plantilla)
+        {
+            var fila = gastos.FirstOrDefault(g => g.CostoId == c.Id && !usadas.Contains(g.Id))
+                    ?? gastos.FirstOrDefault(g => g.CostoId == 0 && g.Nombre == c.Nombre
+                                               && !usadas.Contains(g.Id));
+            if (fila == null)
+            {
+                Db.TravGastos.Add(TravCalc.DesdePlantilla(c, fechaId));
+                nuevas++;
+                continue;
+            }
+            usadas.Add(fila.Id);
+
+            fila.CostoId = c.Id;
+            fila.Nombre  = c.Nombre;
+            fila.Grupo   = c.Grupo;
+            fila.Base    = c.Base;
+            fila.Orden   = c.Orden;
+
+            if (TienePlata(fila)) continue;   // esta fila ya se trabajo: no se toca
+
+            if (fila.Precio != c.Precio || fila.Cuantos != c.Cuantos || fila.Dias != c.Dias)
+                precios++;
+            fila.Precio    = c.Precio;
+            fila.Cuantos   = c.Cuantos;
+            fila.Dias      = c.Dias;
+            fila.Liberados = c.Base == BaseCosto.Guia ? c.Liberados : 0;
+        }
+
+        // Las que se borraron de los costos y en esta salida no se usaron nunca.
+        // Una fila cargada a mano en el operativo (CostoId 0 y sin pareja por
+        // nombre) NO es de la plantilla: esa se queda.
+        if (borrarLasQueNoEstan)
+        {
+            var sobran = gastos.Where(g => !usadas.Contains(g.Id)
+                                        && g.CostoId != 0
+                                        && !TienePlata(g)).ToList();
+            Db.TravGastos.RemoveRange(sobran);
+            sacadas = sobran.Count;
+        }
+
+        Db.SaveChanges();
+        return (precios, nuevas, sacadas);
+    }
+
+    // Una fila "ya trabajada": tiene plata, tilde, nota o comprobante encima.
+    // Esas no las pisa nunca nadie automaticamente.
+    protected static bool TienePlata(TravGasto g)
+        => g.Pagado || g.Sena != 0 || g.Saldo != 0
+        || !string.IsNullOrWhiteSpace(g.Nota)
+        || !string.IsNullOrWhiteSpace(g.Comprobante);
+
+    // CUANTO SE DESPEGO EL OPERATIVO DE LOS COSTOS. Para el cartel de arriba
+    // en las salidas que ya tienen gente y por eso no se sincronizan solas.
+    public (int distintas, int faltan, int sobran) Desfasaje(int fechaId)
+    {
+        var f = Fechas.FirstOrDefault(x => x.Id == fechaId);
+        if (f == null) return (0, 0, 0);
+        var plantilla = Costos.Where(c => c.TravesiaId == f.TravesiaId).ToList();
+        if (plantilla.Count == 0) return (0, 0, 0);
+        var gastos = Gastos.Where(g => g.FechaId == fechaId).ToList();
+
+        int distintas = 0, faltan = 0;
+        var usadas = new HashSet<int>();
+        foreach (var c in plantilla)
+        {
+            var fila = gastos.FirstOrDefault(g => g.CostoId == c.Id && !usadas.Contains(g.Id))
+                    ?? gastos.FirstOrDefault(g => g.CostoId == 0 && g.Nombre == c.Nombre
+                                               && !usadas.Contains(g.Id));
+            if (fila == null) { faltan++; continue; }
+            usadas.Add(fila.Id);
+            if (!TienePlata(fila) &&
+                (fila.Precio != c.Precio || fila.Cuantos != c.Cuantos || fila.Dias != c.Dias))
+                distintas++;
+        }
+        var sobran = gastos.Count(g => !usadas.Contains(g.Id) && g.CostoId != 0 && !TienePlata(g));
+        return (distintas, faltan, sobran);
+    }
+
     // La plata, siempre escrita igual en las nueve pantallas.
     public static string Money(decimal m)
     {

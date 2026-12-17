@@ -96,10 +96,12 @@ public class CostosModel : TravBase
             c.Orden      = i + 1;
 
             if (string.IsNullOrWhiteSpace(c.Nombre)) { if (!esNueva) Db.TravCostos.Remove(c); continue; }
+            Firmar(c);
             if (esNueva) Db.TravCostos.Add(c);
         }
         Db.SaveChanges();
-        Aviso = "Costos guardados. Las salidas ya abiertas no se tocaron: para pasarles los costos nuevos, usá el botón de abajo.";
+        Aviso = "Costos guardados. Las salidas sin nadie anotado se acomodan solas; "
+              + "a las que ya tienen gente hay que pasárselos con el botón de abajo.";
         return RedirectToPage(new { id });
     }
 
@@ -121,26 +123,31 @@ public class CostosModel : TravBase
         return RedirectToPage(new { id = tid });
     }
 
-    // Pasa los costos nuevos (y los renombrados) a las salidas ya abiertas.
+    // PASA LOS COSTOS A LAS SALIDAS YA ABIERTAS: los que se agregaron, los que
+    // se renombraron y tambien EL PRECIO. Antes el precio no se pasaba y el
+    // operativo podia decir $ 0 donde los costos decian 20.000.
+    //
+    // Lo unico que no se toca nunca es una fila que ya tiene plata, tilde, nota
+    // o comprobante: eso es lo que de verdad se pago y no lo pisa nadie.
     public IActionResult OnPostPasar(int id)
     {
         if (!PuedeEditar) return RedirectToPage(new { id });
-        CargarTodo();
 
         var abiertas = Db.TravFechas.Where(f => f.TravesiaId == id && f.Estado == "Abierta")
                                     .OrderBy(f => f.Fecha).ToList();
-        int nuevas = 0, renombradas = 0, tocadas = 0;
+        int precios = 0, nuevas = 0, sacadas = 0, tocadas = 0;
         foreach (var f in abiertas)
         {
-            var (n, r) = PasarPlantilla(f.Id);
-            nuevas += n; renombradas += r;
-            if (n > 0 || r > 0) tocadas++;
+            var (p, n, x) = TraerPrecios(f.Id, borrarLasQueNoEstan: true);
+            precios += p; nuevas += n; sacadas += x;
+            if (p > 0 || n > 0 || x > 0) tocadas++;
         }
 
         Aviso = tocadas == 0
-            ? "Las salidas abiertas ya tenían estos costos: no hubo nada que pasar."
-            : $"Listo: {nuevas} costo(s) agregado(s) y {renombradas} renombrado(s) en {tocadas} salida(s). "
-              + "No se tocó ningún precio ni la plata ya cargada.";
+            ? "Las salidas abiertas ya decían lo mismo que estos costos."
+            : $"Listo en {tocadas} salida(s): {precios} precio(s) corregido(s), "
+              + $"{nuevas} fila(s) agregada(s) y {sacadas} sacada(s). "
+              + "Las filas con plata, tilde o nota quedaron como estaban.";
         return RedirectToPage(new { id });
     }
 

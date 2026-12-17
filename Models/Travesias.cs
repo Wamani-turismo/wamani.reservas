@@ -256,6 +256,12 @@ namespace Wamani.Reservas.Models
 
         [Display(Name = "Orden")]
         public int Orden { get; set; }
+
+        // QUIEN LO TOCO POR ULTIMA VEZ. El nombre de usuario y el dia, para
+        // poder mirar una fila y saber de quien fue el numero que esta ahi.
+        // Trabajamos de a dos empresas: el error tiene que tener nombre.
+        [MaxLength(80)]  public string? QuienToco { get; set; }
+        public DateTime? TocadoEl { get; set; }
     }
 
     // UNA SALIDA: la travesia en una fecha concreta.
@@ -361,6 +367,13 @@ namespace Wamani.Reservas.Models
 
         [Display(Name = "Cargada el")]
         public DateTime Creada { get; set; } = DateTime.Today;
+
+
+        // QUIEN LO TOCO POR ULTIMA VEZ. El nombre de usuario y el dia, para
+        // poder mirar una fila y saber de quien fue el numero que esta ahi.
+        // Trabajamos de a dos empresas: el error tiene que tener nombre.
+        [MaxLength(80)]  public string? QuienToco { get; set; }
+        public DateTime? TocadoEl { get; set; }
 
         public decimal Total => Pax * PrecioPorPersona;
     }
@@ -494,6 +507,13 @@ namespace Wamani.Reservas.Models
         [Display(Name = "Comprobante")]
         public string? Comprobante { get; set; }
 
+
+        // QUIEN LO TOCO POR ULTIMA VEZ. El nombre de usuario y el dia, para
+        // poder mirar una fila y saber de quien fue el numero que esta ahi.
+        // Trabajamos de a dos empresas: el error tiene que tener nombre.
+        [MaxLength(80)]  public string? QuienToco { get; set; }
+        public DateTime? TocadoEl { get; set; }
+
         public bool EsDeGuias => Base == BaseCosto.Guia;
     }
 
@@ -530,6 +550,12 @@ namespace Wamani.Reservas.Models
         [MaxLength(300)]
         [Display(Name = "Nota")]
         public string? Nota { get; set; }
+
+        // QUIEN LO TOCO POR ULTIMA VEZ. El nombre de usuario y el dia, para
+        // poder mirar una fila y saber de quien fue el numero que esta ahi.
+        // Trabajamos de a dos empresas: el error tiene que tener nombre.
+        [MaxLength(80)]  public string? QuienToco { get; set; }
+        public DateTime? TocadoEl { get; set; }
     }
 
     // La rendicion ya pagada: el momento en que la plata cambia de mano.

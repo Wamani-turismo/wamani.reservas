@@ -291,6 +291,10 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
                 <summary>
                     <b>@r.Titular</b>
                     <span class="trav-pill @(r.Quien == Socio.Canuto ? "pill-c" : "pill-w")">@r.Quien</span>
+                    @if (!string.IsNullOrWhiteSpace(r.QuienToco))
+                    {
+                        <span class="trav-firma">✎ @TravBase.Sello(r.QuienToco, r.TocadoEl)</span>
+                    }
                     <span class="trav-hint">
                         @r.Pax persona(s) · @TravBase.Money(r.PrecioPorPersona) c/u ·
                         total <b>@TravBase.Money(r.Total)</b> ·

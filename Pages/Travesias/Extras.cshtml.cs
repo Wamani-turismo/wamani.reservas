@@ -27,7 +27,9 @@ public class ExtrasModel : TravBase
             Monto    = Math.Abs(monto),
             Fecha    = fecha == default ? DateTime.Today : fecha.Date,
             Quien    = Socio.Valido(quien),
-            Reparto  = reparto == "1"
+            Reparto  = reparto == "1",
+            QuienToco = QuienSoy,
+            TocadoEl  = Wamani.Reservas.Services.Reloj.AhoraJujuy()
         });
         Db.SaveChanges();
         Aviso = "Anotado.";

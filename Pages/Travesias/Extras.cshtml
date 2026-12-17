@@ -75,7 +75,13 @@
             {
                 <tr>
                     <td>@e.Fecha.ToString("dd/MM/yyyy")</td>
-                    <td><b>@e.Concepto</b></td>
+                    <td>
+                        <b>@e.Concepto</b>
+                        @if (!string.IsNullOrWhiteSpace(e.QuienToco))
+                        {
+                            <div class="trav-firma">✎ @TravBase.Sello(e.QuienToco, e.TocadoEl)</div>
+                        }
+                    </td>
                     <td>
                         @if (e.FechaId is int fid && Model.Fechas.Any(f => f.Id == fid))
                         {

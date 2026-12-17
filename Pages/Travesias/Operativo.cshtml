@@ -155,6 +155,38 @@ else
     <input type="hidden" name="fid" value="@Model.Fid">
     <div class="card">
         <h2>Los gastos y proveedores</h2>
+        @* DE DONDE SALEN ESTOS PRECIOS.
+           Sin nadie anotado el operativo sigue a los costos solo, asi lo que se
+           carga es lo que se ve. Con gente anotada queda congelado y el cartel
+           avisa si los costos cambiaron, con el boton para traerlos. *@
+        @if (Model.SeSincronizaSola)
+        {
+            <div class="trav-aviso" style="background:var(--ok-soft);border-color:var(--ok)">
+                Todavía no hay nadie anotado, así que esta salida <b>va siguiendo los costos
+                de la travesía</b>: lo que cambiás en
+                <a asp-page="/Travesias/Costos" asp-route-id="@Model.Travesia.Id">Costos</a>
+                aparece acá al instante. Cuando entre la primera reserva, el precio
+                queda congelado.
+            </div>
+        }
+        else if (Model.Despegue.distintas + Model.Despegue.faltan + Model.Despegue.sobran > 0)
+        {
+            <div class="trav-aviso" style="background:var(--warn-soft);border-color:var(--warn)">
+                <b>Ojo:</b> esta salida no dice lo mismo que los costos de la travesía.
+                @if (Model.Despegue.distintas > 0) { <text>@Model.Despegue.distintas fila(s) con <b>otro precio</b>. </text> }
+                @if (Model.Despegue.faltan > 0)    { <text>@Model.Despegue.faltan fila(s) <b>no están acá</b>. </text> }
+                @if (Model.Despegue.sobran > 0)    { <text>@Model.Despegue.sobran fila(s) <b>ya no están en los costos</b>. </text> }
+                El precio se congeló cuando se anotó el primer pasajero.
+                @if (Model.PuedeEditar)
+                {
+                    <button type="submit" class="btn-mini" style="margin-left:6px"
+                            formaction="?handler=TraerPrecios&amp;fid=@Model.Fid" formnovalidate
+                            onclick="return confirm('Traer los precios de los costos a esta salida. Las filas que ya tienen plata, tilde o nota no se tocan. ¿Seguimos?')">
+                        ⟳ Traer los precios de los costos
+                    </button>
+                }
+            </div>
+        }
         <div class="trav-aviso">
             En las filas <b>por guía</b> elegís si te <b>liberaron</b> uno o los dos en esa comida
             o ese hospedaje, y la fila baja sola. <b>Quién paga</b> dice por qué cuenta sale la plata.
@@ -259,6 +291,12 @@ else
                             <input type="hidden" name="nota" value="@g.Nota">
                             <b>@g.Nombre</b>
                             @if (!string.IsNullOrEmpty(g.Nota)) { <div class="trav-hint">@g.Nota</div> }
+                            @* QUIEN TOCO ESTA FILA. Trabajamos de a dos empresas:
+                               cuando un numero esta mal hay que poder ver de quien es. *@
+                            @if (!string.IsNullOrWhiteSpace(g.QuienToco))
+                            {
+                                <div class="trav-firma">✎ @TravBase.Sello(g.QuienToco, g.TocadoEl)</div>
+                            }
                             @* El precio va acá abajo, que es donde hay lugar para verlo
                                entero, y deja la barra mas corta. *@
                             @* El precio viene trabado a proposito: es el que se congelo

@@ -38,7 +38,13 @@ public class OperativoModel : TravBase
                     ?? Db.TravFechas.OrderByDescending(f => f.Fecha).FirstOrDefault();
             Fid = prox?.Id ?? 0;
         }
-        if (Fid > 0) AsegurarOperativo(Fid);
+        if (Fid > 0)
+        {
+            AsegurarOperativo(Fid);
+            // Mientras no haya nadie anotado, el operativo sigue a los costos
+            // solo: lo que se carga es lo que se ve. Ver TravBase.
+            SeguirLaPlantilla(Fid);
+        }
 
         CargarTodo();
         Salida = Fechas.FirstOrDefault(f => f.Id == Fid);
@@ -53,10 +59,18 @@ public class OperativoModel : TravBase
         PaxCompletos = Db.TravPasajeros.Where(p => ids.Contains(p.ReservaId)).ToList()
                          .Count(p => p.Completo);
         Cuenta = R(Fid);
+        Despegue = Desfasaje(Fid);
     }
 
     // Cuantos pasajeros de la salida tienen los datos que pide el seguro
     public int PaxCompletos { get; set; }
+
+    // Cuanto se despego esta salida de los costos de la travesia. Solo puede
+    // dar algo distinto de cero cuando ya hay gente anotada (o la salida esta
+    // cerrada): sin nadie anotado se sincroniza sola al abrir la pantalla.
+    public (int distintas, int faltan, int sobran) Despegue { get; set; }
+    public bool SeSincronizaSola => Salida != null && Salida.EstaAbierta
+                                 && Anotados.Count == 0;
 
     // Los grupos anotados, escritos como en el operativo de Wamani:
     // "Marcela Quispe (3) · Pedro Luna (2)"
@@ -132,6 +146,7 @@ public class OperativoModel : TravBase
             // Los comprobantes del pago: se suman a los que ya tenia la fila,
             // igual que en el operativo de Wamani.
             g.Comprobante     = await GuardarArchivosAsync($"comp_{g.Id}", g.Comprobante);
+            Firmar(g);
         }
         Db.SaveChanges();
         Aviso = "Operativo guardado.";
@@ -146,6 +161,24 @@ public class OperativoModel : TravBase
         if (archivos == null || archivos.Count == 0) return actual;
         var carpeta = Wamani.Reservas.Services.Comprobantes.Carpeta(_env);
         return await Wamani.Reservas.Services.Adjuntos.AgregarAsync(archivos, carpeta, actual);
+    }
+
+    // TRAER LOS PRECIOS DE LOS COSTOS a esta salida. Es el boton del cartel que
+    // aparece cuando la salida ya tiene gente anotada y por eso no se sincroniza
+    // sola. Pisa solo las filas que todavia no tienen plata encima.
+    public IActionResult OnPostTraerPrecios(int fid)
+    {
+        if (!PuedeEditar) return RedirectToPage(new { fid });
+        var (precios, nuevas, sacadas) = TraerPrecios(fid, borrarLasQueNoEstan: true);
+        var partes = new List<string>();
+        if (precios > 0) partes.Add($"{precios} precio(s) corregido(s)");
+        if (nuevas  > 0) partes.Add($"{nuevas} fila(s) nueva(s)");
+        if (sacadas > 0) partes.Add($"{sacadas} fila(s) que ya no estaba(n) en los costos");
+        Aviso = partes.Count == 0
+            ? "El operativo ya estaba igual que los costos de la travesia."
+            : "Se trajo de los costos: " + string.Join(", ", partes)
+            + ". Las filas con plata, tilde o nota quedaron como estaban.";
+        return RedirectToPage(new { fid });
     }
 
     // Borrar una fila del operativo de ESTA salida. No toca la plantilla de

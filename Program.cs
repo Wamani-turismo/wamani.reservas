@@ -154,6 +154,12 @@ using (var scope = app.Services.CreateScope())
     EnsureSqliteColumn(db, "TravPagos", "Comprobante", "TEXT NULL");
     EnsureSqliteColumn(db, "TravFechas", "GuiasManual", "INTEGER NOT NULL DEFAULT 0");
     EnsureSqliteColumn(db, "TravTravesias", "Lugares", "TEXT NULL");
+    // El sello de quien toco cada fila (ver Models/Travesias.cs)
+    foreach (var t in new[] { "TravCostos", "TravGastos", "TravReservas", "TravExtras" })
+    {
+        EnsureSqliteColumn(db, t, "QuienToco", "TEXT NULL");
+        EnsureSqliteColumn(db, t, "TocadoEl",  "TEXT NULL");
+    }
     EnsureSqliteColumn(db, "TravGastos", "CostoId", "INTEGER NOT NULL DEFAULT 0");
     EnsureSqliteColumn(db, "TravGastos", "Liberados", "INTEGER NOT NULL DEFAULT 0");
     EnsureSqliteColumn(db, "Reservas", "PrecioManual", "INTEGER NOT NULL DEFAULT 0");
@@ -597,6 +603,12 @@ using (var scope = app.Services.CreateScope())
         db.Database.ExecuteSqlRaw(@"ALTER TABLE ""TravPagos"" ADD COLUMN IF NOT EXISTS ""Comprobante"" text NULL;");
         db.Database.ExecuteSqlRaw(@"ALTER TABLE ""TravFechas"" ADD COLUMN IF NOT EXISTS ""GuiasManual"" boolean NOT NULL DEFAULT false;");
         db.Database.ExecuteSqlRaw(@"ALTER TABLE ""TravTravesias"" ADD COLUMN IF NOT EXISTS ""Lugares"" text NULL;");
+        // El sello de quien toco cada fila (ver Models/Travesias.cs)
+        foreach (var t in new[] { "TravCostos", "TravGastos", "TravReservas", "TravExtras" })
+        {
+            db.Database.ExecuteSqlRaw($@"ALTER TABLE ""{t}"" ADD COLUMN IF NOT EXISTS ""QuienToco"" text NULL;");
+            db.Database.ExecuteSqlRaw($@"ALTER TABLE ""{t}"" ADD COLUMN IF NOT EXISTS ""TocadoEl"" timestamp with time zone NULL;");
+        }
         db.Database.ExecuteSqlRaw(@"ALTER TABLE ""TravGastos"" ADD COLUMN IF NOT EXISTS ""CostoId"" integer NOT NULL DEFAULT 0;");
         db.Database.ExecuteSqlRaw(@"ALTER TABLE ""TravGastos"" ADD COLUMN IF NOT EXISTS ""Liberados"" integer NOT NULL DEFAULT 0;");
         // Quién movió plata: se anota una línea por cada guardado que cambia dinero

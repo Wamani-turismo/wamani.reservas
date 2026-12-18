@@ -2326,6 +2326,39 @@ document.addEventListener("keydown", function(e){
   }
 
   inicio();
+
+  /* ── Abrir una región desde la dirección ────────────────────────
+     wamaniturismo.com/?zona=yungas abre la portada con el mapa YA PUESTO en esa
+     región y sus experiencias a la vista, sin que la persona tenga que buscarla.
+     Hace falta porque un anuncio de Google, un link de Instagram o un mensaje de
+     WhatsApp sólo pueden apuntar a una dirección, y hasta ahora las regiones del
+     mapa no tenían ninguna: se llegaba siempre al mapa entero.
+     Valen las cuatro claves de REGIONES (puna, quebrada, valles, yungas), y
+     también #zona-yungas. Si la región no existe, no pasa nada y la portada se ve
+     normal. La dirección NO se limpia a propósito: así el link se puede guardar,
+     compartir y seguir midiendo desde donde vino.                             */
+  function regionDeLaDireccion(){
+    var z = "";
+    try {
+      z = (new URLSearchParams(location.search).get("zona") || "").trim().toLowerCase();
+      if (!z && /^#zona-/.test(location.hash || ""))
+        z = location.hash.replace("#zona-", "").trim().toLowerCase();
+    } catch (e) { return; }
+    if (!z || !REGIONES[z]) return;
+    abrirRegion(z);
+    /* La portada entra con una animación de apertura y las tarjetas se dibujan
+       con JavaScript, así que el mapa se sigue corriendo de lugar un rato. Bajar
+       en el mismo instante cae en el lugar equivocado: por eso espera. */
+    setTimeout(function(){
+      var caja = document.getElementById("mapa");
+      if (caja) caja.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 420);
+  }
+  regionDeLaDireccion();
+  window.addEventListener("popstate", regionDeLaDireccion);
+
+  /* Para poder abrir una región desde cualquier otra parte de la página. */
+  window.wamaniAbrirRegion = abrirRegion;
 })();
 
 /* ═══ WhatsApp en todos los botones .wsp ═══ */

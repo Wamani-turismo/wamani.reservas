@@ -734,7 +734,7 @@ var INFO = {
  nota:''
 },
 32:{
- intro:'Una jornada para descubrir la exuberante selva de montaña de Jujuy. Viajamos desde San Salvador de Jujuy hacia las Yungas, atravesando los paisajes productivos del ramal jujeño, para recorrer el Parque Nacional Calilegua y conocer algunos de sus rincones más especiales: la Fuente del Jaguar, el Refugio del Tapir y el Cañón de los Loros.',
+ intro:'Una jornada para descubrir la exuberante selva de montaña de Jujuy. Partimos desde San Salvador de Jujuy hacia las Yungas, atravesando los paisajes productivos del ramal jujeño. Una vez en plena selva, visitamos la Fuente del Jaguar, el Refugio del Tapir y el Cañón de los Loros. Luego, nos adentramos en el Parque Nacional Calilegua para recorrer uno de sus senderos y seguir descubriendo la riqueza natural de esta región.',
  datos:[['Duración','Jornada completa'],['Guía','En español']],
  ruta:[['Camino a las Yungas','Atravesamos la zona productiva del ramal jujeño, entre extensos cañaverales y paisajes característicos de la región.'],
   ['Fuente del Jaguar, Refugio del Tapir y Cañón de los Loros','Visitamos estos atractivos naturales en un recorrido por el corazón de las Yungas, acompañados por un guía local de San Francisco, que nos acerca a la riqueza natural de la región.'],

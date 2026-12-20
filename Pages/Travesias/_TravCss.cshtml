@@ -100,6 +100,10 @@
     /* Las fechas venian anchisimas y le comian el lugar a «quién paga» */
     .trav-tabla input[type=date] { width:116px; font-size:.78rem; padding:5px 6px }
     .trav-tabla td.num input[type=number] { width:100% }
+    /* EL PRECIO, QUE ENTRE ENTERO. Chrome le mete las flechitas de subir y bajar
+       pegadas al borde derecho y, con el numero alineado a la derecha, tapaban el
+       ultimo digito: un 650000 se leia 65000. Mas ancho y con aire a la derecha. */
+    .trav-tabla td.num input[name=precio] { min-width:118px; padding-right:20px }
     /* Días y Liberados, del mismo tamaño: antes «Días» quedaba tan angosto que
        no se leía el número, y «Liberados» sobraba de ancho. */
     .trav-tabla td.num input[name=dias],

@@ -3,6 +3,9 @@
 @using Wamani.Reservas.Models
 @{
     ViewData["Title"] = "Costos de la travesía";
+    // La hoja ancha: la tabla de costos tiene ocho columnas y con el ancho
+    // normal el precio quedaba tan apretado que no se leia entero.
+    ViewData["Ancho"] = "container-ancho";
     var grupos = GrupoDia.Para(Model.Actual.Dias);
 }
 <partial name="_TravCss" />
@@ -126,8 +129,8 @@ else
                 <tr>
                     <th style="min-width:230px">Concepto</th><th style="width:235px">Día</th>
                     <th style="width:180px">Para quién es</th>
-                    <th class="num" style="width:130px">Precio</th>
-                    <th class="num" style="width:100px">Cuántos</th>
+                    <th class="num" style="width:170px">Precio</th>
+                    <th class="num" style="width:110px">Cuántos</th>
                     <th class="num" style="width:90px">Días</th>
                     <th style="width:120px">Guías liberados</th>
                     <th class="trav-acc" style="width:104px"></th>

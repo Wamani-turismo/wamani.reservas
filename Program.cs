@@ -2467,7 +2467,7 @@ app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext c
     var otras = db.ExcursionesWeb
         .Where(x => x.Activa && x.Clave != e.Clave && x.Clave != "")
         .OrderBy(x => x.Orden)
-        .Select(x => new { x.Clave, x.Nombre, x.Chip })
+        .Select(x => new { x.Clave, x.Nombre, x.Chip, x.EsSelecta })
         .ToList();
 
     string Esc(string s) => System.Net.WebUtility.HtmlEncode(s ?? "");
@@ -2834,10 +2834,15 @@ app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext c
     // selva, que es justo lo que ya demostró que le interesa. El orden de abajo es
     // siempre el mismo (Quebrada, Valles, Yungas, Puna) para que la página no cambie de
     // forma de una ficha a la otra.
-    string Tarjeta(string cl, string nom, string chip) =>
-        "<a class=\"otra\" href=\"/excursiones/" + Uri.EscapeDataString(cl) + "\">" +
+    // Las de Wamani Selecta llevan el sello abajo de todo, igual que las tarjetas de la
+    // portada y que los folletos: en una lista de quince nombres parejos no se nota que
+    // son otra cosa, y la línea premium se vende justamente por eso.
+    string Tarjeta(string cl, string nom, string chip, bool selecta) =>
+        "<a class=\"otra" + (selecta ? " otra-selecta" : "") + "\" href=\"/excursiones/"
+        + Uri.EscapeDataString(cl) + "\">" +
         "<span class=\"otra-n\">" + Esc(NombreWeb(cl, nom)) + "</span>" +
-        "<span class=\"otra-c\">" + Esc(chip) + "</span></a>";
+        "<span class=\"otra-c\">" + Esc(chip) + "</span>" +
+        (selecta ? "<span class=\"otra-sel\">Wamani Selecta</span>" : "") + "</a>";
 
     var regFicha = RegionDeClave(e.Clave).Reg;
     var ordenReg = new List<string> { "quebrada", "valles", "yungas", "puna", "" };
@@ -2857,7 +2862,7 @@ app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext c
         foreach (var o in dentro) yaPuesta.Add(o.Clave);
         otrasHtml += "<h3 class=\"otras-reg\">" + Esc(NombreRegion(r)) + "</h3>"
                    + "<div class=\"otras\">"
-                   + string.Concat(dentro.Select(o => Tarjeta(o.Clave, o.Nombre, o.Chip)))
+                   + string.Concat(dentro.Select(o => Tarjeta(o.Clave, o.Nombre, o.Chip, o.EsSelecta)))
                    + "</div>";
     }
     var otrasBloque = otras.Count == 0 ? "" : "<h2>" + Esc(h2Otras) + "</h2>" + otrasHtml;
@@ -3144,6 +3149,13 @@ li{margin:7px 0}
 .otras-reg{margin:20px 0 0;font-size:.78rem;font-weight:700;letter-spacing:.16em;
            text-transform:uppercase;color:var(--dorado)}
 .otras-reg+.otras{margin-top:8px}
+/* Wamani Selecta: el sello abajo de todo, separado por una línea fina, para que se lea
+   como una categoría y no como un dato más de la excursión. Misma idea que las tarjetas
+   de la portada y que los folletos: fondo un punto más oscuro y el dorado. */
+.otra-selecta{background:rgba(0,0,0,.18);border-color:rgba(216,192,150,.38)}
+.otra-sel{margin-top:7px;padding-top:7px;border-top:1px solid rgba(216,192,150,.22);
+          color:var(--dorado);font-size:.7rem;font-weight:700;letter-spacing:.14em;
+          text-transform:uppercase}
 </style>
 </head>
 <body>

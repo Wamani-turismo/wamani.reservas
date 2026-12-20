@@ -3201,7 +3201,7 @@ li{margin:7px 0}
   var pills=document.querySelectorAll('.epocas-pills .ep');
   if(!pills.length) return;
   var T={seca:'De mayo a diciembre es la época seca y las Termas de Jordán están abiertas.',
-         humeda:'De diciembre a mayo es la época húmeda: la selva está en su punto más verde y los ríos en su mejor momento. Las Termas de Jordán no operan, así que el recorrido cambia.'};
+         humeda:'De diciembre a mayo es la época húmeda: la selva está en su punto más verde y los ríos en su mejor momento. Es cuando las cascadas bajan con todo su caudal y se aprecian como en ninguna otra época del año.'};
   function poner(t){
     pills.forEach(function(b){b.setAttribute('aria-selected', b.dataset.ep===t)});
     document.querySelectorAll('.ep-cont').forEach(function(c){c.hidden = c.dataset.ep!==t});

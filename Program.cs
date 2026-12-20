@@ -2398,6 +2398,46 @@ static string FotoWeb(string clave, string foto)
 static string FotoTarjetaWeb(string clave, string foto)
     => clave == "termas-de-jordan" ? "yungas-portada.jpg" : foto;
 
+// En qué región cae cada experiencia. Es la MISMA tabla que el mapa de la portada
+// (la constante LUGARES de wwwroot/web/index.html), copiada acá para agrupar los
+// enlaces del pie de cada ficha. Si se da de alta una experiencia nueva hay que
+// anotarla en los dos lados; si falta acá no se rompe nada, cae al final en
+// "Más experiencias".
+//
+// El segundo valor es para las travesías que cruzan de una región a la otra: la de
+// Humahuaca y la de Tilcara arrancan en la Quebrada y terminan en las Yungas, así
+// que tienen que aparecer también cuando alguien está mirando una ficha de la selva.
+static (string Reg, string Reg2) RegionDeClave(string clave) => clave switch
+{
+    "atardecer-en-las-salinas"            => ("puna",     ""),
+    "recorriendo-la-quebrada"             => ("quebrada", ""),
+    "inca-cueva-express"                  => ("quebrada", ""),
+    "conociendo-la-quebrada"              => ("quebrada", ""),
+    "iruya-nazareno"                      => ("quebrada", ""),
+    "humahuaca-yungas"                    => ("quebrada", "yungas"),
+    "tilcara-calilegua"                   => ("quebrada", "yungas"),
+    "cascada-santuyoc-y-angosto-de-jaire" => ("valles",   ""),
+    "ruta-de-lagunas-y-termas"            => ("valles",   ""),
+    "especial-the-canuto-glamping"        => ("valles",   ""),
+    "especial-la-sala"                    => ("valles",   ""),
+    "termas-de-jordan"                    => ("yungas",   ""),
+    "yungas-express"                      => ("yungas",   ""),
+    "conociendo-las-yungas"               => ("yungas",   ""),
+    "especial-ecolodge-de-la-selva"       => ("yungas",   ""),
+    "especial-finca-la-fe"                => ("yungas",   ""),
+    _                                     => ("",         "")
+};
+
+// El rótulo de cada grupo. Los nombres de las regiones son los mismos del mapa.
+static string NombreRegion(string r) => r switch
+{
+    "yungas"   => "Yungas",
+    "quebrada" => "Quebrada",
+    "valles"   => "Valles",
+    "puna"     => "Puna",
+    _          => "Más experiencias"
+};
+
 app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext ctx) =>
 {
     var e = db.ExcursionesWeb.FirstOrDefault(x => x.Activa && x.Clave == clave);
@@ -2787,12 +2827,40 @@ app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext c
     });
 
     // Los enlaces a las demás, armados acá afuera para no complicar el texto de la página.
-    var otrasHtml = string.Concat(otras.Select(o =>
-        "<a class=\"otra\" href=\"/excursiones/" + Uri.EscapeDataString(o.Clave) + "\">" +
-        "<span class=\"otra-n\">" + Esc(NombreWeb(o.Clave, o.Nombre)) + "</span>" +
-        "<span class=\"otra-c\">" + Esc(o.Chip) + "</span></a>"));
-    var otrasBloque = otras.Count == 0 ? "" :
-        "<h2>" + Esc(h2Otras) + "</h2><div class=\"otras\">" + otrasHtml + "</div>";
+    //
+    // Van AGRUPADOS POR REGIÓN y arriba de todo la región de esta ficha. Antes salían las
+    // quince seguidas en el orden del panel: el que llegaba de Google buscando las Yungas
+    // tenía que escarbar entre Salinas y el Hornocal para encontrar las otras dos de la
+    // selva, que es justo lo que ya demostró que le interesa. El orden de abajo es
+    // siempre el mismo (Quebrada, Valles, Yungas, Puna) para que la página no cambie de
+    // forma de una ficha a la otra.
+    string Tarjeta(string cl, string nom, string chip) =>
+        "<a class=\"otra\" href=\"/excursiones/" + Uri.EscapeDataString(cl) + "\">" +
+        "<span class=\"otra-n\">" + Esc(NombreWeb(cl, nom)) + "</span>" +
+        "<span class=\"otra-c\">" + Esc(chip) + "</span></a>";
+
+    var regFicha = RegionDeClave(e.Clave).Reg;
+    var ordenReg = new List<string> { "quebrada", "valles", "yungas", "puna", "" };
+    if (regFicha != "") { ordenReg.Remove(regFicha); ordenReg.Insert(0, regFicha); }
+
+    var yaPuesta = new HashSet<string>();
+    var otrasHtml = "";
+    foreach (var r in ordenReg)
+    {
+        // En el grupo de esta ficha entran también las travesías que cruzan hasta acá
+        // aunque arranquen en otra región; después no se repiten más abajo.
+        var dentro = otras.Where(o => !yaPuesta.Contains(o.Clave)
+                                   && (RegionDeClave(o.Clave).Reg == r
+                                       || (r == regFicha && r != "" && RegionDeClave(o.Clave).Reg2 == r)))
+                          .ToList();
+        if (dentro.Count == 0) continue;
+        foreach (var o in dentro) yaPuesta.Add(o.Clave);
+        otrasHtml += "<h3 class=\"otras-reg\">" + Esc(NombreRegion(r)) + "</h3>"
+                   + "<div class=\"otras\">"
+                   + string.Concat(dentro.Select(o => Tarjeta(o.Clave, o.Nombre, o.Chip)))
+                   + "</div>";
+    }
+    var otrasBloque = otras.Count == 0 ? "" : "<h2>" + Esc(h2Otras) + "</h2>" + otrasHtml;
 
     // ═══════════════════════════════════════════════════════════════════
     //  Las preguntas frecuentes.
@@ -3071,6 +3139,11 @@ li{margin:7px 0}
 .otra:hover{border-color:var(--dorado)}
 .otra-n{color:var(--texto);font-weight:600;line-height:1.3}
 .otra-c{color:var(--texto-suave);font-size:.82rem}
+/* El rótulo de cada región. Chiquito y en versalitas: alcanza para separar los grupos
+   sin pelearle el protagonismo a los <h2> de la página. */
+.otras-reg{margin:20px 0 0;font-size:.78rem;font-weight:700;letter-spacing:.16em;
+           text-transform:uppercase;color:var(--dorado)}
+.otras-reg+.otras{margin-top:8px}
 </style>
 </head>
 <body>

@@ -2722,11 +2722,13 @@ app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext c
         // Cada epoca lleva su propia foto abajo del itinerario, para que se vea
         // de que se esta hablando sin tener que leerlo todo: la pileta de las
         // termas en la seca, el canon en la humeda.
-        + "<div class=\"ep-cont\" data-ep=\"seca\">" + Bloque(h2Itinerario, Items(itinSeco))
+        + "<div class=\"ep-cont\" data-ep=\"seca\">"
+        +   Bloque(h2Itinerario + "<span class=\"itin-epoca\">Mayo a diciembre · Época seca</span>", Items(itinSeco))
         +   "<div class=\"foto-epoca\"><img src=\"/web/img/yungas-seca.jpg\""
         +   " alt=\"Termas de Jordán, en las Yungas de Jujuy\" loading=\"lazy\" decoding=\"async\"></div>"
         + "</div>"
-        + "<div class=\"ep-cont\" data-ep=\"humeda\">" + Bloque(h2Itinerario, Items(itinHumedo))
+        + "<div class=\"ep-cont\" data-ep=\"humeda\">"
+        +   Bloque(h2Itinerario + "<span class=\"itin-epoca\">Diciembre a mayo · Época húmeda</span>", Items(itinHumedo))
         +   "<div class=\"foto-epoca\"><img src=\"/web/img/yungas-humeda.jpg\""
         +   " alt=\"Cañón de los Loros, en las Yungas de Jujuy\" loading=\"lazy\" decoding=\"async\"></div>"
         + "</div>";
@@ -3107,6 +3109,14 @@ ul{padding-left:22px}
 li{margin:7px 0}
 .epocas{background:#F2F7F4;border:1px solid #DCE8E1;border-radius:14px;padding:16px 16px 14px;margin:26px 0 18px}
 .epocas-tit{font-weight:700;margin:0 0 9px;font-size:15px;color:#1C4535}
+/* La franja de meses debajo del titulo del itinerario. Hace falta porque el
+   interruptor de epoca queda arriba de todo y se pierde de vista al bajar: sin
+   esto se lee un recorrido sin saber a que fechas corresponde, y lo mismo le
+   pasa a quien abre el enlace que le mandaron por WhatsApp. Va en crema y no en
+   dorado para que no se confunda con el h2, que ya es dorado. */
+.itin-epoca{display:block;font-size:.95rem;font-weight:600;color:var(--texto);
+  margin-top:7px;padding-left:10px;border-left:3px solid var(--dorado);
+  letter-spacing:.01em;text-transform:none}
 .epocas-pills{display:flex;gap:8px}
 .epocas-pills .ep{flex:1;border:0;cursor:pointer;font-family:inherit;border-radius:10px;padding:11px 8px;
   background:#fff;color:#6B7C74;font-weight:700;font-size:14.5px;line-height:1.25;transition:.18s}

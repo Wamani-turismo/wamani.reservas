@@ -255,6 +255,7 @@ public static class CombiWeb
   gtag('js', new Date());
   gtag('config', 'G-X04DXRSG6H');
 </script>
+<script src="/web/ads.js" defer></script>
 <style>
 @font-face{font-family:"Wamani Titulo";src:url(/fonts/wamani-titulo.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Wamani Texto";src:url(/fonts/wamani-texto-300.woff2) format("woff2");font-weight:300;font-display:swap}

@@ -2983,6 +2983,7 @@ app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext c
   gtag('js', new Date());
   gtag('config', 'G-X04DXRSG6H');
 </script>
+<script src="/web/ads.js" defer></script>
 <script type="application/ld+json">{{ficha}}</script>
 <script type="application/ld+json">{{migas}}</script>
 <script type="application/ld+json">{{faqLd}}</script>

@@ -3106,7 +3106,7 @@ h2{font-family:"Wamani Texto",system-ui,-apple-system,"Segoe UI",sans-serif;font
 ul{padding-left:22px}
 li{margin:7px 0}
 .epocas{background:#F2F7F4;border:1px solid #DCE8E1;border-radius:14px;padding:16px 16px 14px;margin:26px 0 18px}
-.epocas-tit{font-weight:700;margin:0 0 9px;font-size:15px}
+.epocas-tit{font-weight:700;margin:0 0 9px;font-size:15px;color:#1C4535}
 .epocas-pills{display:flex;gap:8px}
 .epocas-pills .ep{flex:1;border:0;cursor:pointer;font-family:inherit;border-radius:10px;padding:11px 8px;
   background:#fff;color:#6B7C74;font-weight:700;font-size:14.5px;line-height:1.25;transition:.18s}

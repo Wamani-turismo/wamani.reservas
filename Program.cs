@@ -2710,7 +2710,27 @@ app.MapGet("/excursiones/{clave}", (string clave, AppDbContext db, HttpContext c
     var epocaQ = ctx.Request.Query["epoca"].ToString();
     var epocaPedida = (epocaQ == "humeda" || epocaQ == "seca") ? epocaQ : "";
 
-    var itinSeco = string.IsNullOrWhiteSpace(e.ItinerarioLargo) ? e.Itinerario : e.ItinerarioLargo;
+    // El itinerario de epoca seca de las Yungas tambien vive aca y no en la base,
+    // por el mismo motivo que el humedo: en la base esta el texto corto que usa
+    // el comprobante de reserva, y la ficha web necesita el detalle con horarios.
+    // Tocandolo aca no se mueve nada del sistema de reservas. Si manana una de
+    // estas tres cambia de horario, se cambia en este diccionario.
+    var itinSecoYungas = clave switch
+    {
+        "conociendo-las-yungas" => string.Join("\n", new[]{
+            "Día 1 · Salida 9:00 desde San Salvador de Jujuy por la Ruta Provincial 83.",
+            "Día 1 · Llegada a San Francisco entre las 11:30 y las 12:00. Almuerzo y tiempo libre.",
+            "Día 1 · 15:00 · Trekking a las Cuevas del Toro con guía local.",
+            "Día 1 · 21:00 · Cena incluida en restaurante.",
+            "Día 2 · 7:00 · Trekking a las Termas del Jordán, de 5 a 6 horas. La joya de la travesía.",
+            "Día 2 · 21:00 · Cena incluida en restaurante.",
+            "Día 3 · 9:00 · Fuente del Jaguar, Refugio del Tapir y Cañón de los Loros.",
+            "Día 3 · Regreso a San Salvador de Jujuy." }),
+        _ => ""
+    };
+    var itinSeco = !string.IsNullOrWhiteSpace(itinSecoYungas)
+        ? itinSecoYungas
+        : (string.IsNullOrWhiteSpace(e.ItinerarioLargo) ? e.Itinerario : e.ItinerarioLargo);
     var itinerarioBloque = string.IsNullOrWhiteSpace(itinHumedo)
         ? Bloque(h2Itinerario, Items(itinSeco))
         : "<div class=\"epocas\" data-inicial=\"" + epocaPedida + "\">"

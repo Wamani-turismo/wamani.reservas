@@ -103,6 +103,21 @@ public class IndexModel : PageModel
         if (t is null)
             return new JsonResult(new { ok = false, error = "No encontré esa tarea." });
 
+        var abierto = await _db.Sprints
+            .Where(s => !s.Cerrado)
+            .OrderByDescending(s => s.Desde)
+            .FirstOrDefaultAsync();
+
+        // Sacar una tarea del buzón es comprometerla a una quincena. Si no hay
+        // ninguna abierta, no hay a qué comprometerla: se frena acá. Es lo que
+        // hace que "abrir la quincena" signifique algo y no sea un botón suelto.
+        if (abierto is null && estado != "Buzón")
+            return new JsonResult(new
+            {
+                ok = false,
+                error = "Primero abrí la quincena. Sin sprint abierto no hay a qué comprometer la tarea."
+            });
+
         var ahora = Reloj.AhoraJujuy();
         var antes = t.Estado;
 
@@ -120,11 +135,6 @@ public class IndexModel : PageModel
         // Sacarla del buzón la compromete al sprint abierto. Devolverla al
         // buzón la saca del sprint: es la única forma de que el número de
         // "comprometidas" signifique algo.
-        var abierto = await _db.Sprints
-            .Where(s => !s.Cerrado)
-            .OrderByDescending(s => s.Desde)
-            .FirstOrDefaultAsync();
-
         if (estado == "Buzón")
         {
             t.SprintId = null;

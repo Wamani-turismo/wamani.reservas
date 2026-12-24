@@ -21,6 +21,25 @@
     var nombreMesSuelto = mesSuelto ? NombreMes(Model.Mes.Value) : "";
     var valorLimite = Model.Limite.HasValue ? Model.Limite.Value.ToString("yyyy-MM-dd") : "";
     var quienMuestra = string.IsNullOrWhiteSpace(Model.Responsable) ? "sin asignar" : Model.Responsable;
+
+    // La nota a mano se escribe en la propia tarjeta, sin abrir nada. Va en las
+    // dos columnas donde hace falta explicar algo: en Análisis qué hay que
+    // definir, y en En pausa por qué está frenada.
+    // Si ya hay algo escrito se sigue viendo aunque la tarea cambie de columna:
+    // una explicación no se tiene que perder porque la tarjeta se movió.
+    var llevaNota = Model.Estado == "Análisis" || Model.Estado == "En pausa"
+        || !string.IsNullOrWhiteSpace(Model.Nota);
+    var enPausa = Model.Estado == "En pausa";
+    var pideNota = enPausa
+        ? "¿Por qué está frenada? ¿De quién depende?"
+        : "¿Qué hay que definir?";
+    var firmaNota = Model.NotaEl.HasValue
+        ? "— " + Model.NotaPor + " · " + Model.NotaEl.Value.ToString("dd/MM", ci)
+        : "";
+
+    // Al que la hizo no se la puede aceptar él mismo. El que la hizo es el
+    // responsable, no el que arrastró la tarjeta hasta Terminada.
+    var esMia = Model.EsDe(User.Identity?.Name);
 }
 
 <div class="tb-card" draggable="true" data-id="@Model.Id" data-estado="@Model.Estado">
@@ -48,17 +67,19 @@
         <div class="area" style="margin-top:4px">@Model.Area</div>
     }
 
-    @if (Model.Estado == "En pausa")
+    @if (llevaNota)
     {
-        <div class="espera">
-            @if (string.IsNullOrWhiteSpace(Model.EsperandoA))
-            {
-                <span>⏸ Falta decir de quién depende. Abrila y escribilo.</span>
-            }
-            else
-            {
-                <span>⏸ Esperando a @Model.EsperandoA</span>
-            }
+        <div class="nota @(enPausa ? "nota-pausa" : "nota-analisis")">
+            <div class="nota-linea">
+                @if (enPausa)
+                {
+                    <span class="nota-ico">⏸</span>
+                }
+                <textarea class="tb-nota" data-id="@Model.Id" maxlength="300" rows="1"
+                          placeholder="@pideNota" aria-label="@pideNota">@Model.Nota</textarea>
+                <span class="nota-ok" aria-hidden="true">✔</span>
+            </div>
+            <div class="nota-firma">@firmaNota</div>
         </div>
     }
 
@@ -69,12 +90,19 @@
             {
                 <span class="pill pill-ok">✔ Aceptada por @Model.AceptadaPor</span>
             }
+            else if (esMia)
+            {
+                <span class="pill pill-info" title="La tuya la tiene que dar por buena otro socio">
+                    Falta que otro la acepte
+                </span>
+            }
             else
             {
                 <form method="post" asp-page-handler="Aceptar" style="display:inline">
                     <input type="hidden" name="id" value="@Model.Id" />
-                    <button type="submit" class="pill pill-info pill-btn" title="Sólo la puede aceptar un socio distinto del que la hizo">
-                        Falta que otro la acepte
+                    <button type="submit" class="pill pill-info pill-btn"
+                            title="Darla por terminada de verdad">
+                        Darla por terminada ✔
                     </button>
                 </form>
             }
@@ -195,15 +223,6 @@
                         }
                     </select>
                 </div>
-
-                @if (Model.Estado == "En pausa")
-                {
-                    <div class="campo">
-                        <label for="es@(Model.Id)">Esperando a</label>
-                        <input type="text" id="es@(Model.Id)" name="esperandoA" maxlength="160"
-                               value="@Model.EsperandoA" placeholder="El contador, Canuto, Civitatis…" />
-                    </div>
-                }
 
                 <div style="display:flex;gap:6px;margin-top:10px">
                     <button type="submit" class="btn-mini">Guardar</button>

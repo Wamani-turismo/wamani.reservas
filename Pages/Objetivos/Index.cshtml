@@ -84,7 +84,18 @@
     .tb-card .fecha.cerca { color:#9a6b1f; border-color:#e8c98a; background:#fdf5e4; }
     .tb-card .fecha.tarde { color:#9b3722; border-color:#e9b3a4; background:#fceae4; }
     .tb-card .arrastres { color:#9b3722; font-weight:700; }
-    .tb-card .espera { margin-top:6px; font-size:.74rem; color:#3f6071; background:#e5eef3; border-radius:7px; padding:5px 7px; }
+    /* El renglón que se escribe a mano en la propia tarjeta. Toma el color
+       claro de su columna (--cs), así en Análisis es dorado y En pausa azul. */
+    .tb-card .nota { margin-top:6px; }
+    .tb-card .nota-linea { display:flex; align-items:flex-start; gap:5px; background:var(--cs); border-radius:7px; padding:4px 7px; }
+    .tb-card .nota-ico { font-size:.72rem; opacity:.75; line-height:1.5; }
+    .tb-card .tb-nota { flex:1; min-width:0; border:0; background:transparent; font-family:inherit; font-size:.74rem; line-height:1.35; color:#3c4b45; padding:1px 2px; outline:none; resize:none; overflow:hidden; max-height:58px; display:block; }
+    .tb-card .tb-nota::placeholder { color:#9aa29d; font-style:italic; }
+    .tb-card .tb-nota:focus { background:#fff; border-radius:5px; box-shadow:0 0 0 2px var(--c); }
+    .tb-card .nota-ok { font-size:.7rem; color:#5f9f46; opacity:0; transition:opacity .25s; }
+    .tb-card .nota-ok.visto { opacity:1; }
+    .tb-card .nota-firma { font-size:.65rem; color:var(--muted); margin:2px 0 0 7px; }
+    .tb-card .nota-firma:empty { display:none; }
     .tb-card details { margin-top:7px; }
     .tb-card summary { cursor:pointer; font-size:.74rem; color:var(--muted); }
     .tb-card .cuerpo { margin-top:9px; border-top:1px dashed var(--linea,#e8e4da); padding-top:9px; }
@@ -214,10 +225,10 @@
     <summary>¿Cómo funciona esto? (leer una vez)</summary>
     <ol>
         <li><strong>Se te ocurre algo</strong> → lo escribís en una línea y cae en el <strong>buzón</strong>. No hace falta pensarlo.</li>
-        <li><strong>Lo agarrás</strong> → lo arrastrás del buzón a <em>Análisis</em>. Ahí se decide quién y para cuándo.</li>
+        <li><strong>Lo agarrás</strong> → lo arrastrás del buzón a <em>Análisis</em>. Ahí se decide quién y para cuándo: lo escribís en el renglón de la tarjeta, sin abrir nada.</li>
         <li><strong>Lo hacés</strong> → pasa a <em>En acción</em>. Sólo lo que cada uno pueda cerrar de verdad.</li>
-        <li><strong>Te frenaste</strong> → <em>En pausa</em>, y anotás de quién depende. Eso es lo que se mira en la reunión.</li>
-        <li><strong>Lo cerraste</strong> → <em>Terminada</em>. La da por buena otro socio, no el que la hizo.</li>
+        <li><strong>Te frenaste</strong> → <em>En pausa</em>, y en el renglón de la tarjeta escribís por qué y de quién depende. Queda firmado con tu nombre: eso es lo que se mira en la reunión.</li>
+        <li><strong>Lo cerraste</strong> → <em>Terminada</em>. La da por buena cualquiera menos el responsable, aunque la haya arrastrado él.</li>
         <li><strong>Pasa la quincena</strong> → se cierra sola. Lo que no salió queda marcado con ↻.</li>
     </ol>
 </details>
@@ -445,6 +456,81 @@
         var c = e.target.closest('.tb-card');
         if (c) c.draggable = !e.target.open;
     }, true);
+
+    // ── La nota a mano de la tarjeta ─────────────────────────────────────────
+    //
+    // Se guarda sola al salir del casillero (o con Enter), sin recargar nada:
+    // es un renglón que se toca mil veces y no puede costar una vuelta entera
+    // de pantalla.
+    // El renglón crece con lo que se escribe, hasta tres líneas: la nota se
+    // tiene que poder LEER entera sin abrir la tarjeta.
+    function altoNota(ta) {
+        ta.style.height = 'auto';
+        ta.style.height = Math.min(ta.scrollHeight, 58) + 'px';
+        ta.style.overflowY = ta.scrollHeight > 58 ? 'auto' : 'hidden';
+    }
+
+    function acomodarNotas() {
+        var l = document.querySelectorAll('.tb-nota');
+        for (var i = 0; i < l.length; i++) altoNota(l[i]);
+    }
+    acomodarNotas();
+    window.addEventListener('resize', acomodarNotas);
+
+    document.addEventListener('input', function (e) {
+        var ta = e.target.closest ? e.target.closest('.tb-nota') : null;
+        if (ta) altoNota(ta);
+    });
+
+    function guardarNota(inp) {
+        var caja = inp.closest('.nota');
+        var f = new FormData();
+        f.append('id', inp.dataset.id);
+        f.append('nota', inp.value);
+        f.append('__RequestVerificationToken', token);
+        inp.dataset.guardado = inp.value;
+
+        fetch('/Objetivos?handler=Nota', { method: 'POST', body: f })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (!d.ok) { alert(d.error || 'No se pudo guardar la nota.'); return; }
+                var fi = caja.querySelector('.nota-firma');
+                if (fi) fi.textContent = d.firma || '';
+                var ok = caja.querySelector('.nota-ok');
+                if (ok) {
+                    ok.classList.add('visto');
+                    setTimeout(function () { ok.classList.remove('visto'); }, 1300);
+                }
+            })
+            .catch(function () { alert('No se pudo guardar la nota. Probá de nuevo.'); });
+    }
+
+    // Escribir dentro de una tarjeta que se puede arrastrar: hay que soltarle
+    // el arrastre o no deja ni poner el cursor.
+    function sueltaArrastre(e) {
+        var inp = e.target.closest ? e.target.closest('.tb-nota') : null;
+        if (!inp) return;
+        var c = inp.closest('.tb-card');
+        if (c) c.draggable = false;
+        if (inp.dataset.guardado === undefined) inp.dataset.guardado = inp.value;
+    }
+    document.addEventListener('pointerdown', sueltaArrastre, true);
+    document.addEventListener('focusin', sueltaArrastre, true);
+
+    document.addEventListener('focusout', function (e) {
+        var inp = e.target.closest ? e.target.closest('.tb-nota') : null;
+        if (!inp) return;
+        var c = inp.closest('.tb-card');
+        if (c && !c.querySelector('details[open]')) c.draggable = true;
+        if (inp.dataset.guardado !== inp.value) guardarNota(inp);
+    }, true);
+
+    document.addEventListener('keydown', function (e) {
+        var inp = e.target.closest ? e.target.closest('.tb-nota') : null;
+        if (!inp) return;
+        if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
+        if (e.key === 'Escape') { inp.value = inp.dataset.guardado || ''; inp.blur(); }
+    });
 
     // ── El desplegable "Mover a", para el celular ────────────────────────────
     document.addEventListener('change', function (e) {

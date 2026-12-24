@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
+using System.Linq;
 
 namespace Wamani.Reservas.Models
 {
@@ -111,9 +113,21 @@ namespace Wamani.Reservas.Models
         // fue la fecha en que se terminó, sino hasta cuándo había tiempo).
         public DateTime? Limite { get; set; }
 
-        // Sólo cuando está "En pausa": de quién o de qué depende para seguir.
-        [MaxLength(160)]
-        public string? EsperandoA { get; set; }
+        // El renglón que se escribe a mano en la propia tarjeta, sin abrirla:
+        // en "En pausa", por qué está frenada y de quién depende; en "Análisis",
+        // qué hay que definir. Es lo que uno necesita leer de un vistazo en la
+        // reunión, así que va en la tarjeta y no escondido en el detalle.
+        // (La columna vieja "EsperandoA" quedó en la base; su contenido se
+        // copió acá en la migración y ya no se usa.)
+        [MaxLength(300)]
+        public string? Nota { get; set; }
+
+        // Quién escribió esa nota y cuándo. Una nota sin firma no sirve: en la
+        // reunión hay que saber a quién preguntarle.
+        [MaxLength(60)]
+        public string? NotaPor { get; set; }
+
+        public DateTime? NotaEl { get; set; }
 
         // Cuántas veces se pasó de un sprint al siguiente sin cerrarse.
         public int Arrastres { get; set; }
@@ -143,6 +157,35 @@ namespace Wamani.Reservas.Models
         public bool Archivada { get; set; }
 
         // ---- ayudas para la pantalla ----
+
+        // ¿La persona del tablero ("Laucha") y el usuario con el que alguien
+        // entró al sistema ("Lautaro") son el mismo? Hacen falta las dos cosas
+        // porque entre nosotros nos decimos de una manera y el usuario tiene el
+        // nombre de verdad. Si el nombre no figura acá, no es nadie del
+        // tablero: no se lo traba para nada.
+        private static readonly Dictionary<string, string[]> MismaPersona =
+            new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Laucha"] = new[] { "laucha", "lautaro", "lauti", "lau" },
+                ["Facu"] = new[] { "facu", "facundo" },
+                ["Lucho"] = new[] { "lucho", "luciano" },
+            };
+
+        public static bool EsLaMisma(string? persona, string? usuario)
+        {
+            if (string.IsNullOrWhiteSpace(persona) || string.IsNullOrWhiteSpace(usuario))
+                return false;
+
+            // "Todos" es de los tres: si trabara a todos nadie podría aceptar nada.
+            if (!MismaPersona.TryGetValue(persona.Trim(), out var alias)) return false;
+
+            var primer = usuario.Trim().Split(' ')[0].ToLowerInvariant();
+            return alias.Contains(primer);
+        }
+
+        // ¿Esta tarea la hizo quien la está mirando? El que la hizo es el
+        // responsable, no el que arrastró la tarjeta hasta Terminada.
+        public bool EsDe(string? usuario) => EsLaMisma(Responsable, usuario);
 
         public bool EstaEnBuzon => Estado == "Buzón";
         public bool EstaTerminada => Estado == "Terminada";

@@ -249,8 +249,6 @@ public class IndexModel : PageModel
         // buzón la saca. Eso pasa solo, sin que nadie apriete nada.
         t.SprintId = estado == "Buzón" ? null : quincena.Id;
 
-        if (estado != "En pausa") t.EsperandoA = null;
-
         if (estado == "Terminada")
         {
             if (t.TerminadaEl is null)
@@ -273,8 +271,7 @@ public class IndexModel : PageModel
 
     // ── Guardar los datos de una tarjeta ──────────────────────────────────────
     public async Task<IActionResult> OnPostGuardarAsync(int id, string titulo, string? detalle,
-        string? area, string? responsable, string? apoyo, string? limite, string? esperandoA,
-        string? mes)
+        string? area, string? responsable, string? apoyo, string? limite, string? mes)
     {
         var t = await _db.Tareas.FindAsync(id);
         if (t is null) return RedirectToPage(new { Quien, Cuando, Aviso = "No encontré esa tarea." });
@@ -289,7 +286,6 @@ public class IndexModel : PageModel
         t.Area = string.IsNullOrWhiteSpace(area) ? "Otro" : area;
         t.Responsable = responsable ?? "";
         t.Apoyo = string.IsNullOrWhiteSpace(apoyo) ? null : apoyo;
-        t.EsperandoA = string.IsNullOrWhiteSpace(esperandoA) ? null : esperandoA.Trim();
 
         t.Limite = DateTime.TryParse(limite, out var f) ? f.Date : null;
 
@@ -311,15 +307,54 @@ public class IndexModel : PageModel
         if (!t.EstaTerminada)
             return RedirectToPage(new { Quien, Cuando, Aviso = "Esa tarea todavía no está en Terminada." });
 
+        // Quien no la puede aceptar es EL QUE LA HIZO, o sea el responsable.
+        // No importa quién la haya arrastrado a Terminada: si la tarea es de
+        // Lucho, la puede dar por buena cualquiera de los otros dos.
         var yo = YoSoy();
-        if (t.TerminadaPor == yo)
-            return RedirectToPage(new { Quien, Cuando, Aviso = "La tiene que aceptar otro socio, no el que la hizo." });
+        if (t.EsDe(yo))
+            return RedirectToPage(new { Quien, Cuando,
+                Aviso = "Esa tarea es tuya: la tiene que dar por buena otro." });
 
         t.AceptadaPor = yo;
         t.AceptadaEl = Reloj.AhoraJujuy();
         await _db.SaveChangesAsync();
 
         return RedirectToPage(new { Quien, Cuando, Aviso = "Aceptada ✔" });
+    }
+
+    // ── La nota a mano de la tarjeta ──────────────────────────────────────────
+    //
+    // Se escribe y se guarda sin abrir nada ni recargar la pantalla. Devuelve
+    // la firma ya armada para que el renglón se actualice en el momento.
+    public async Task<IActionResult> OnPostNotaAsync(int id, string? nota)
+    {
+        var t = await _db.Tareas.FindAsync(id);
+        if (t is null) return new JsonResult(new { ok = false, error = "No encontré esa tarea." });
+
+        nota = (nota ?? "").Trim();
+        if (nota.Length > 300) nota = nota.Substring(0, 300);
+
+        if (nota.Length == 0)
+        {
+            t.Nota = null;
+            t.NotaPor = null;
+            t.NotaEl = null;
+        }
+        else if (t.Nota != nota)
+        {
+            t.Nota = nota;
+            t.NotaPor = YoSoy();
+            t.NotaEl = Reloj.AhoraJujuy();
+        }
+
+        await _db.SaveChangesAsync();
+
+        var ci = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
+        var firma = t.NotaEl.HasValue
+            ? "— " + t.NotaPor + " · " + t.NotaEl.Value.ToString("dd/MM", ci)
+            : "";
+
+        return new JsonResult(new { ok = true, firma });
     }
 
     public async Task<IActionResult> OnPostEliminarAsync(int id)

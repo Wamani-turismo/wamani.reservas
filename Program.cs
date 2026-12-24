@@ -512,6 +512,14 @@ using (var scope = app.Services.CreateScope())
             ""Quien"" TEXT NOT NULL DEFAULT '', ""De"" TEXT NOT NULL DEFAULT '',
             ""A"" TEXT NOT NULL DEFAULT '', ""Nota"" TEXT NULL
         );");
+    // La nota a mano de cada tarjeta (por qué está frenada, qué hay que
+    // definir), con su firma. Reemplaza a la vieja "EsperandoA".
+    EnsureSqliteColumn(db, "Tareas", "Nota", "TEXT NULL");
+    EnsureSqliteColumn(db, "Tareas", "NotaPor", "TEXT NULL");
+    EnsureSqliteColumn(db, "Tareas", "NotaEl", "TEXT NULL");
+    db.Database.ExecuteSqlRaw(@"
+        UPDATE ""Tareas"" SET ""Nota"" = ""EsperandoA""
+        WHERE ""Nota"" IS NULL AND ""EsperandoA"" IS NOT NULL;");
 
     // ---------- TRAVESIAS CON CANUTO TREKKING ----------
     // Tablas propias, aparte de todo el resto: esa plata es mitad de Canuto y no
@@ -707,6 +715,13 @@ using (var scope = app.Services.CreateScope())
                 ""Quien"" text NOT NULL DEFAULT '', ""De"" text NOT NULL DEFAULT '',
                 ""A"" text NOT NULL DEFAULT '', ""Nota"" text NULL
             );");
+        // La nota a mano de cada tarjeta, con su firma (ver el bloque de SQLite).
+        db.Database.ExecuteSqlRaw(@"
+            ALTER TABLE ""Tareas"" ADD COLUMN IF NOT EXISTS ""Nota"" text NULL;
+            ALTER TABLE ""Tareas"" ADD COLUMN IF NOT EXISTS ""NotaPor"" text NULL;
+            ALTER TABLE ""Tareas"" ADD COLUMN IF NOT EXISTS ""NotaEl"" timestamp without time zone NULL;
+            UPDATE ""Tareas"" SET ""Nota"" = ""EsperandoA""
+            WHERE ""Nota"" IS NULL AND ""EsperandoA"" IS NOT NULL;");
         // ---------- TRAVESIAS CON CANUTO TREKKING ----------
         // Tablas propias, aparte de todo el resto: esa plata es mitad de Canuto.
         db.Database.ExecuteSqlRaw(@"

@@ -3,523 +3,455 @@
 @{
     ViewData["Title"] = "Objetivos";
     ViewData["Ancho"] = "container-ancho";
+
     var ci = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
+    string NombreMes(DateTime m) => ci.TextInfo.ToTitleCase(m.ToString("MMMM yyyy", ci));
+
     var hoy = Model.Hoy;
-    var areas = Wamani.Reservas.Models.Tarea.Areas;
-    var personas = Wamani.Reservas.Models.Tarea.Personas;
+    var mesBase = new DateTime(hoy.Year, hoy.Month, 1);
+    var meses = Enumerable.Range(0, 4).Select(i => mesBase.AddMonths(i)).ToList();
 
-    // Las cuatro columnas que viven DENTRO del sprint. El buzón queda afuera
-    // a propósito: es lo que todavía no nos comprometimos a hacer.
-    var columnasSprint = new[] { "Análisis", "En acción", "En pausa", "Terminada" };
+    var cuando = string.IsNullOrWhiteSpace(Model.Cuando) ? "mes" : Model.Cuando;
 
-    string ClaseDe(string estado) => estado switch
+    // Las cuatro columnas de trabajo. El buzón va aparte, a la izquierda,
+    // porque no es una etapa del trabajo: es la lista de lo que falta decidir.
+    var trabajo = new[] { "Análisis", "En acción", "En pausa", "Terminada" };
+
+    string ClaseDe(string e) => e switch
     {
-        "Buzón"     => "col-buzon",
         "Análisis"  => "col-analisis",
         "En acción" => "col-accion",
         "En pausa"  => "col-pausa",
-        _           => "col-terminada"
+        "Terminada" => "col-terminada",
+        _           => "col-buzon"
     };
 
-    var mesBase = new DateTime(hoy.Year, hoy.Month, 1);
-    var meses = Enumerable.Range(0, 4).Select(i => mesBase.AddMonths(i)).ToList();
-    string NombreMes(DateTime m) => ci.TextInfo.ToTitleCase(m.ToString("MMMM yyyy", ci));
-    string ValorMes(DateTime m) => m.ToString("yyyy-MM");
-
-    var sprint = Model.Actual;
-    var diasRestantes = sprint is null ? 0 : (int)Math.Round((sprint.Hasta.Date - hoy.Date).TotalDays);
-    if (diasRestantes < 0) diasRestantes = 0;
-    var avance = Model.DelSprint > 0 ? (int)Math.Round(Model.Cerradas * 100.0 / Model.DelSprint) : 0;
-
-    var buzon = Model.Tareas.Where(t => t.Estado == "Buzón").ToList();
-
-    // Propuesta para el próximo sprint: el lunes que viene, dos semanas.
-    var proxLunes = hoy.AddDays(((int)DayOfWeek.Monday - (int)hoy.DayOfWeek + 7) % 7);
-    var proxViernes = proxLunes.AddDays(11);
-
     var vencidas = Model.Tareas.Where(t => t.Vencida(hoy)).ToList();
-    var arrastradas = Model.Tareas.Where(t => t.Arrastres >= 3).ToList();
+
+    var quincena = Model.Actual!;
+    var diasQuedan = Math.Max(0, (quincena.Hasta.Date - hoy.Date).Days);
+    var avance = Model.DelSprint == 0 ? 0 : (int)Math.Round(100.0 * Model.Cerradas / Model.DelSprint);
+
+    var arrastradas = Model.Tareas.Count(t => t.Arrastres > 0 && !t.EstaEnBuzon && !t.EstaTerminada);
+    var frenadas = Model.Tareas.Count(t => t.Estado == "En pausa");
 }
 
 <style>
-    /* ── El color de cada etapa ───────────────────────────────────────────────
-       Es un recorrido, no cinco colores sueltos: arranca gris (todavía no es
-       nada), se entibia en dorado mientras se piensa, se pone coral cuando se
-       está haciendo, se enfría en azul pizarra cuando queda frenada esperando a
-       alguien, y termina en verde manzana. Lo frío es lo que no avanza.        */
-    .col-buzon     { --c: #8d9490; --cs: #f0eee7; }
-    .col-analisis  { --c: #9a8747; --cs: #f6efda; }
-    .col-accion    { --c: #d2673a; --cs: #fbe8de; }
-    .col-pausa     { --c: #5b7d8e; --cs: #e5eef3; }
-    .col-terminada { --c: #5f9f46; --cs: #ecf7e3; }
+    /* ───────────── El tablero ─────────────
+       Regla de esta pantalla: entrás y ves el trabajo. Nada que abrir primero.
+       El buzón queda a la izquierda, separado, porque es la lista de deseos;
+       las cuatro columnas de la derecha son el trabajo de la quincena. */
 
-    /* ── Reparto de la hoja: el buzón afuera, el sprint adentro ───────────── */
-    .tb-hoja { display: grid; grid-template-columns: 300px 1fr; gap: 16px; margin-top: 18px; align-items: start; }
+    .tb-top { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+    .tb-top p { margin:6px 0 0; color:var(--muted); max-width:62ch; }
 
-    .tb-caja { border: 2px solid var(--line); border-radius: 22px; background: #fbfaf7; padding: 0 0 14px; }
-    .tb-caja.viva { border-color: var(--verde-oscuro); }
-    .tb-caja-cab { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; padding: 15px 20px; border-bottom: 1px solid var(--line); }
-    .tb-caja-cab .nom { font-family: "Playfair Display", Georgia, serif; font-size: 1.15rem; font-weight: 600; }
-    .tb-caja-cab .label { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-    .tb-caja-cab .val { font-size: 1.1rem; font-weight: 700; }
-    .tb-caja-cab .derecha { margin-left: auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-    .tb-barra { height: 7px; border-radius: 999px; background: #eeece5; overflow: hidden; width: 150px; margin-top: 5px; }
-    .tb-barra i { display: block; height: 100%; background: #5f9f46; }
-    .tb-dormida { padding: 26px 20px; text-align: center; color: var(--muted); }
+    /* El color es un recorrido, no cinco colores sueltos: lo frío es lo que no
+       avanza. Gris (ni empezó) → dorado (se piensa) → coral (se hace) →
+       azul frío (frenada, depende de otro) → verde manzana (salió). */
+    .col-buzon     { --c:#8d9490; --cs:#f0eee7; }
+    .col-analisis  { --c:#9a8747; --cs:#f6efda; }
+    .col-accion    { --c:#d2673a; --cs:#fbe8de; }
+    .col-pausa     { --c:#5b7d8e; --cs:#e5eef3; }
+    .col-terminada { --c:#5f9f46; --cs:#ecf7e3; }
 
-    .tb-cols { display: grid; grid-template-columns: repeat(4, minmax(190px, 1fr)); gap: 12px; padding: 14px; }
+    .tb-hoja { display:grid; grid-template-columns:310px 1fr; gap:16px; margin-top:14px; align-items:start; }
 
-    .tb-col { background: #faf9f5; border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: 16px; padding: 12px; min-height: 130px; max-height: 70vh; overflow-y: auto; transition: background .12s, border-color .12s; }
-    .tb-col.sobre { background: var(--cs); border-color: var(--c); }
-    .tb-col h3 { position: sticky; top: -12px; z-index: 2; background: #faf9f5; font-family: "Quicksand", sans-serif; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--c); margin: -12px -12px 12px; padding: 12px 12px 8px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-    .tb-col.sobre h3 { background: var(--cs); }
-    .tb-col h3 em { font-style: normal; background: var(--cs); color: var(--c); border-radius: 999px; padding: 1px 9px; font-size: .74rem; }
-    .tb-vacia { color: var(--muted); font-size: .78rem; text-align: center; padding: 14px 4px; border: 1px dashed var(--line); border-radius: 12px; }
+    .tb-buzon { background:#fff; border:1px solid var(--linea,#e8e4da); border-radius:14px; padding:12px; }
+    .tb-trabajo { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:12px; }
 
-    /* El buzón es una columna sola, al costado, con su propio marco */
-    .tb-buzon { border: 2px dashed var(--line); border-radius: 22px; background: #fbfaf7; padding: 14px; }
-    .tb-buzon .rotulo { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 2px; }
-    .tb-buzon h2 { font-size: 1.05rem; margin: 0 0 4px; border: none; padding: 0; }
-    .tb-buzon .pie { font-size: .76rem; color: var(--muted); margin: 0 0 12px; }
-    .tb-buzon .tb-col { max-height: 62vh; }
-
-    /* ── Las tarjetas ─────────────────────────────────────────────────────── */
-    .tb-card { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 12px; padding: 11px 12px; margin-bottom: 10px; box-shadow: 0 1px 2px rgba(35,65,58,.04); cursor: grab; }
-    .tb-card:active { cursor: grabbing; }
-    .tb-card.arrastrando { opacity: .4; }
-    .tb-card .tit { font-weight: 600; font-size: .9rem; line-height: 1.35; }
-    .tb-card .meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; align-items: center; }
-    .tb-card .quien { background: var(--dorado-soft); color: #7a6a44; border-radius: 999px; padding: 2px 9px; font-size: .72rem; font-weight: 700; }
-    .tb-card .area { color: var(--muted); font-size: .72rem; }
-    .tb-card .fecha { font-size: .72rem; border-radius: 999px; padding: 2px 9px; background: #eeece5; color: #7d827b; font-weight: 600; }
-    .tb-card .fecha.tarde { background: var(--warn-soft); color: var(--warn); }
-    .tb-card .fecha.cerca { background: var(--info-soft); color: var(--info); }
-    .tb-card .espera { margin-top: 7px; font-size: .75rem; color: #456677; background: #e5eef3; border-radius: 10px; padding: 4px 9px; }
-    .tb-card .arrastres { background: var(--warn-soft); color: var(--warn); border-radius: 999px; padding: 2px 8px; font-size: .7rem; font-weight: 700; }
-    .tb-card details summary { cursor: pointer; font-size: .74rem; color: var(--muted); margin-top: 9px; list-style: none; }
-    .tb-card details summary::-webkit-details-marker { display: none; }
-    .tb-card details summary:hover { color: var(--accent); }
-    .tb-card details .cuerpo { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
-    .tb-card label { display: block; font-size: .72rem; color: var(--muted); margin-bottom: 3px; }
-    .tb-card .campo { margin-bottom: 8px; }
-    .tb-card input[type=text], .tb-card input[type=date], .tb-card select, .tb-card textarea {
-        width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 10px;
-        font-family: inherit; font-size: .82rem; color: var(--ink); background: #fff;
+    .tb-col { background:#fff; border:1px solid var(--linea,#e8e4da); border-radius:14px; display:flex; flex-direction:column; min-height:160px; }
+    .tb-col > h3 {
+        margin:0; padding:10px 12px; font-size:.72rem; letter-spacing:.09em; text-transform:uppercase;
+        color:var(--c); border-bottom:2px solid var(--c); background:var(--cs);
+        border-radius:13px 13px 0 0; display:flex; justify-content:space-between; align-items:center;
     }
-    .tb-card textarea { min-height: 54px; resize: vertical; }
-    .tb-mesgrupo { font-size: .72rem; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .04em; margin: 4px 0 8px; padding-top: 6px; border-top: 1px dashed var(--line); }
-    .tb-mesgrupo:first-child { border-top: none; padding-top: 0; }
+    .tb-col > h3 em { font-style:normal; background:var(--c); color:#fff; border-radius:999px; padding:1px 8px; font-size:.68rem; }
+    .tb-lista { padding:10px; display:flex; flex-direction:column; gap:9px; flex:1; min-height:70px; }
+    .tb-lista.sobre { background:var(--cs); outline:2px dashed var(--c); outline-offset:-5px; border-radius:0 0 13px 13px; }
 
-    /* ── Anotar una idea ──────────────────────────────────────────────────── */
-    .tb-add { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; }
-    .tb-add form { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
-    .tb-add .crece { flex: 1 1 260px; }
-    .tb-add label { display: block; font-size: .72rem; color: var(--muted); margin-bottom: 3px; }
-    .tb-add input[type=text], .tb-add select { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 12px; font-family: inherit; font-size: .9rem; background: #fff; color: var(--ink); }
+    .tb-vacia { color:var(--muted); font-size:.78rem; text-align:center; padding:16px 6px; line-height:1.4; }
 
-    .tb-filtros { display: flex; gap: 6px; flex-wrap: wrap; }
-    .tb-filtros a { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 14px; font-size: .82rem; font-weight: 600; color: var(--ink-soft); }
-    .tb-filtros a:hover { text-decoration: none; background: #faf9f5; }
-    .tb-filtros a.on { background: var(--verde-oscuro); color: #fff; border-color: var(--verde-oscuro); }
+    /* La tarjeta hereda el color de su columna en el borde izquierdo */
+    .tb-card { background:#fff; border:1px solid var(--linea,#e8e4da); border-left:4px solid var(--c);
+               border-radius:9px; padding:9px 10px; cursor:grab; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+    .tb-card:active { cursor:grabbing; }
+    .tb-card.volando { opacity:.4; }
+    .tb-card .tit { font-weight:600; font-size:.88rem; line-height:1.3; }
+    .tb-card .meta { display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin-top:6px; font-size:.72rem; }
+    .tb-card .quien { background:var(--cs); color:var(--c); border-radius:999px; padding:1px 8px; font-weight:600; }
+    .tb-card .area { color:var(--muted); font-size:.72rem; }
+    .tb-card .fecha { color:var(--muted); border:1px solid var(--linea,#e8e4da); border-radius:999px; padding:1px 7px; }
+    .tb-card .fecha.cerca { color:#9a6b1f; border-color:#e8c98a; background:#fdf5e4; }
+    .tb-card .fecha.tarde { color:#9b3722; border-color:#e9b3a4; background:#fceae4; }
+    .tb-card .arrastres { color:#9b3722; font-weight:700; }
+    .tb-card .espera { margin-top:6px; font-size:.74rem; color:#3f6071; background:#e5eef3; border-radius:7px; padding:5px 7px; }
+    .tb-card details { margin-top:7px; }
+    .tb-card summary { cursor:pointer; font-size:.74rem; color:var(--muted); }
+    .tb-card .cuerpo { margin-top:9px; border-top:1px dashed var(--linea,#e8e4da); padding-top:9px; }
+    .tb-card .campo { margin-bottom:7px; }
+    .tb-card .campo label { display:block; font-size:.68rem; color:var(--muted); margin-bottom:2px; }
+    .tb-card .campo input, .tb-card .campo select, .tb-card .campo textarea {
+        width:100%; font-size:.8rem; padding:5px 7px; border:1px solid var(--linea,#e8e4da); border-radius:7px; font-family:inherit;
+    }
+    .tb-card .campo textarea { min-height:52px; resize:vertical; }
+    .btn-mini { font-size:.76rem; padding:5px 11px; border-radius:8px; border:1px solid var(--linea,#e8e4da); background:#fff; cursor:pointer; }
+    .btn-mini-danger { color:#9b3722; border-color:#e9b3a4; }
 
-    .tb-como { background: #fbfaf7; border: 1px solid var(--line); border-radius: 16px; padding: 12px 18px; margin-top: 14px; }
-    .tb-como summary { cursor: pointer; font-weight: 600; font-size: .88rem; }
-    .tb-como ol { margin: 12px 0 2px; padding-left: 20px; font-size: .88rem; color: var(--ink-soft); }
-    .tb-como li { margin-bottom: 7px; }
+    .pill { display:inline-block; font-size:.7rem; border-radius:999px; padding:2px 9px; }
+    .pill-ok { background:#ecf7e3; color:#416f30; }
+    .pill-info { background:#f6efda; color:#7a6a34; }
+    .pill-btn { border:1px solid #e0d2a6; cursor:pointer; font-family:inherit; }
 
-    .tb-abrir { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; justify-content: center; }
-    .tb-abrir label { display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 3px; text-align: left; }
-    .tb-abrir input[type=date] { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-family: inherit; background: #fff; color: var(--ink); }
+    /* El grupo por mes dentro del buzón */
+    .tb-mes { font-size:.66rem; letter-spacing:.09em; text-transform:uppercase; color:var(--muted); margin:9px 2px 1px; }
+
+    /* Los filtros */
+    .tb-filtros { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:12px; }
+    .tb-filtros .rot { font-size:.68rem; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin-right:2px; }
+    .tb-chip { font-size:.78rem; padding:4px 12px; border-radius:999px; border:1px solid var(--linea,#e8e4da);
+               background:#fff; color:#2d2a26; text-decoration:none; display:inline-flex; gap:6px; align-items:center; }
+    .tb-chip b { font-weight:700; color:var(--muted); font-size:.72rem; }
+    .tb-chip.on { background:#2d2a26; color:#fff; border-color:#2d2a26; }
+    .tb-chip.on b { color:#cfc8bd; }
+
+    /* El panel del sprint: se mira cuando uno quiere, no es una puerta */
+    .tb-sprint { background:#fff; border:1px solid var(--linea,#e8e4da); border-radius:14px; min-width:290px; }
+    .tb-sprint > summary { cursor:pointer; list-style:none; padding:11px 15px; display:flex; align-items:center; gap:14px; }
+    .tb-sprint > summary::-webkit-details-marker { display:none; }
+    .tb-sprint[open] > summary { border-bottom:1px solid var(--linea,#e8e4da); }
+    .tb-sprint .rot { font-size:.64rem; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); display:block; }
+    .tb-sprint .num { font-weight:700; font-size:.95rem; }
+    .tb-sprint .ver { margin-left:auto; font-size:.76rem; color:#d2673a; font-weight:600; white-space:nowrap; }
+    .tb-panel { padding:14px 15px 16px; }
+    .tb-barra { height:7px; border-radius:999px; background:#eee9df; overflow:hidden; margin:7px 0 2px; }
+    .tb-barra i { display:block; height:100%; background:#5f9f46; }
+    .tb-reng { display:flex; justify-content:space-between; gap:14px; font-size:.82rem; padding:5px 0; border-bottom:1px dashed var(--linea,#e8e4da); }
+    .tb-reng span:last-child { font-weight:700; }
+    .tb-nota { font-size:.74rem; color:var(--muted); line-height:1.5; margin-top:10px; }
+
+    .tb-alta { background:#fff; border:1px solid var(--linea,#e8e4da); border-radius:14px; padding:12px 14px; margin-top:14px;
+               display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; }
+    .tb-alta .campo { flex:0 0 auto; }
+    .tb-alta .campo.ancho { flex:1 1 300px; }
+    .tb-alta label { display:block; font-size:.68rem; color:var(--muted); margin-bottom:3px; }
+    .tb-alta input, .tb-alta select { padding:7px 10px; border:1px solid var(--linea,#e8e4da); border-radius:9px; font-size:.86rem; font-family:inherit; }
+    .tb-alta .campo.ancho input { width:100%; }
+
+    .tb-aviso { background:#fceae4; border:1px solid #e9b3a4; color:#7d2e1b; border-radius:11px; padding:9px 13px; font-size:.84rem; margin-top:12px; }
+    .tb-ok { background:#ecf7e3; border:1px solid #bcd9a8; color:#3c6a2b; border-radius:11px; padding:9px 13px; font-size:.84rem; margin-top:12px; }
+
+    .tb-como { margin-top:12px; background:#fff; border:1px solid var(--linea,#e8e4da); border-radius:12px; padding:9px 14px; }
+    .tb-como summary { cursor:pointer; font-size:.82rem; color:var(--muted); }
+    .tb-como ol { margin:9px 0 3px; padding-left:19px; font-size:.84rem; line-height:1.65; }
 
     @@media (max-width: 1250px) {
-        .tb-hoja { grid-template-columns: 1fr; }
-        .tb-cols { grid-template-columns: repeat(4, 220px); overflow-x: auto; }
+        .tb-hoja { grid-template-columns:1fr; }
+        .tb-trabajo { grid-template-columns:repeat(2, minmax(0,1fr)); }
+    }
+    @@media (max-width: 700px) {
+        .tb-trabajo { grid-template-columns:1fr; }
     }
 </style>
 
-<div class="toolbar">
+<div class="tb-top">
     <div>
-        <h1>Objetivos</h1>
-        <p class="subtitle" style="margin:0;max-width:820px">
-            Las ideas se anotan en el <strong>buzón</strong>. Cada quincena metemos en el
-            <strong>sprint</strong> sólo lo que nos comprometemos a cerrar, y las tareas van
-            cruzando las cuatro columnas hasta salir terminadas del otro lado.
+        <h1 style="margin:0">Objetivos</h1>
+        <p>
+            Las ideas se anotan en el <strong>buzón</strong>. Lo que agarramos se arrastra a las
+            columnas de la derecha y va cruzando hasta salir terminado. La quincena corre sola con
+            el calendario: no hay nada que abrir ni cerrar.
         </p>
     </div>
-</div>
 
-@if (!string.IsNullOrEmpty(Model.Aviso))
-{
-    <div class="aviso-ok">@Model.Aviso</div>
-}
+    @* El sprint no es una puerta: es un resumen que se mira cuando uno quiere. *@
+    <details class="tb-sprint">
+        <summary>
+            <span>
+                <span class="rot">Quincena en curso</span>
+                <span class="num">@quincena.Desde.ToString("dd/MM", ci) – @quincena.Hasta.ToString("dd/MM", ci)</span>
+            </span>
+            <span>
+                <span class="rot">Cerradas</span>
+                <span class="num">@Model.Cerradas de @Model.DelSprint</span>
+            </span>
+            <span class="ver">Ver el sprint ▾</span>
+        </summary>
+
+        <div class="tb-panel">
+            <div class="tb-barra"><i style="width:@avance%"></i></div>
+
+            <div class="tb-reng"><span>Agarradas esta quincena</span><span>@Model.DelSprint</span></div>
+            <div class="tb-reng"><span>Cerradas</span><span>@Model.Cerradas</span></div>
+            <div class="tb-reng"><span>Frenadas esperando a alguien</span><span>@frenadas</span></div>
+            <div class="tb-reng"><span>Vienen arrastradas de antes</span><span>@arrastradas</span></div>
+            <div class="tb-reng"><span>Días que quedan</span><span>@diasQuedan</span></div>
+            <div class="tb-reng"><span>Esperando en el buzón</span><span>@Model.Cuentas["todo"]</span></div>
+
+            <p class="tb-nota">
+                La quincena arranca y termina sola. El @quincena.Hasta.ToString("dd/MM", ci) se cierra:
+                lo terminado y aceptado se archiva, y lo que quedó a medio camino sigue donde está
+                pero queda marcado con <strong>↻</strong>, que son las veces que una tarea pasó de
+                una quincena a la siguiente sin cerrarse. Dos o tres arrastres quieren decir que esa
+                tarea está mal planteada o que nadie la va a hacer.
+            </p>
+
+            @if (Model.Cerrados.Count > 0)
+            {
+                <p class="tb-nota" style="margin-top:12px"><strong>Las anteriores</strong></p>
+                @foreach (var s in Model.Cerrados)
+                {
+                    <div class="tb-reng">
+                        <span>@s.Desde.ToString("dd/MM", ci) – @s.Hasta.ToString("dd/MM", ci)</span>
+                        <span>@s.Balance</span>
+                    </div>
+                }
+            }
+        </div>
+    </details>
+</div>
 
 <details class="tb-como">
     <summary>¿Cómo funciona esto? (leer una vez)</summary>
     <ol>
-        <li>
-            <strong>Anotás lo que se te ocurre</strong> en el buzón, sin pensarlo mucho.
-            El buzón NO es trabajo comprometido: es la lista de deseos, agrupada por mes.
-        </li>
-        <li>
-            <strong>Abrís la quincena</strong> (el botón “Abrir la quincena”). Eso crea el
-            sprint: la caja de la derecha, con sus cuatro columnas, que hasta ese momento
-            está apagada.
-        </li>
-        <li>
-            <strong>Arrastrás del buzón a la caja</strong> sólo lo que te comprometés a
-            cerrar en esas dos semanas. Al soltarla ahí, la tarea queda contada en
-            “Comprometidas”. Esa es la diferencia entre el buzón y el sprint.
-        </li>
-        <li>
-            <strong>La tarea cruza la caja</strong>: Análisis → En acción → Terminada. Si se
-            frena esperando a alguien, va a En pausa y hay que escribir a quién espera.
-        </li>
-        <li>
-            <strong>Terminada la acepta otro socio</strong>, no el que la hizo. Recién ahí
-            está cerrada de verdad.
-        </li>
-        <li>
-            <strong>Cerrás la quincena</strong> (“Cerrar la quincena”). Lo terminado y
-            aceptado se archiva; lo que quedó a medio camino <em>vuelve solo al buzón</em>
-            con un arrastre más en la cuenta. Después abrís la quincena siguiente y
-            empezás de nuevo.
-        </li>
+        <li><strong>Se te ocurre algo</strong> → lo escribís en una línea y cae en el <strong>buzón</strong>. No hace falta pensarlo.</li>
+        <li><strong>Lo agarrás</strong> → lo arrastrás del buzón a <em>Análisis</em>. Ahí se decide quién y para cuándo.</li>
+        <li><strong>Lo hacés</strong> → pasa a <em>En acción</em>. Sólo lo que cada uno pueda cerrar de verdad.</li>
+        <li><strong>Te frenaste</strong> → <em>En pausa</em>, y anotás de quién depende. Eso es lo que se mira en la reunión.</li>
+        <li><strong>Lo cerraste</strong> → <em>Terminada</em>. La da por buena otro socio, no el que la hizo.</li>
+        <li><strong>Pasa la quincena</strong> → se cierra sola. Lo que no salió queda marcado con ↻.</li>
     </ol>
 </details>
 
-@if (vencidas.Count > 0 || arrastradas.Count > 0)
+@if (!string.IsNullOrWhiteSpace(Model.Aviso))
 {
-    <div class="aviso-warn" style="margin-top:14px">
-        @if (vencidas.Count > 0)
-        {
-            <div>
-                <strong>@vencidas.Count</strong>
-                <span>pasadas de fecha:</span>
-                <span>@string.Join(" · ", vencidas.Take(4).Select(t => t.Titulo))</span>
-            </div>
-        }
-        @if (arrastradas.Count > 0)
-        {
-            <div style="margin-top:6px">
-                <strong>@arrastradas.Count</strong>
-                <span>arrastradas 3 veces o más. Eso ya no es una tarea: o se parte en pedazos más chicos o se mata.</span>
-            </div>
-        }
+    <div class="tb-ok">@Model.Aviso</div>
+}
+
+@if (vencidas.Count > 0)
+{
+    <div class="tb-aviso">
+        <strong>@vencidas.Count</strong> pasadas de fecha:
+        @string.Join(" · ", vencidas.Take(4).Select(t => t.Titulo))@(vencidas.Count > 4 ? " …" : "")
     </div>
 }
 
-<div style="margin-top:14px" class="tb-add">
-    <form method="post" asp-page-handler="Agregar">
-        <div class="crece">
-            <label for="nuevoTitulo">Se me ocurre que hay que…</label>
-            <input type="text" id="nuevoTitulo" name="titulo" maxlength="200"
-                   placeholder="Mandarle el tarifario 2027 a las agencias de Salta" required />
-        </div>
-        <div style="flex:0 1 190px">
-            <label for="nuevoArea">Área</label>
-            <select id="nuevoArea" name="area">
-                @foreach (var a in areas)
-                {
-                    <option value="@a">@a</option>
-                }
-            </select>
-        </div>
-        <div style="flex:0 1 140px">
-            <label for="nuevoQuien">Para quién</label>
-            <select id="nuevoQuien" name="responsable">
-                <option value="">— sin asignar —</option>
-                @foreach (var p in personas)
-                {
-                    <option value="@p">@p</option>
-                }
-            </select>
-        </div>
-        <div style="flex:0 1 160px">
-            <label for="nuevoMes">Para qué mes</label>
-            <select id="nuevoMes" name="mes">
-                <option value="">— sin decidir —</option>
-                @foreach (var m in meses)
-                {
-                    <option value="@ValorMes(m)">@NombreMes(m)</option>
-                }
-            </select>
-        </div>
-        <button type="submit" class="btn btn-nueva">Anotar en el buzón</button>
-    </form>
+@* ── Volcar una idea, de una línea ───────────────────────────────────────── *@
+<form method="post" asp-page-handler="Agregar" class="tb-alta">
+    <div class="campo ancho">
+        <label for="nt">Se me ocurre que hay que…</label>
+        <input type="text" id="nt" name="titulo" maxlength="200" required
+               placeholder="Mandarle el tarifario 2027 a las agencias de Salta" />
+    </div>
+    <div class="campo">
+        <label for="na">Área</label>
+        <select id="na" name="area">
+            @foreach (var a in Wamani.Reservas.Models.Tarea.Areas)
+            {
+                <option value="@a">@a</option>
+            }
+        </select>
+    </div>
+    <div class="campo">
+        <label for="nr">Para quién</label>
+        <select id="nr" name="responsable">
+            <option value="">— sin asignar —</option>
+            @foreach (var p in Wamani.Reservas.Models.Tarea.Personas)
+            {
+                <option value="@p">@p</option>
+            }
+        </select>
+    </div>
+    <div class="campo">
+        <label for="nm">Para qué mes</label>
+        <select id="nm" name="mes">
+            <option value="">— sin decidir —</option>
+            @foreach (var m in meses)
+            {
+                <option value="@m.ToString("yyyy-MM")">@NombreMes(m)</option>
+            }
+        </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Anotar en el buzón</button>
+</form>
+
+@* ── Filtros ─────────────────────────────────────────────────────────────── *@
+<div class="tb-filtros">
+    <span class="rot">El buzón muestra</span>
+    <a class="tb-chip @(cuando == "mes" ? "on" : "")" asp-route-cuando="mes" asp-route-quien="@Model.Quien">Este mes <b>@Model.Cuentas["mes"]</b></a>
+    <a class="tb-chip @(cuando == "quince" ? "on" : "")" asp-route-cuando="quince" asp-route-quien="@Model.Quien">Próximos 15 días <b>@Model.Cuentas["quince"]</b></a>
+    <a class="tb-chip @(cuando == "proximo" ? "on" : "")" asp-route-cuando="proximo" asp-route-quien="@Model.Quien">@NombreMes(mesBase.AddMonths(1)) <b>@Model.Cuentas["proximo"]</b></a>
+    <a class="tb-chip @(cuando == "adelante" ? "on" : "")" asp-route-cuando="adelante" asp-route-quien="@Model.Quien">Más adelante <b>@Model.Cuentas["adelante"]</b></a>
+    <a class="tb-chip @(cuando == "todo" ? "on" : "")" asp-route-cuando="todo" asp-route-quien="@Model.Quien">Todas <b>@Model.Cuentas["todo"]</b></a>
 </div>
 
-<div class="tb-filtros" style="margin-top:14px">
-    <a class="@(string.IsNullOrWhiteSpace(Model.Quien) ? "on" : "")" asp-page="/Objetivos/Index">Todos</a>
-    @foreach (var p in personas.Where(x => x != "Todos"))
+<div class="tb-filtros">
+    <span class="rot">De quién</span>
+    <a class="tb-chip @(string.IsNullOrWhiteSpace(Model.Quien) ? "on" : "")" asp-route-cuando="@cuando">Todos</a>
+    @foreach (var p in new[] { "Laucha", "Facu", "Lucho" })
     {
-        <a class="@(Model.Quien == p ? "on" : "")" asp-page="/Objetivos/Index" asp-route-quien="@p">@p</a>
+        <a class="tb-chip @(Model.Quien == p ? "on" : "")" asp-route-quien="@p" asp-route-cuando="@cuando">@p</a>
     }
+</div>
+
+@* ── El tablero ──────────────────────────────────────────────────────────── *@
+<div class="tb-hoja">
+
+    @* El buzón: separado, agrupado por mes, con su propio filtro *@
+    <div class="tb-buzon col-buzon">
+        <div class="tb-col" style="border:0">
+            <h3 style="border-radius:11px">
+                <span>Buzón</span>
+                <em>@Model.Buzon.Count</em>
+            </h3>
+            <div class="tb-lista" data-estado="Buzón" style="padding:9px 2px">
+                @if (Model.Buzon.Count == 0)
+                {
+                    <div class="tb-vacia">
+                        Nada anotado acá.<br />
+                        Probá con <strong>Todas</strong>, arriba.
+                    </div>
+                }
+                else
+                {
+                    DateTime? mesAnterior = null;
+                    var primero = true;
+                    var ordenado = Model.Buzon
+                        .OrderBy(t => t.Mes ?? new DateTime(2100, 1, 1))
+                        .ThenBy(t => t.Limite ?? new DateTime(2100, 1, 1))
+                        .ToList();
+
+                    foreach (var t in ordenado)
+                    {
+                        if (primero || t.Mes != mesAnterior)
+                        {
+                            mesAnterior = t.Mes;
+                            primero = false;
+                            <div class="tb-mes">@(t.Mes.HasValue ? NombreMes(t.Mes.Value) : "Sin mes decidido")</div>
+                        }
+                        <partial name="_Tarjeta" model="t" />
+                    }
+                }
+            </div>
+        </div>
+    </div>
+
+    @* Las cuatro columnas del trabajo de la quincena *@
+    <div class="tb-trabajo">
+        @foreach (var col in trabajo)
+        {
+            var dentro = Model.Tareas.Where(t => t.Estado == col).ToList();
+            <div class="tb-col @ClaseDe(col)">
+                <h3>
+                    <span>@col</span>
+                    <em>@dentro.Count</em>
+                </h3>
+                <div class="tb-lista" data-estado="@col">
+                    @if (dentro.Count == 0)
+                    {
+                        <div class="tb-vacia">Arrastrá acá</div>
+                    }
+                    else
+                    {
+                        foreach (var t in dentro)
+                        {
+                            <partial name="_Tarjeta" model="t" />
+                        }
+                    }
+                </div>
+            </div>
+        }
+    </div>
 </div>
 
 @Html.AntiForgeryToken()
 
-<div class="tb-hoja" id="tablero">
-
-    @* ── A la izquierda, FUERA del sprint: el buzón ───────────────────────── *@
-    <div class="tb-buzon">
-        <div class="rotulo">Fuera del sprint</div>
-        <h2>Buzón</h2>
-        <p class="pie">Lo que hay que hacer alguna vez. Todavía no nos comprometimos a nada.</p>
-
-        <div class="tb-col col-buzon" data-estado="Buzón">
-            <h3>
-                <span>Anotadas</span>
-                <em>@buzon.Count</em>
-            </h3>
-
-            @if (buzon.Count == 0)
-            {
-                <div class="tb-vacia">Nada anotado. Volcá acá lo que se te ocurra.</div>
-            }
-
-            @{
-                var grupos = buzon
-                    .GroupBy(t => t.Mes)
-                    .OrderBy(g => g.Key ?? new DateTime(2100, 1, 1))
-                    .ToList();
-            }
-            @foreach (var grupo in grupos)
-            {
-                var rotulo = grupo.Key.HasValue ? NombreMes(grupo.Key.Value) : "Sin mes decidido";
-                <div class="tb-mesgrupo">@rotulo</div>
-                foreach (var t in grupo)
-                {
-                    @await Html.PartialAsync("_Tarjeta", t)
-                }
-            }
-        </div>
-    </div>
-
-    @* ── A la derecha: EL SPRINT ──────────────────────────────────────────── *@
-    <div class="tb-caja @(sprint is null ? "" : "viva")">
-
-        @if (sprint is null)
-        {
-            <div class="tb-caja-cab">
-                <div>
-                    <div class="label">La quincena</div>
-                    <div class="nom">Sin abrir</div>
-                </div>
-            </div>
-            <div class="tb-dormida">
-                <p style="margin:0 0 14px">
-                    Mientras no abras la quincena, el sprint está apagado y las tareas no se
-                    pueden mover: todo se queda en el buzón. Elegí las dos semanas y abrilo.
-                </p>
-                <form method="post" asp-page-handler="AbrirSprint" class="tb-abrir">
-                    <div>
-                        <label for="spDesde">Desde</label>
-                        <input type="date" id="spDesde" name="desde" value="@proxLunes.ToString("yyyy-MM-dd")" />
-                    </div>
-                    <div>
-                        <label for="spHasta">Hasta</label>
-                        <input type="date" id="spHasta" name="hasta" value="@proxViernes.ToString("yyyy-MM-dd")" />
-                    </div>
-                    <button type="submit" class="btn btn-nueva">Abrir la quincena</button>
-                </form>
-            </div>
-        }
-        else
-        {
-            <div class="tb-caja-cab">
-                <div>
-                    <div class="label">El sprint</div>
-                    <div class="nom">@sprint.Desde.ToString("dd/MM", ci) – @sprint.Hasta.ToString("dd/MM/yyyy", ci)</div>
-                </div>
-                <div>
-                    <div class="label">Comprometidas</div>
-                    <div class="val">@Model.DelSprint</div>
-                </div>
-                <div>
-                    <div class="label">Cerradas</div>
-                    <div class="val">@Model.Cerradas de @Model.DelSprint</div>
-                    <div class="tb-barra"><i style="width:@(avance)%"></i></div>
-                </div>
-                <div>
-                    <div class="label">Días que quedan</div>
-                    <div class="val">@diasRestantes</div>
-                </div>
-                <div class="derecha">
-                    <form method="post" asp-page-handler="CerrarSprint"
-                          onsubmit="return confirm('Cerrar la quincena.\n\nLo terminado y aceptado se archiva.\nLo que quedó a medio camino vuelve al buzón con un arrastre más.\n\n¿Cerramos?');">
-                        <button type="submit" class="btn-mini btn-mini-ghost" title="Archiva lo terminado y devuelve el resto al buzón">
-                            Cerrar la quincena
-                        </button>
-                    </form>
-                </div>
-            </div>
-
-            <div class="tb-cols">
-                @foreach (var estado in columnasSprint)
-                {
-                    var dela = Model.Tareas.Where(t => t.Estado == estado).ToList();
-                    <div class="tb-col @ClaseDe(estado)" data-estado="@estado">
-                        <h3>
-                            <span>@estado</span>
-                            <em>@dela.Count</em>
-                        </h3>
-
-                        @if (dela.Count == 0)
-                        {
-                            <div class="tb-vacia">
-                                @if (estado == "Análisis")
-                                {
-                                    <span>Arrastrá acá lo que entra en la quincena</span>
-                                }
-                                else
-                                {
-                                    <span>Vacía</span>
-                                }
-                            </div>
-                        }
-
-                        @foreach (var t in dela)
-                        {
-                            @await Html.PartialAsync("_Tarjeta", t)
-                        }
-                    </div>
-                }
-            </div>
-        }
-    </div>
-</div>
-
-@if (Model.Cerrados.Count > 0)
-{
-    <div class="card" style="margin-top:22px">
-        <h2>Quincenas cerradas</h2>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Sprint</th>
-                        <th>Desde</th>
-                        <th>Hasta</th>
-                        <th>Comprometidas</th>
-                        <th>Cómo salió</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var s in Model.Cerrados)
-                    {
-                        <tr>
-                            <td>@s.Nombre</td>
-                            <td>@s.Desde.ToString("dd/MM/yyyy", ci)</td>
-                            <td>@s.Hasta.ToString("dd/MM/yyyy", ci)</td>
-                            <td>@s.Comprometidas</td>
-                            <td>@s.Balance</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    </div>
-}
-
 <script>
-    (function () {
-        var tablero = document.getElementById('tablero');
-        if (!tablero) return;
+(function () {
+    var token = document.querySelector('input[name="__RequestVerificationToken"]').value;
 
-        function token() {
-            var i = document.querySelector('input[name="__RequestVerificationToken"]');
-            return i ? i.value : '';
-        }
+    function recargar() {
+        try { sessionStorage.setItem('tbScroll', String(window.scrollY)); } catch (e) { }
+        location.reload();
+    }
 
-        var llevando = null;
+    try {
+        var y = sessionStorage.getItem('tbScroll');
+        if (y !== null) { sessionStorage.removeItem('tbScroll'); window.scrollTo(0, parseInt(y, 10) || 0); }
+    } catch (e) { }
 
-        // Con la tarjeta abierta no se puede arrastrar: si no, al intentar
-        // escribir en un campo el navegador empieza a arrastrar la tarjeta.
-        tablero.addEventListener('toggle', function (e) {
-            var det = e.target;
-            if (!det || det.tagName !== 'DETAILS') return;
-            var card = det.closest('.tb-card');
-            if (card) card.draggable = !det.open;
-        }, true);
+    function mover(id, estado, orden) {
+        var f = new FormData();
+        f.append('id', id);
+        f.append('estado', estado);
+        f.append('orden', orden);
+        f.append('__RequestVerificationToken', token);
+        return fetch('/Objetivos?handler=Mover', { method: 'POST', body: f })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (!d.ok) { alert(d.error || 'No se pudo mover.'); return; }
+                recargar();
+            })
+            .catch(function () { alert('No se pudo mover. Probá de nuevo.'); });
+    }
 
-        tablero.addEventListener('dragstart', function (e) {
-            var card = e.target.closest ? e.target.closest('.tb-card') : null;
-            if (!card) return;
-            llevando = card;
-            card.classList.add('arrastrando');
-            try { e.dataTransfer.setData('text/plain', card.dataset.id); } catch (err) { }
-            e.dataTransfer.effectAllowed = 'move';
-        });
+    // ── Arrastrar con el mouse ───────────────────────────────────────────────
+    var llevando = null;
 
-        tablero.addEventListener('dragend', function () {
-            if (llevando) llevando.classList.remove('arrastrando');
-            llevando = null;
-            Array.prototype.forEach.call(
-                tablero.querySelectorAll('.tb-col.sobre'),
-                function (c) { c.classList.remove('sobre'); });
-        });
+    document.addEventListener('dragstart', function (e) {
+        var c = e.target.closest ? e.target.closest('.tb-card') : null;
+        if (!c) return;
+        llevando = c;
+        c.classList.add('volando');
+        try { e.dataTransfer.setData('text/plain', c.dataset.id); } catch (err) { }
+        e.dataTransfer.effectAllowed = 'move';
+    });
 
-        tablero.addEventListener('dragover', function (e) {
-            var col = e.target.closest ? e.target.closest('.tb-col') : null;
-            if (!col || !llevando) return;
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'move';
-            col.classList.add('sobre');
-        });
+    document.addEventListener('dragend', function () {
+        if (llevando) llevando.classList.remove('volando');
+        llevando = null;
+        var l = document.querySelectorAll('.tb-lista.sobre');
+        for (var i = 0; i < l.length; i++) l[i].classList.remove('sobre');
+    });
 
-        tablero.addEventListener('dragleave', function (e) {
-            var col = e.target.closest ? e.target.closest('.tb-col') : null;
-            if (col) col.classList.remove('sobre');
-        });
+    document.addEventListener('dragover', function (e) {
+        var z = e.target.closest ? e.target.closest('.tb-lista') : null;
+        if (!z) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        z.classList.add('sobre');
+    });
 
-        tablero.addEventListener('drop', function (e) {
-            var col = e.target.closest ? e.target.closest('.tb-col') : null;
-            if (!col || !llevando) return;
-            e.preventDefault();
-            col.classList.remove('sobre');
+    document.addEventListener('dragleave', function (e) {
+        var z = e.target.closest ? e.target.closest('.tb-lista') : null;
+        if (z && !z.contains(e.relatedTarget)) z.classList.remove('sobre');
+    });
 
-            var card = llevando;
-            var destino = col.dataset.estado;
-            if (card.dataset.estado === destino) return;
+    document.addEventListener('drop', function (e) {
+        var z = e.target.closest ? e.target.closest('.tb-lista') : null;
+        if (!z || !llevando) return;
+        e.preventDefault();
+        z.classList.remove('sobre');
 
-            col.appendChild(card);
-            mover(card.dataset.id, destino, 0);
-        });
+        var destino = z.dataset.estado;
+        if (destino === llevando.dataset.estado) return;
 
-        // El desplegable de cada tarjeta: para el celular, donde arrastrar no anda.
-        tablero.addEventListener('change', function (e) {
-            var sel = e.target;
-            if (!sel.classList || !sel.classList.contains('tb-mover')) return;
-            var card = sel.closest('.tb-card');
-            if (!card) return;
-            mover(card.dataset.id, sel.value, 0);
-        });
+        var orden = z.querySelectorAll('.tb-card').length;
+        mover(llevando.dataset.id, destino, orden);
+    });
 
-        // Al recargar después de mover, volver a donde estaba la hoja.
-        try {
-            var y = sessionStorage.getItem('tbScroll');
-            if (y !== null) { window.scrollTo(0, parseInt(y, 10) || 0); sessionStorage.removeItem('tbScroll'); }
-        } catch (err) { }
+    // Abrir el detalle de una tarjeta no tiene que arrancar un arrastre
+    document.addEventListener('toggle', function (e) {
+        if (e.target.tagName !== 'DETAILS') return;
+        var c = e.target.closest('.tb-card');
+        if (c) c.draggable = !e.target.open;
+    }, true);
 
-        function recargar() {
-            try { sessionStorage.setItem('tbScroll', String(window.scrollY || 0)); } catch (err) { }
-            location.reload();
-        }
-
-        function mover(id, estado, orden) {
-            var datos = new FormData();
-            datos.append('id', id);
-            datos.append('estado', estado);
-            datos.append('orden', orden);
-            datos.append('__RequestVerificationToken', token());
-
-            fetch('/Objetivos?handler=Mover', { method: 'POST', body: datos })
-                .then(function (r) { return r.json(); })
-                .then(function (r) {
-                    if (r && r.ok) { recargar(); }
-                    else { alert((r && r.error) || 'No se pudo mover.'); recargar(); }
-                })
-                .catch(function () { alert('No se pudo mover. Probá de nuevo.'); });
-        }
-    })();
+    // ── El desplegable "Mover a", para el celular ────────────────────────────
+    document.addEventListener('change', function (e) {
+        if (!e.target.classList || !e.target.classList.contains('tb-mover')) return;
+        var c = e.target.closest('.tb-card');
+        if (!c) return;
+        mover(c.dataset.id, e.target.value, 0);
+    });
+})();
 </script>

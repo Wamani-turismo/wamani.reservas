@@ -7,8 +7,12 @@ using Wamani.Reservas.Services;
 
 namespace Wamani.Reservas.Pages.Objetivos;
 
-// El tablero de trabajo de los socios. Ver Models/Objetivos.cs para el porqué
-// de cada campo.
+// El tablero de trabajo de los socios. Ver Models/Objetivos.cs.
+//
+// REGLA DE ORO DE ESTA PANTALLA: entrás y ves el trabajo. No hay ningún botón
+// que apretar antes. La quincena corre sola con el calendario (ver Quincena()),
+// y el resumen del sprint es algo que se MIRA cuando uno quiere, no una puerta
+// que haya que abrir para poder trabajar.
 public class IndexModel : PageModel
 {
     private readonly AppDbContext _db;
@@ -24,12 +28,22 @@ public class IndexModel : PageModel
     [BindProperty(SupportsGet = true)]
     public string? Quien { get; set; }
 
+    // Qué parte del buzón se muestra: mes (por defecto), quince, proximo,
+    // adelante, todo.
+    [BindProperty(SupportsGet = true)]
+    public string? Cuando { get; set; }
+
     [BindProperty(SupportsGet = true)]
     public string? Aviso { get; set; }
 
-    // Cuántas de las del sprint están terminadas
-    public int DelSprint => Tareas.Count(t => t.SprintId != null && t.SprintId == Actual?.Id);
-    public int Cerradas => Tareas.Count(t => t.SprintId != null && t.SprintId == Actual?.Id && t.EstaTerminada);
+    // Cuántas tareas hay en cada tramo del buzón. Van en los botones del filtro
+    // para que nunca parezca que algo se perdió.
+    public Dictionary<string, int> Cuentas { get; set; } = new();
+
+    public List<Tarea> Buzon { get; set; } = new();
+
+    public int DelSprint { get; set; }
+    public int Cerradas { get; set; }
 
     private string YoSoy()
     {
@@ -37,14 +51,90 @@ public class IndexModel : PageModel
         return string.IsNullOrWhiteSpace(n) ? "alguien" : n;
     }
 
+    // ── La quincena corre sola ────────────────────────────────────────────────
+    //
+    // Nadie abre ni cierra nada. Si no hay quincena viva se crea la de esta
+    // semana (lunes a viernes de la siguiente), y cuando se pasa la fecha se
+    // cierra sola y arranca la que sigue. Lo que no se terminó suma un arrastre
+    // y SIGUE DONDE ESTÁ: no se le borra el trabajo a nadie de un día para el
+    // otro, sólo queda marcado que ya lleva dos quincenas.
+    private async Task<Sprint> Quincena(DateTime hoy)
+    {
+        var s = await _db.Sprints
+            .Where(x => !x.Cerrado)
+            .OrderByDescending(x => x.Desde)
+            .FirstOrDefaultAsync();
+
+        var ci = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
+
+        Sprint Nueva(DateTime desde)
+        {
+            var hasta = desde.AddDays(11);
+            var n = new Sprint
+            {
+                Nombre = "Quincena " + desde.ToString("dd/MM", ci) + " – " + hasta.ToString("dd/MM", ci),
+                Desde = desde,
+                Hasta = hasta,
+                CreadoEl = Reloj.AhoraJujuy()
+            };
+            _db.Sprints.Add(n);
+            return n;
+        }
+
+        if (s is null)
+        {
+            // El lunes de esta semana
+            var lunes = hoy.AddDays(-(((int)hoy.DayOfWeek + 6) % 7));
+            s = Nueva(lunes);
+            await _db.SaveChangesAsync();
+            return s;
+        }
+
+        // Se pasó de fecha: cerrarla y abrir la que sigue, tantas veces como
+        // haga falta (si nadie entró en un mes, se ponen al día de una).
+        var vueltas = 0;
+        while (s.Hasta.Date < hoy.Date && vueltas < 60)
+        {
+            vueltas++;
+
+            var suyas = await _db.Tareas
+                .Where(t => t.SprintId == s.Id && !t.Archivada)
+                .ToListAsync();
+
+            var listas = suyas.Count(t => t.EstaTerminada);
+
+            var siguiente = Nueva(s.Hasta.AddDays(3));
+            await _db.SaveChangesAsync();   // para que la nueva tenga Id
+
+            foreach (var t in suyas)
+            {
+                if (t.EstaTerminada && t.Aceptada)
+                {
+                    t.Archivada = true;     // cerrada y mirada por otro: a la historia
+                }
+                else
+                {
+                    t.SprintId = siguiente.Id;
+                    if (!t.EstaEnBuzon) t.Arrastres += 1;
+                }
+            }
+
+            s.Cerrado = true;
+            s.CerradoEl = Reloj.AhoraJujuy();
+            s.Comprometidas = suyas.Count(t => !t.EstaEnBuzon);
+            s.Balance = listas + " de " + s.Comprometidas + " cerradas";
+
+            await _db.SaveChangesAsync();
+            s = siguiente;
+        }
+
+        return s;
+    }
+
     public async Task OnGetAsync()
     {
         Hoy = Reloj.HoyJujuy();
-
-        Actual = await _db.Sprints
-            .Where(s => !s.Cerrado)
-            .OrderByDescending(s => s.Desde)
-            .FirstOrDefaultAsync();
+        Actual = await Quincena(Hoy);
 
         var consulta = _db.Tareas.Where(t => !t.Archivada);
 
@@ -57,10 +147,45 @@ public class IndexModel : PageModel
             .ThenBy(t => t.Id)
             .ToListAsync();
 
+        // Las cuatro columnas de trabajo se ven SIEMPRE enteras. El filtro es
+        // sólo del buzón, que es donde se planifica.
+        var enBuzon = Tareas.Where(t => t.EstaEnBuzon).ToList();
+
+        var mesActual = new DateTime(Hoy.Year, Hoy.Month, 1);
+        var mesProximo = mesActual.AddMonths(1);
+        var enQuince = Hoy.AddDays(15);
+
+        bool EsteMes(Tarea t) => t.Mes is null || t.Mes.Value == mesActual;
+        bool Quince(Tarea t) => t.Limite.HasValue && t.Limite.Value.Date <= enQuince;
+        bool Proximo(Tarea t) => t.Mes.HasValue && t.Mes.Value == mesProximo;
+        bool Adelante(Tarea t) => t.Mes.HasValue && t.Mes.Value > mesProximo;
+
+        Cuentas = new Dictionary<string, int>
+        {
+            ["mes"]      = enBuzon.Count(EsteMes),
+            ["quince"]   = enBuzon.Count(Quince),
+            ["proximo"]  = enBuzon.Count(Proximo),
+            ["adelante"] = enBuzon.Count(Adelante),
+            ["todo"]     = enBuzon.Count
+        };
+
+        Buzon = (Cuando ?? "mes") switch
+        {
+            "quince"   => enBuzon.Where(Quince).ToList(),
+            "proximo"  => enBuzon.Where(Proximo).ToList(),
+            "adelante" => enBuzon.Where(Adelante).ToList(),
+            "todo"     => enBuzon,
+            _          => enBuzon.Where(EsteMes).ToList()
+        };
+
+        var deLaQuincena = Tareas.Where(t => t.SprintId == Actual.Id && !t.EstaEnBuzon).ToList();
+        DelSprint = deLaQuincena.Count;
+        Cerradas = deLaQuincena.Count(t => t.EstaTerminada);
+
         Cerrados = await _db.Sprints
-            .Where(s => s.Cerrado)
-            .OrderByDescending(s => s.Hasta)
-            .Take(6)
+            .Where(x => x.Cerrado && x.Comprometidas > 0)
+            .OrderByDescending(x => x.Hasta)
+            .Take(8)
             .ToListAsync();
     }
 
@@ -70,7 +195,7 @@ public class IndexModel : PageModel
     {
         titulo = (titulo ?? "").Trim();
         if (titulo.Length == 0)
-            return RedirectToPage(new { Aviso = "Escribí de qué se trata." });
+            return RedirectToPage(new { Quien, Cuando, Aviso = "Escribí de qué se trata." });
 
         if (titulo.Length > 200) titulo = titulo.Substring(0, 200);
 
@@ -90,7 +215,7 @@ public class IndexModel : PageModel
         });
         await _db.SaveChangesAsync();
 
-        return RedirectToPage(new { Quien, Aviso = "Anotada en el buzón." });
+        return RedirectToPage(new { Quien, Cuando, Aviso = "Anotada en el buzón." });
     }
 
     // ── Mover de columna. La llama el tablero cuando se suelta una tarjeta ────
@@ -103,20 +228,8 @@ public class IndexModel : PageModel
         if (t is null)
             return new JsonResult(new { ok = false, error = "No encontré esa tarea." });
 
-        var abierto = await _db.Sprints
-            .Where(s => !s.Cerrado)
-            .OrderByDescending(s => s.Desde)
-            .FirstOrDefaultAsync();
-
-        // Sacar una tarea del buzón es comprometerla a una quincena. Si no hay
-        // ninguna abierta, no hay a qué comprometerla: se frena acá. Es lo que
-        // hace que "abrir la quincena" signifique algo y no sea un botón suelto.
-        if (abierto is null && estado != "Buzón")
-            return new JsonResult(new
-            {
-                ok = false,
-                error = "Primero abrí la quincena. Sin sprint abierto no hay a qué comprometer la tarea."
-            });
+        var hoy = Reloj.HoyJujuy();
+        var quincena = await Quincena(hoy);
 
         var ahora = Reloj.AhoraJujuy();
         var antes = t.Estado;
@@ -132,18 +245,9 @@ public class IndexModel : PageModel
         t.Estado = estado;
         t.Orden = orden;
 
-        // Sacarla del buzón la compromete al sprint abierto. Devolverla al
-        // buzón la saca del sprint: es la única forma de que el número de
-        // "comprometidas" signifique algo.
-        if (estado == "Buzón")
-        {
-            t.SprintId = null;
-            t.EsperandoA = null;
-        }
-        else if (t.SprintId is null && abierto is not null)
-        {
-            t.SprintId = abierto.Id;
-        }
+        // Sacarla del buzón la mete en la quincena en curso; devolverla al
+        // buzón la saca. Eso pasa solo, sin que nadie apriete nada.
+        t.SprintId = estado == "Buzón" ? null : quincena.Id;
 
         if (estado != "En pausa") t.EsperandoA = null;
 
@@ -173,11 +277,11 @@ public class IndexModel : PageModel
         string? mes)
     {
         var t = await _db.Tareas.FindAsync(id);
-        if (t is null) return RedirectToPage(new { Quien, Aviso = "No encontré esa tarea." });
+        if (t is null) return RedirectToPage(new { Quien, Cuando, Aviso = "No encontré esa tarea." });
 
         titulo = (titulo ?? "").Trim();
         if (titulo.Length == 0)
-            return RedirectToPage(new { Quien, Aviso = "La tarea necesita un título." });
+            return RedirectToPage(new { Quien, Cuando, Aviso = "La tarea necesita un título." });
         if (titulo.Length > 200) titulo = titulo.Substring(0, 200);
 
         t.Titulo = titulo;
@@ -195,27 +299,27 @@ public class IndexModel : PageModel
             t.Mes = null;
 
         await _db.SaveChangesAsync();
-        return RedirectToPage(new { Quien, Aviso = "Tarea guardada ✔" });
+        return RedirectToPage(new { Quien, Cuando, Aviso = "Tarea guardada ✔" });
     }
 
     // ── El otro socio la da por cerrada de verdad ─────────────────────────────
     public async Task<IActionResult> OnPostAceptarAsync(int id)
     {
         var t = await _db.Tareas.FindAsync(id);
-        if (t is null) return RedirectToPage(new { Quien });
+        if (t is null) return RedirectToPage(new { Quien, Cuando });
 
         if (!t.EstaTerminada)
-            return RedirectToPage(new { Quien, Aviso = "Esa tarea todavía no está en Terminada." });
+            return RedirectToPage(new { Quien, Cuando, Aviso = "Esa tarea todavía no está en Terminada." });
 
         var yo = YoSoy();
         if (t.TerminadaPor == yo)
-            return RedirectToPage(new { Quien, Aviso = "La tiene que aceptar otro socio, no el que la hizo." });
+            return RedirectToPage(new { Quien, Cuando, Aviso = "La tiene que aceptar otro socio, no el que la hizo." });
 
         t.AceptadaPor = yo;
         t.AceptadaEl = Reloj.AhoraJujuy();
         await _db.SaveChangesAsync();
 
-        return RedirectToPage(new { Quien, Aviso = "Aceptada ✔" });
+        return RedirectToPage(new { Quien, Cuando, Aviso = "Aceptada ✔" });
     }
 
     public async Task<IActionResult> OnPostEliminarAsync(int id)
@@ -228,83 +332,6 @@ public class IndexModel : PageModel
             _db.Tareas.Remove(t);
             await _db.SaveChangesAsync();
         }
-        return RedirectToPage(new { Quien, Aviso = "Tarea borrada." });
-    }
-
-    // ── Abrir la quincena ─────────────────────────────────────────────────────
-    public async Task<IActionResult> OnPostAbrirSprintAsync(string? desde, string? hasta)
-    {
-        var yaHay = await _db.Sprints.AnyAsync(s => !s.Cerrado);
-        if (yaHay)
-            return RedirectToPage(new { Quien, Aviso = "Ya hay un sprint abierto. Cerralo antes de abrir otro." });
-
-        var d = DateTime.TryParse(desde, out var d1) ? d1.Date : Reloj.HoyJujuy();
-        var h = DateTime.TryParse(hasta, out var h1) ? h1.Date : d.AddDays(11);
-        if (h < d) h = d.AddDays(11);
-
-        var ci = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
-
-        _db.Sprints.Add(new Sprint
-        {
-            Nombre = "Sprint " + d.ToString("dd/MM", ci) + " – " + h.ToString("dd/MM", ci),
-            Desde = d,
-            Hasta = h,
-            Comprometidas = 0,
-            CreadoEl = Reloj.AhoraJujuy()
-        });
-        await _db.SaveChangesAsync();
-
-        return RedirectToPage(new { Quien, Aviso = "Sprint abierto. Arrastrá al tablero lo que entra." });
-    }
-
-    // ── Cerrar la quincena: lo que no se terminó se arrastra ──────────────────
-    public async Task<IActionResult> OnPostCerrarSprintAsync(string? balance)
-    {
-        var s = await _db.Sprints
-            .Where(x => !x.Cerrado)
-            .OrderByDescending(x => x.Desde)
-            .FirstOrDefaultAsync();
-
-        if (s is null)
-            return RedirectToPage(new { Quien, Aviso = "No hay ningún sprint abierto." });
-
-        var delSprint = await _db.Tareas.Where(t => t.SprintId == s.Id).ToListAsync();
-
-        var terminadas = delSprint.Count(t => t.EstaTerminada);
-        var arrastradas = 0;
-
-        foreach (var t in delSprint)
-        {
-            if (t.EstaTerminada)
-            {
-                // Las que están cerradas y además aceptadas salen del tablero.
-                // Las cerradas que nadie miró se quedan a la vista a propósito.
-                if (t.Aceptada) t.Archivada = true;
-            }
-            else
-            {
-                t.SprintId = null;
-                t.Estado = "Buzón";
-                t.EsperandoA = null;
-                t.Arrastres += 1;
-                arrastradas++;
-            }
-        }
-
-        s.Cerrado = true;
-        s.CerradoEl = Reloj.AhoraJujuy();
-        s.Comprometidas = delSprint.Count;
-        s.Balance = string.IsNullOrWhiteSpace(balance)
-            ? terminadas + " de " + delSprint.Count + " cerradas"
-            : balance.Trim();
-
-        await _db.SaveChangesAsync();
-
-        return RedirectToPage(new
-        {
-            Quien,
-            Aviso = "Sprint cerrado: " + terminadas + " de " + delSprint.Count +
-                    " terminadas y " + arrastradas + " al buzón."
-        });
+        return RedirectToPage(new { Quien, Cuando, Aviso = "Tarea borrada." });
     }
 }

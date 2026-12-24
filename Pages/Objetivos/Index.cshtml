@@ -89,7 +89,7 @@
     .tb-card .nota { margin-top:6px; }
     .tb-card .nota-linea { display:flex; align-items:flex-start; gap:5px; background:var(--cs); border-radius:7px; padding:4px 7px; }
     .tb-card .nota-ico { font-size:.72rem; opacity:.75; line-height:1.5; }
-    .tb-card .tb-nota { flex:1; min-width:0; border:0; background:transparent; font-family:inherit; font-size:.74rem; line-height:1.35; color:#3c4b45; padding:1px 2px; outline:none; resize:none; overflow:hidden; max-height:58px; display:block; }
+    .tb-card .tb-nota { flex:1; min-width:0; border:0; background:transparent; font-family:inherit; font-size:.74rem; line-height:1.35; color:#3c4b45; padding:1px 2px; outline:none; resize:none; overflow:hidden; max-height:96px; display:block; }
     .tb-card .tb-nota::placeholder { color:#9aa29d; font-style:italic; }
     .tb-card .tb-nota:focus { background:#fff; border-radius:5px; box-shadow:0 0 0 2px var(--c); }
     .tb-card .nota-ok { font-size:.7rem; color:#5f9f46; opacity:0; transition:opacity .25s; }
@@ -466,8 +466,10 @@
     // tiene que poder LEER entera sin abrir la tarjeta.
     function altoNota(ta) {
         ta.style.height = 'auto';
-        ta.style.height = Math.min(ta.scrollHeight, 58) + 'px';
-        ta.style.overflowY = ta.scrollHeight > 58 ? 'auto' : 'hidden';
+        var alto = Math.min(ta.scrollHeight, 96);
+        ta.style.height = alto + 'px';
+        // Vacío nunca lleva barra: lo único que hay ahí es la pregunta.
+        ta.style.overflowY = (ta.value && ta.scrollHeight > 96) ? 'auto' : 'hidden';
     }
 
     function acomodarNotas() {

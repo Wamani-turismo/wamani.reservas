@@ -30,9 +30,7 @@
     var llevaNota = Model.Estado == "Análisis" || Model.Estado == "En pausa"
         || !string.IsNullOrWhiteSpace(Model.Nota);
     var enPausa = Model.Estado == "En pausa";
-    var pideNota = enPausa
-        ? "¿Por qué está frenada? ¿De quién depende?"
-        : "¿Qué hay que definir?";
+    var pideNota = enPausa ? "¿Por qué está frenada?" : "¿Qué falta definir?";
     var firmaNota = Model.NotaEl.HasValue
         ? "— " + Model.NotaPor + " · " + Model.NotaEl.Value.ToString("dd/MM", ci)
         : "";

@@ -1,0 +1,418 @@
+@page
+@model Wamani.Reservas.Pages.Objetivos.IndexModel
+@{
+    ViewData["Title"] = "Objetivos";
+    ViewData["Ancho"] = "container-ancho";
+    var ci = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
+    var hoy = Model.Hoy;
+    var estados = Wamani.Reservas.Models.Tarea.Estados;
+    var areas = Wamani.Reservas.Models.Tarea.Areas;
+    var personas = Wamani.Reservas.Models.Tarea.Personas;
+
+    // Los meses que se ofrecen para planificar: este y los tres que vienen.
+    var mesBase = new DateTime(hoy.Year, hoy.Month, 1);
+    var meses = Enumerable.Range(0, 4).Select(i => mesBase.AddMonths(i)).ToList();
+    string NombreMes(DateTime m) => ci.TextInfo.ToTitleCase(m.ToString("MMMM yyyy", ci));
+    string ValorMes(DateTime m) => m.ToString("yyyy-MM");
+
+    var sprint = Model.Actual;
+    var diasRestantes = sprint is null ? 0 : (int)Math.Round((sprint.Hasta.Date - hoy.Date).TotalDays);
+
+    // Propuesta para el próximo sprint: arranca el lunes que viene, dos semanas.
+    var proxLunes = hoy.AddDays(((int)DayOfWeek.Monday - (int)hoy.DayOfWeek + 7) % 7);
+    var proxViernes = proxLunes.AddDays(11);
+
+    var enPausa = Model.Tareas.Where(t => t.Estado == "En pausa").ToList();
+    var vencidas = Model.Tareas.Where(t => t.Vencida(hoy)).ToList();
+    var arrastradas = Model.Tareas.Where(t => t.Arrastres >= 3).ToList();
+}
+
+<style>
+    /* ---- Tablero de objetivos ---- */
+    .tb-cols { display: grid; grid-template-columns: repeat(5, minmax(230px, 1fr)); gap: 14px; margin-top: 18px; align-items: start; }
+    /* Cada columna se desplaza sola: si no, el buzón lleno estira la hoja
+       hasta que las otras cuatro columnas quedan fuera de la pantalla. */
+    .tb-col { background: #faf9f5; border: 1px solid var(--line); border-radius: 18px; padding: 12px; min-height: 140px; max-height: 74vh; overflow-y: auto; transition: background .12s, border-color .12s; }
+    .tb-col.sobre { background: var(--accent-soft); border-color: var(--accent); }
+    .tb-col h3 { position: sticky; top: -12px; z-index: 2; background: #faf9f5; font-family: "Quicksand", sans-serif; font-size: .82rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft); margin: -12px -12px 12px; padding: 12px 12px 8px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .tb-col.sobre h3 { background: var(--accent-soft); }
+    .tb-col h3 em { font-style: normal; background: #eeece5; color: #7d827b; border-radius: 999px; padding: 1px 9px; font-size: .74rem; }
+    .tb-vacia { color: var(--muted); font-size: .8rem; text-align: center; padding: 14px 4px; border: 1px dashed var(--line); border-radius: 12px; }
+
+    .tb-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 11px 12px; margin-bottom: 10px; box-shadow: 0 1px 2px rgba(35,65,58,.04); cursor: grab; }
+    .tb-card:active { cursor: grabbing; }
+    .tb-card.arrastrando { opacity: .4; }
+    .tb-card .tit { font-weight: 600; font-size: .92rem; line-height: 1.35; }
+    .tb-card .meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; align-items: center; }
+    .tb-card .quien { background: var(--dorado-soft); color: #7a6a44; border-radius: 999px; padding: 2px 9px; font-size: .72rem; font-weight: 700; }
+    .tb-card .area { color: var(--muted); font-size: .72rem; }
+    .tb-card .fecha { font-size: .72rem; border-radius: 999px; padding: 2px 9px; background: #eeece5; color: #7d827b; font-weight: 600; }
+    .tb-card .fecha.tarde { background: var(--warn-soft); color: var(--warn); }
+    .tb-card .fecha.cerca { background: var(--info-soft); color: var(--info); }
+    .tb-card .espera { margin-top: 7px; font-size: .75rem; color: var(--warn); background: var(--warn-soft); border-radius: 10px; padding: 4px 9px; }
+    .tb-card .arrastres { background: var(--warn-soft); color: var(--warn); border-radius: 999px; padding: 2px 8px; font-size: .7rem; font-weight: 700; }
+    .tb-card details summary { cursor: pointer; font-size: .74rem; color: var(--muted); margin-top: 9px; list-style: none; }
+    .tb-card details summary::-webkit-details-marker { display: none; }
+    .tb-card details summary:hover { color: var(--accent); }
+    .tb-card details .cuerpo { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+    .tb-card label { display: block; font-size: .72rem; color: var(--muted); margin-bottom: 3px; }
+    .tb-card .campo { margin-bottom: 8px; }
+    .tb-card input[type=text], .tb-card input[type=date], .tb-card select, .tb-card textarea {
+        width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 10px;
+        font-family: inherit; font-size: .82rem; color: var(--ink); background: #fff;
+    }
+    .tb-card textarea { min-height: 54px; resize: vertical; }
+    .tb-mesgrupo { font-size: .72rem; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .04em; margin: 4px 0 8px; padding-top: 6px; border-top: 1px dashed var(--line); }
+    .tb-mesgrupo:first-child { border-top: none; padding-top: 0; }
+
+    .tb-add { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin-top: 4px; }
+    .tb-add form { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+    .tb-add .crece { flex: 1 1 260px; }
+    .tb-add label { display: block; font-size: .72rem; color: var(--muted); margin-bottom: 3px; }
+    .tb-add input[type=text], .tb-add select { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 12px; font-family: inherit; font-size: .9rem; background: #fff; color: var(--ink); }
+
+    .tb-sprint { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; background: var(--verde-oscuro); color: #fff; border-radius: 18px; padding: 16px 22px; }
+    .tb-sprint .label { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; opacity: .62; }
+    .tb-sprint .val { font-size: 1.2rem; font-weight: 700; }
+    .tb-sprint .crecer { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+    .tb-sprint .btn-claro { background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.26); border-radius: 999px; padding: 8px 16px; font-family: inherit; font-weight: 600; font-size: .84rem; cursor: pointer; }
+    .tb-sprint .btn-claro:hover { background: rgba(255,255,255,.24); }
+    .tb-sprint input[type=date] { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.26); color: #fff; border-radius: 10px; padding: 7px 9px; font-family: inherit; }
+
+    .tb-filtros { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tb-filtros a { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 14px; font-size: .82rem; font-weight: 600; color: var(--ink-soft); }
+    .tb-filtros a:hover { text-decoration: none; background: #faf9f5; }
+    .tb-filtros a.on { background: var(--verde-oscuro); color: #fff; border-color: var(--verde-oscuro); }
+
+    @@media (max-width: 1100px) {
+        .tb-cols { grid-template-columns: repeat(5, 260px); overflow-x: auto; padding-bottom: 10px; }
+    }
+</style>
+
+<div class="toolbar">
+    <div>
+        <h1>Objetivos</h1>
+        <p class="subtitle" style="margin:0;max-width:760px">
+            Lo que nos comprometimos a cerrar en esta quincena. Las ideas sueltas van al
+            <strong>buzón</strong> y después se reparten; lo que no se termina vuelve al buzón
+            con la cuenta de cuántas veces se arrastró.
+        </p>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.Aviso))
+{
+    <div class="aviso-ok">@Model.Aviso</div>
+}
+
+@* ── La quincena ──────────────────────────────────────────────────────────── *@
+<div class="tb-sprint">
+    @if (sprint is null)
+    {
+        <div>
+            <div class="label">Sin sprint abierto</div>
+            <div class="val">Abrí la quincena</div>
+        </div>
+        <form method="post" asp-page-handler="AbrirSprint" class="crecer" style="align-items:flex-end">
+            <div>
+                <div class="label">Desde</div>
+                <input type="date" name="desde" value="@proxLunes.ToString("yyyy-MM-dd")" />
+            </div>
+            <div>
+                <div class="label">Hasta</div>
+                <input type="date" name="hasta" value="@proxViernes.ToString("yyyy-MM-dd")" />
+            </div>
+            <button type="submit" class="btn-claro">Abrir sprint</button>
+        </form>
+    }
+    else
+    {
+        <div>
+            <div class="label">Sprint</div>
+            <div class="val">@sprint.Nombre</div>
+        </div>
+        <div>
+            <div class="label">Comprometidas</div>
+            <div class="val">@Model.DelSprint</div>
+        </div>
+        <div>
+            <div class="label">Cerradas</div>
+            <div class="val">@Model.Cerradas</div>
+        </div>
+        <div>
+            <div class="label">Días que quedan</div>
+            <div class="val">@(diasRestantes < 0 ? 0 : diasRestantes)</div>
+        </div>
+        <form method="post" asp-page-handler="CerrarSprint" class="crecer"
+              onsubmit="return confirm('Cerrar el sprint. Lo que no esté en Terminada vuelve al buzón con un arrastre más. ¿Seguimos?');">
+            <button type="submit" class="btn-claro">Cerrar el sprint</button>
+        </form>
+    }
+</div>
+
+@* ── Lo que hay que mirar en la reunión ───────────────────────────────────── *@
+@if (vencidas.Count > 0 || arrastradas.Count > 0)
+{
+    <div class="aviso-warn" style="margin-top:16px">
+        @if (vencidas.Count > 0)
+        {
+            <div>
+                <strong>@vencidas.Count</strong>
+                <span>pasadas de fecha:</span>
+                <span>@string.Join(" · ", vencidas.Take(4).Select(t => t.Titulo))</span>
+            </div>
+        }
+        @if (arrastradas.Count > 0)
+        {
+            <div style="margin-top:6px">
+                <strong>@arrastradas.Count</strong>
+                <span>arrastradas 3 veces o más. Eso ya no es una tarea: o se parte en pedazos más chicos o se mata.</span>
+            </div>
+        }
+    </div>
+}
+
+@* ── Volcar una idea ──────────────────────────────────────────────────────── *@
+<div class="tb-add">
+    <form method="post" asp-page-handler="Agregar">
+        <div class="crece">
+            <label for="nuevoTitulo">Se me ocurre que hay que…</label>
+            <input type="text" id="nuevoTitulo" name="titulo" maxlength="200"
+                   placeholder="Mandarle el tarifario 2027 a las agencias de Salta" required />
+        </div>
+        <div style="flex:0 1 190px">
+            <label for="nuevoArea">Área</label>
+            <select id="nuevoArea" name="area">
+                @foreach (var a in areas)
+                {
+                    <option value="@a">@a</option>
+                }
+            </select>
+        </div>
+        <div style="flex:0 1 140px">
+            <label for="nuevoQuien">Para quién</label>
+            <select id="nuevoQuien" name="responsable">
+                <option value="">— sin asignar —</option>
+                @foreach (var p in personas)
+                {
+                    <option value="@p">@p</option>
+                }
+            </select>
+        </div>
+        <div style="flex:0 1 160px">
+            <label for="nuevoMes">Para qué mes</label>
+            <select id="nuevoMes" name="mes">
+                <option value="">— sin decidir —</option>
+                @foreach (var m in meses)
+                {
+                    <option value="@ValorMes(m)">@NombreMes(m)</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="btn btn-nueva">Anotar</button>
+    </form>
+</div>
+
+@* ── Filtro por persona ───────────────────────────────────────────────────── *@
+<div class="tb-filtros" style="margin-top:16px">
+    <a class="@(string.IsNullOrWhiteSpace(Model.Quien) ? "on" : "")" asp-page="/Objetivos/Index">Todos</a>
+    @foreach (var p in personas.Where(x => x != "Todos"))
+    {
+        <a class="@(Model.Quien == p ? "on" : "")" asp-page="/Objetivos/Index" asp-route-quien="@p">@p</a>
+    }
+</div>
+
+@Html.AntiForgeryToken()
+
+@* ── El tablero ───────────────────────────────────────────────────────────── *@
+<div class="tb-cols" id="tablero">
+    @foreach (var estado in estados)
+    {
+        var dela = Model.Tareas.Where(t => t.Estado == estado).ToList();
+        <div class="tb-col" data-estado="@estado">
+            <h3>
+                <span>@estado</span>
+                <em>@dela.Count</em>
+            </h3>
+
+            @if (dela.Count == 0)
+            {
+                <div class="tb-vacia">
+                    @if (estado == "Buzón")
+                    {
+                        <span>Nada anotado. Volcá acá lo que se te ocurra.</span>
+                    }
+                    else
+                    {
+                        <span>Arrastrá una tarjeta hasta acá</span>
+                    }
+                </div>
+            }
+
+            @if (estado == "Buzón")
+            {
+                @* En el buzón se agrupa por mes: así se planifica el mes que viene
+                   sin tener que abrir todavía su sprint. *@
+                var grupos = dela
+                    .GroupBy(t => t.Mes)
+                    .OrderBy(g => g.Key ?? new DateTime(2100, 1, 1))
+                    .ToList();
+
+                foreach (var grupo in grupos)
+                {
+                    var rotulo = grupo.Key.HasValue ? NombreMes(grupo.Key.Value) : "Sin mes decidido";
+                    <div class="tb-mesgrupo">@rotulo</div>
+                    foreach (var t in grupo)
+                    {
+                        @await Html.PartialAsync("_Tarjeta", t)
+                    }
+                }
+            }
+            else
+            {
+                foreach (var t in dela)
+                {
+                    @await Html.PartialAsync("_Tarjeta", t)
+                }
+            }
+        </div>
+    }
+</div>
+
+@* ── Sprints cerrados ─────────────────────────────────────────────────────── *@
+@if (Model.Cerrados.Count > 0)
+{
+    <div class="card" style="margin-top:22px">
+        <h2>Quincenas cerradas</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Sprint</th>
+                        <th>Desde</th>
+                        <th>Hasta</th>
+                        <th>Comprometidas</th>
+                        <th>Cómo salió</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model.Cerrados)
+                    {
+                        <tr>
+                            <td>@s.Nombre</td>
+                            <td>@s.Desde.ToString("dd/MM/yyyy", ci)</td>
+                            <td>@s.Hasta.ToString("dd/MM/yyyy", ci)</td>
+                            <td>@s.Comprometidas</td>
+                            <td>@s.Balance</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+<script>
+    (function () {
+        var tablero = document.getElementById('tablero');
+        if (!tablero) return;
+
+        function token() {
+            var i = document.querySelector('#tablero ~ * input[name="__RequestVerificationToken"]')
+                 || document.querySelector('input[name="__RequestVerificationToken"]');
+            return i ? i.value : '';
+        }
+
+        var llevando = null;
+
+        // Con la tarjeta abierta no se puede arrastrar: si no, al intentar
+        // escribir en un campo el navegador empieza a arrastrar la tarjeta.
+        tablero.addEventListener('toggle', function (e) {
+            var det = e.target;
+            if (!det || det.tagName !== 'DETAILS') return;
+            var card = det.closest('.tb-card');
+            if (card) card.draggable = !det.open;
+        }, true);
+
+        tablero.addEventListener('dragstart', function (e) {
+            var card = e.target.closest ? e.target.closest('.tb-card') : null;
+            if (!card) return;
+            llevando = card;
+            card.classList.add('arrastrando');
+            try { e.dataTransfer.setData('text/plain', card.dataset.id); } catch (err) { }
+            e.dataTransfer.effectAllowed = 'move';
+        });
+
+        tablero.addEventListener('dragend', function () {
+            if (llevando) llevando.classList.remove('arrastrando');
+            llevando = null;
+            Array.prototype.forEach.call(
+                tablero.querySelectorAll('.tb-col.sobre'),
+                function (c) { c.classList.remove('sobre'); });
+        });
+
+        tablero.addEventListener('dragover', function (e) {
+            var col = e.target.closest ? e.target.closest('.tb-col') : null;
+            if (!col || !llevando) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            col.classList.add('sobre');
+        });
+
+        tablero.addEventListener('dragleave', function (e) {
+            var col = e.target.closest ? e.target.closest('.tb-col') : null;
+            if (col) col.classList.remove('sobre');
+        });
+
+        tablero.addEventListener('drop', function (e) {
+            var col = e.target.closest ? e.target.closest('.tb-col') : null;
+            if (!col || !llevando) return;
+            e.preventDefault();
+            col.classList.remove('sobre');
+
+            var card = llevando;
+            var destino = col.dataset.estado;
+            if (card.dataset.estado === destino) return;
+
+            col.appendChild(card);
+            mover(card.dataset.id, destino, 0);
+        });
+
+        // El desplegable de cada tarjeta: para el celular, donde arrastrar no anda.
+        tablero.addEventListener('change', function (e) {
+            var sel = e.target;
+            if (!sel.classList || !sel.classList.contains('tb-mover')) return;
+            var card = sel.closest('.tb-card');
+            if (!card) return;
+            mover(card.dataset.id, sel.value, 0);
+        });
+
+        // Al recargar después de mover, volver a donde estaba la hoja: si no,
+        // cada movimiento te manda arriba de todo y perdés de vista el tablero.
+        try {
+            var y = sessionStorage.getItem('tbScroll');
+            if (y !== null) { window.scrollTo(0, parseInt(y, 10) || 0); sessionStorage.removeItem('tbScroll'); }
+        } catch (err) { }
+
+        function recargar() {
+            try { sessionStorage.setItem('tbScroll', String(window.scrollY || 0)); } catch (err) { }
+            location.reload();
+        }
+
+        function mover(id, estado, orden) {
+            var datos = new FormData();
+            datos.append('id', id);
+            datos.append('estado', estado);
+            datos.append('orden', orden);
+            datos.append('__RequestVerificationToken', token());
+
+            fetch('/Objetivos?handler=Mover', { method: 'POST', body: datos })
+                .then(function (r) { return r.json(); })
+                .then(function (r) {
+                    if (r && r.ok) { recargar(); }
+                    else { alert((r && r.error) || 'No se pudo mover.'); recargar(); }
+                })
+                .catch(function () { alert('No se pudo mover. Probá de nuevo.'); });
+        }
+    })();
+</script>

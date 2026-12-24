@@ -1,0 +1,228 @@
+@model Wamani.Reservas.Models.Tarea
+@{
+    var ci = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
+    var hoy = Wamani.Reservas.Services.Reloj.HoyJujuy();
+    var areas = Wamani.Reservas.Models.Tarea.Areas;
+    var personas = Wamani.Reservas.Models.Tarea.Personas;
+    var estados = Wamani.Reservas.Models.Tarea.Estados;
+
+    var mesBase = new DateTime(hoy.Year, hoy.Month, 1);
+    var meses = Enumerable.Range(0, 4).Select(i => mesBase.AddMonths(i)).ToList();
+    string NombreMes(DateTime m) => ci.TextInfo.ToTitleCase(m.ToString("MMMM yyyy", ci));
+    string ValorMes(DateTime m) => m.ToString("yyyy-MM");
+
+    var vencida = Model.Vencida(hoy);
+    var apura = Model.Apura(hoy);
+    var claseFecha = vencida ? "fecha tarde" : (apura ? "fecha cerca" : "fecha");
+    var valorMes = Model.Mes.HasValue ? ValorMes(Model.Mes.Value) : "";
+    // Si la tarea quedó apuntada a un mes viejo (o muy lejano), igual hay que
+    // poder verlo en el desplegable: se agrega como una opción más.
+    var mesSuelto = Model.Mes.HasValue && !meses.Any(m => ValorMes(m) == valorMes);
+    var nombreMesSuelto = mesSuelto ? NombreMes(Model.Mes.Value) : "";
+    var valorLimite = Model.Limite.HasValue ? Model.Limite.Value.ToString("yyyy-MM-dd") : "";
+    var quienMuestra = string.IsNullOrWhiteSpace(Model.Responsable) ? "sin asignar" : Model.Responsable;
+}
+
+<div class="tb-card" draggable="true" data-id="@Model.Id" data-estado="@Model.Estado">
+
+    <div class="tit">@Model.Titulo</div>
+
+    <div class="meta">
+        <span class="quien">@quienMuestra</span>
+        @if (!string.IsNullOrWhiteSpace(Model.Apoyo))
+        {
+            <span class="area">+ @Model.Apoyo</span>
+        }
+        @if (Model.Limite.HasValue)
+        {
+            <span class="@claseFecha">@Model.Limite.Value.ToString("dd/MM", ci)</span>
+        }
+        @if (Model.Arrastres > 0)
+        {
+            <span class="arrastres" title="Veces que pasó de un sprint al siguiente sin cerrarse">↻ @Model.Arrastres</span>
+        }
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.Area))
+    {
+        <div class="area" style="margin-top:4px">@Model.Area</div>
+    }
+
+    @if (Model.Estado == "En pausa")
+    {
+        <div class="espera">
+            @if (string.IsNullOrWhiteSpace(Model.EsperandoA))
+            {
+                <span>⏸ Falta decir de quién depende. Abrila y escribilo.</span>
+            }
+            else
+            {
+                <span>⏸ Esperando a @Model.EsperandoA</span>
+            }
+        </div>
+    }
+
+    @if (Model.EstaTerminada)
+    {
+        <div style="margin-top:7px">
+            @if (Model.Aceptada)
+            {
+                <span class="pill pill-ok">✔ Aceptada por @Model.AceptadaPor</span>
+            }
+            else
+            {
+                <form method="post" asp-page-handler="Aceptar" style="display:inline">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <button type="submit" class="pill pill-info pill-btn" title="Sólo la puede aceptar un socio distinto del que la hizo">
+                        Falta que otro la acepte
+                    </button>
+                </form>
+            }
+        </div>
+    }
+
+    <details>
+        <summary>Abrir ▾</summary>
+        <div class="cuerpo">
+
+            @* El desplegable para mover: en el celular no se puede arrastrar *@
+            <div class="campo">
+                <label for="mv@(Model.Id)">Mover a</label>
+                <select class="tb-mover" id="mv@(Model.Id)">
+                    @foreach (var e in estados)
+                    {
+                        if (e == Model.Estado)
+                        {
+                            <option value="@e" selected>@e</option>
+                        }
+                        else
+                        {
+                            <option value="@e">@e</option>
+                        }
+                    }
+                </select>
+            </div>
+
+            <form method="post" asp-page-handler="Guardar">
+                <input type="hidden" name="id" value="@Model.Id" />
+
+                <div class="campo">
+                    <label for="ti@(Model.Id)">De qué se trata</label>
+                    <input type="text" id="ti@(Model.Id)" name="titulo" maxlength="200" value="@Model.Titulo" required />
+                </div>
+
+                <div class="campo">
+                    <label for="de@(Model.Id)">Detalle</label>
+                    <textarea id="de@(Model.Id)" name="detalle" maxlength="2000">@Model.Detalle</textarea>
+                </div>
+
+                <div class="campo">
+                    <label for="ar@(Model.Id)">Área</label>
+                    <select id="ar@(Model.Id)" name="area">
+                        @foreach (var a in areas)
+                        {
+                            if (a == Model.Area)
+                            {
+                                <option value="@a" selected>@a</option>
+                            }
+                            else
+                            {
+                                <option value="@a">@a</option>
+                            }
+                        }
+                    </select>
+                </div>
+
+                <div class="campo">
+                    <label for="re@(Model.Id)">Responsable</label>
+                    <select id="re@(Model.Id)" name="responsable">
+                        <option value="">— sin asignar —</option>
+                        @foreach (var p in personas)
+                        {
+                            if (p == Model.Responsable)
+                            {
+                                <option value="@p" selected>@p</option>
+                            }
+                            else
+                            {
+                                <option value="@p">@p</option>
+                            }
+                        }
+                    </select>
+                </div>
+
+                <div class="campo">
+                    <label for="ap@(Model.Id)">Apoyo</label>
+                    <select id="ap@(Model.Id)" name="apoyo">
+                        <option value="">— nadie —</option>
+                        @foreach (var p in personas)
+                        {
+                            if (p == Model.Apoyo)
+                            {
+                                <option value="@p" selected>@p</option>
+                            }
+                            else
+                            {
+                                <option value="@p">@p</option>
+                            }
+                        }
+                    </select>
+                </div>
+
+                <div class="campo">
+                    <label for="li@(Model.Id)">Fecha límite</label>
+                    <input type="date" id="li@(Model.Id)" name="limite" value="@valorLimite" />
+                </div>
+
+                <div class="campo">
+                    <label for="me@(Model.Id)">Para qué mes</label>
+                    <select id="me@(Model.Id)" name="mes">
+                        <option value="">— sin decidir —</option>
+                        @foreach (var m in meses)
+                        {
+                            if (ValorMes(m) == valorMes)
+                            {
+                                <option value="@ValorMes(m)" selected>@NombreMes(m)</option>
+                            }
+                            else
+                            {
+                                <option value="@ValorMes(m)">@NombreMes(m)</option>
+                            }
+                        }
+                        @if (mesSuelto)
+                        {
+                            <option value="@valorMes" selected>@nombreMesSuelto</option>
+                        }
+                    </select>
+                </div>
+
+                @if (Model.Estado == "En pausa")
+                {
+                    <div class="campo">
+                        <label for="es@(Model.Id)">Esperando a</label>
+                        <input type="text" id="es@(Model.Id)" name="esperandoA" maxlength="160"
+                               value="@Model.EsperandoA" placeholder="El contador, Canuto, Civitatis…" />
+                    </div>
+                }
+
+                <div style="display:flex;gap:6px;margin-top:10px">
+                    <button type="submit" class="btn-mini">Guardar</button>
+                </div>
+            </form>
+
+            <form method="post" asp-page-handler="Eliminar" style="margin-top:8px"
+                  onsubmit="return confirm('Borrar esta tarea para siempre. ¿Seguro?');">
+                <input type="hidden" name="id" value="@Model.Id" />
+                <button type="submit" class="btn-mini btn-mini-danger">🗑 Borrar</button>
+            </form>
+
+            <div style="margin-top:10px;font-size:.7rem;color:var(--muted)">
+                Anotada el @Model.CreadaEl.ToString("dd/MM/yyyy", ci)
+                @if (!string.IsNullOrWhiteSpace(Model.CreadaPor))
+                {
+                    <span>por @Model.CreadaPor</span>
+                }
+            </div>
+        </div>
+    </details>
+</div>

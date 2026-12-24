@@ -56,6 +56,12 @@ namespace Wamani.Reservas.Data
         // Quién movió plata en el sistema (ver Services/Registro.cs)
         public DbSet<Actividad> Actividades => Set<Actividad>();
 
+        // --- OBJETIVOS: el tablero de trabajo de los socios (ver Models/Objetivos.cs) ---
+        // Organización interna. No toca reservas, caja ni ningún número.
+        public DbSet<Sprint> Sprints => Set<Sprint>();
+        public DbSet<Tarea> Tareas => Set<Tarea>();
+        public DbSet<TareaMovimiento> TareaMovimientos => Set<TareaMovimiento>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);

@@ -50,6 +50,7 @@
         <symbol id="ic-extra" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></symbol>
         <symbol id="ic-travesias" viewBox="0 0 24 24"><path d="M2.5 19h19"/><path d="M8.5 19 14 6l5.5 13"/><path d="M11.4 12.2 13 10.5l1.6 1.7"/><path d="M2.5 19 6.5 11l2.6 4.5"/></symbol>
         <symbol id="ic-compromisos" viewBox="0 0 24 24"><path d="M3 8h13"/><path d="M12.5 4.5 16 8l-3.5 3.5"/><path d="M21 16H8"/><path d="M11.5 12.5 8 16l3.5 3.5"/></symbol>
+        <symbol id="ic-objetivos" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1"/></symbol>
     </svg>
 @{
     var esLimitado = Wamani.Reservas.Services.Permisos.EsLimitado(User);
@@ -106,6 +107,9 @@
                 <div class="sb-section">Principal</div>
                 <a class="sb-item @Activo("/index")" asp-page="/Index" title="Inicio">
                     <span class="sb-ico"><svg class="ic"><use href="#ic-home"/></svg></span> <span>Inicio</span>
+                </a>
+                <a class="sb-item @Activo("/objetivos")" asp-page="/Objetivos/Index" title="Objetivos: el tablero de trabajo de la quincena">
+                    <span class="sb-ico"><svg class="ic"><use href="#ic-objetivos"/></svg></span> <span>Objetivos</span>
                 </a>
                 <a class="sb-item @Activo("/reservas")" asp-page="/Reservas/Index" title="Reservas">
                     <span class="sb-ico"><svg class="ic"><use href="#ic-reservas"/></svg></span> <span>Reservas</span>

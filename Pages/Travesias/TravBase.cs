@@ -26,6 +26,10 @@ public abstract class TravBase : PageModel
     public List<TravLiquidacion> Liquidaciones { get; private set; } = new();
     public List<TravCosto> Costos { get; private set; } = new();
 
+    // Las filas que hay que mostrar y contar en cada salida, por Id de fecha.
+    // Ver Proyectar: no son siempre las que estan guardadas.
+    public Dictionary<int, List<TravGasto>> FilasPorSalida { get; private set; } = new();
+
     // La cuenta de cada salida, por Id de fecha
     public Dictionary<int, TravCalc.Rendicion> Rend { get; private set; } = new();
     public TravCalc.Globales Totales { get; private set; } = new();
@@ -44,17 +48,22 @@ public abstract class TravBase : PageModel
         Liquidaciones= Db.TravLiquidaciones.AsNoTracking().ToList();
 
         Rend = new Dictionary<int, TravCalc.Rendicion>();
+        FilasPorSalida = new Dictionary<int, List<TravGasto>>();
         foreach (var f in Fechas)
         {
             var t = Travesias.FirstOrDefault(x => x.Id == f.TravesiaId) ?? new TravTravesia();
             var res = Reservas.Where(r => r.FechaId == f.Id).ToList();
             var ids = res.Select(r => r.Id).ToHashSet();
+            var plan = Costos.Where(c => c.TravesiaId == f.TravesiaId).ToList();
+            var filas = Proyectar(f, Gastos.Where(g => g.FechaId == f.Id).ToList(),
+                                  plan, hayGente: res.Count > 0);
+            FilasPorSalida[f.Id] = filas;
             Rend[f.Id] = TravCalc.Calcular(
                 t, f, res,
                 Pagos.Where(p => ids.Contains(p.ReservaId)),
-                Gastos.Where(g => g.FechaId == f.Id),
+                filas,
                 Extras.Where(e => e.FechaId == f.Id),
-                Costos.Where(c => c.TravesiaId == f.TravesiaId));
+                plan);
         }
 
         Totales = TravCalc.Sumar(
@@ -189,12 +198,66 @@ public abstract class TravBase : PageModel
     //
     // Nunca se tocan las filas que ya tienen plata, tilde, nota o comprobante,
     // ni las que se agregaron a mano en esta salida.
-    protected (int precios, int nuevas, int sacadas) SeguirLaPlantilla(int fechaId)
+    //
+    // OJO CON COMO SE HACE ESTO. Antes la salida se "sincronizaba" escribiendo en
+    // la base cada vez que alguien ABRIA la pantalla del operativo. Eso traia dos
+    // problemas feos:
+    //   - una salida que nadie habia mirado no tenia ni una fila, asi que el
+    //     Resumen y Compromisos la contaban en CERO y la mostraban como "pagado";
+    //   - y mirarla la materializaba, o sea que el "falta pagar" de la empresa
+    //     cambiaba solo por entrar a ver. Un GET nunca puede escribir.
+    // Ahora no se escribe nada: las filas se ARMAN EN MEMORIA desde la plantilla
+    // y la plata se congela en el unico momento en que corresponde, que es cuando
+    // entra la primera reserva (ver CongelarOperativo).
+    public static List<TravGasto> Proyectar(TravFecha f, List<TravGasto> guardados,
+                                            List<TravCosto> plantilla, bool hayGente)
     {
-        var f = Db.TravFechas.FirstOrDefault(x => x.Id == fechaId);
-        if (f == null || !f.EstaAbierta) return (0, 0, 0);
-        if (Db.TravReservas.Any(r => r.FechaId == fechaId)) return (0, 0, 0);
-        return TraerPrecios(fechaId, borrarLasQueNoEstan: true);
+        if (plantilla.Count == 0) return guardados;
+
+        // Manda la plantilla mientras la salida este abierta y sin nadie anotado.
+        // Tambien cuando todavia no hay ni una fila guardada: ahi no hay nada
+        // congelado que respetar, y mostrar cero seria mentir.
+        var sigueLaPlantilla = guardados.Count == 0 || (f.EstaAbierta && !hayGente);
+        if (!sigueLaPlantilla) return guardados;
+
+        var filas = new List<TravGasto>();
+        var usadas = new HashSet<int>();
+        foreach (var c in plantilla.OrderBy(c => c.Orden).ThenBy(c => c.Id))
+        {
+            var vieja = guardados.FirstOrDefault(g => g.CostoId == c.Id && !usadas.Contains(g.Id))
+                     ?? guardados.FirstOrDefault(g => g.CostoId == 0 && g.Nombre == c.Nombre
+                                                   && !usadas.Contains(g.Id));
+            if (vieja != null) usadas.Add(vieja.Id);
+
+            // Una fila ya trabajada es lo que de verdad se pago: queda como esta.
+            if (vieja != null && TienePlata(vieja)) { filas.Add(vieja); continue; }
+
+            var fila = TravCalc.DesdePlantilla(c, f.Id);
+            if (vieja != null)
+            {
+                // Se conserva lo que es de ESTA salida y no de la plantilla.
+                fila.Id              = vieja.Id;
+                fila.Paga            = vieja.Paga;
+                fila.FueraDelReparto = vieja.FueraDelReparto;
+                fila.QuienToco       = vieja.QuienToco;
+                fila.TocadoEl        = vieja.TocadoEl;
+            }
+            filas.Add(fila);
+        }
+
+        // Lo que ya tenia plata y no esta mas en la plantilla no se pierde nunca.
+        filas.AddRange(guardados.Where(g => !usadas.Contains(g.Id) && TienePlata(g)));
+        return filas;
+    }
+
+    // CONGELAR EL OPERATIVO: la foto de los costos del dia que entro la primera
+    // reserva. Desde ese momento lo que se le cobro al pasajero no se mueve mas.
+    // Se llama al anotar gente, que es cuando pasa de verdad.
+    protected void CongelarOperativo(int fechaId)
+    {
+        if (Db.TravFechas.All(x => x.Id != fechaId)) return;
+        AsegurarOperativo(fechaId);
+        TraerPrecios(fechaId, borrarLasQueNoEstan: true);
     }
 
     // TRAER LOS PRECIOS DE LOS COSTOS a una salida ya abierta. Pisa el precio,

@@ -40,11 +40,28 @@
 else
 {
     <div class="trav-aviso">
-        <b>Teórico</b> es lo que sale según la plantilla con @c.Pax personas y @c.Guias guías,
-        sin nada liberado. <b>Real</b> es lo que quedó cargado en esta salida.
+        <b>Teórico</b> es lo que <i>debería</i> salir: la plantilla con @c.Pax personas y los
+        <b>@c.GuiasRegla guía(s) que manda la regla</b> de uno cada
+        @Wamani.Reservas.Services.TravCalc.PaxPorGuia, sin nada liberado.
+        <b>Real</b> es lo que quedó cargado en esta salida, con @c.Guias guía(s).
         Una diferencia <b>a favor</b> casi siempre es un guía liberado o un proveedor que
         todavía falta cargar — no es plata que sobró.
     </div>
+    @* EL AVISO QUE ANTES NO EXISTIA. Como el teorico se calculaba con los mismos
+       guias de la salida, esta pantalla daba siempre $0 y una salida cargada con
+       un guia de mas pasaba inadvertida. *@
+    @if (c.GuiasFueraDeRegla)
+    {
+        <div class="trav-aviso" style="background:var(--warn-soft);border-color:var(--warn)">
+            <b>Ojo con los guías:</b> esta salida tiene <b>@c.Guias</b> cargado(s) y con
+            @c.Pax pasajero(s) la regla daría <b>@c.GuiasRegla</b>.
+            Esa sola diferencia son
+            <b>@TravBase.Money(Model.Cuenta.Teorico - Model.Cuenta.TeoricoRegla)</b>
+            (sus comidas, sus noches, su pasaje y su sueldo). Puede estar bien —
+            se decide salida por salida— pero tiene que ser una decisión, no un arrastre:
+            se cambia en el <a asp-page="/Travesias/Operativo" asp-route-fid="@Model.Fid">Operativo</a>.
+        </div>
+    }
 
     <div class="trav-cards">
         <div class="trav-card">
@@ -53,10 +70,15 @@ else
         <div class="trav-card">
             <div class="lab">Real cargado</div><div class="val sm">@TravBase.Money(Model.TotalReal)</div>
         </div>
-        <div class="trav-card @(Model.TotalReal > Model.TotalTeorico ? "net" : "ok")">
+        @{
+            var dif = Model.TotalReal - Model.TotalTeorico;
+            var difTxt = dif == 0 ? "sin diferencia"
+                       : dif > 0 ? "se gastó de más" : "se gastó de menos";
+        }
+        <div class="trav-card @(dif > 0 ? "net" : "ok")">
             <div class="lab">Diferencia</div>
-            <div class="val sm">@TravBase.Money(Model.TotalReal - Model.TotalTeorico)</div>
-            <div class="sub">@(Model.TotalReal > Model.TotalTeorico ? "se gastó de más" : "se gastó de menos")</div>
+            <div class="val sm">@TravBase.Money(dif)</div>
+            <div class="sub">@difTxt</div>
         </div>
         <div class="trav-card">
             <div class="lab">Ya pagado</div>
@@ -96,6 +118,7 @@ else
                         <td class="num">@TravBase.Money0(l.Pagado)</td>
                         <td>
                             @if (l.Liberados > 0) { <span class="trav-pill pill-ok">@(l.Liberados == 1 ? "liberaron 1 guía" : "liberaron " + l.Liberados + " guías")</span> }
+                            else if (l.PorGuia && l.Diferencia != 0 && c.GuiasFueraDeRegla) { <span class="trav-pill pill-al">@c.Guias guía(s) cargado(s), la regla da @c.GuiasRegla</span> }
                             else if (l.SoloEnPlantilla) { <span class="trav-pill pill-al">falta cargarlo en la salida</span> }
                             else if (l.SoloEnSalida) { <span class="trav-pill pill-in">no está en la plantilla</span> }
                             else if (l.Diferencia != 0) { <span class="trav-pill pill-mu">cambió el precio</span> }

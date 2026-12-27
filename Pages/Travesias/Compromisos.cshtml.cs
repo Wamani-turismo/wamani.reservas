@@ -25,6 +25,12 @@ public class CompromisosModel : TravBase
     public decimal ACobrar { get; set; }
     public decimal APagar { get; set; }
 
+    // LO QUE TODAVIA NO SE DEBE. Una salida sin una sola persona anotada no es un
+    // compromiso: si no se vende no se hace, y no hay que pagarle nada a nadie.
+    // Su previsto se muestra aparte, como referencia, y NO entra en la proyeccion.
+    public decimal PrevistoSinVender { get; set; }
+    public int SalidasSinVender { get; set; }
+
     // La rendición entre los dos NO mueve el total: es plata que cambia de mano
     // adentro de la misma caja. Por eso no entra en "va a entrar" ni "va a salir".
     public decimal EnCaja => Totales.CajaTotal;
@@ -49,12 +55,22 @@ public class CompromisosModel : TravBase
             }
             if (r.SinPagar > 0)
             {
-                APagar += r.SinPagar;
-                Lista.Add(new Pendiente
+                // Sin nadie anotado todavia no se le debe un peso a nadie: va al
+                // aparte, no a la proyeccion.
+                if (r.Pax <= 0)
                 {
-                    Fecha = f.Fecha, Concepto = "Proveedores y gastos sin pagar · " + t,
-                    Entra = false, Monto = r.SinPagar, Estado = f.Estado
-                });
+                    PrevistoSinVender += r.SinPagar;
+                    SalidasSinVender++;
+                }
+                else
+                {
+                    APagar += r.SinPagar;
+                    Lista.Add(new Pendiente
+                    {
+                        Fecha = f.Fecha, Concepto = "Proveedores y gastos sin pagar · " + t,
+                        Entra = false, Monto = r.SinPagar, Estado = f.Estado
+                    });
+                }
             }
             if (f.Estado == TravFecha.Cerrada && Math.Abs(f.RendAjuste) > 1m)
             {

@@ -288,6 +288,11 @@ else
                     <tr class="@cls trav-fila" data-total="@TravBase.Num(total)">
                         <td>
                             <input type="hidden" name="gid" value="@g.Id">
+                            @* De que fila de los costos salio. Mientras la salida no
+                               tiene gente, el operativo se dibuja desde la plantilla
+                               y el gid viene en cero: al guardar, la fila se encuentra
+                               por este numero. Una por fila, como todas las listas. *@
+                            <input type="hidden" name="cid" value="@g.CostoId">
                             <input type="hidden" name="nota" value="@g.Nota">
                             <b>@g.Nombre</b>
                             @if (!string.IsNullOrEmpty(g.Nota)) { <div class="trav-hint">@g.Nota</div> }

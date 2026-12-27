@@ -109,6 +109,14 @@ namespace Wamani.Reservas.Services
 
             public decimal Vendido { get; set; }       // lo que se vendio (cobrado o no)
             public decimal Teorico { get; set; }       // costo segun la plantilla
+
+            // CUANTOS GUIAS MANDARIA LA REGLA (uno cada 6) con esta gente, y lo que
+            // costaria la plantilla con ESOS guias. No es lo mismo que Teorico: ese
+            // usa los guias que tiene cargados la salida. La diferencia entre los
+            // dos es justamente el error que hay que poder ver en Teorica vs real.
+            public int GuiasRegla { get; set; } = 1;
+            public decimal TeoricoRegla { get; set; }
+            public bool GuiasFueraDeRegla => Guias != GuiasRegla;
             public decimal Cargado { get; set; }       // costo segun el operativo
             public decimal SinPagar { get; set; }      // del operativo
             public decimal FaltaCobrar { get; set; }
@@ -204,10 +212,15 @@ namespace Wamani.Reservas.Services
             // El costo teorico: la plantilla, con esta cantidad de gente y SIN NADA
             // LIBERADO. Es contra lo que se compara el real, y la diferencia tiene
             // nombre: los guias que liberaron.
-            r.Teorico = plantilla.Sum(c =>
+            var laPlantilla = plantilla.ToList();
+            decimal PlantillaCon(int guias) => laPlantilla.Sum(c =>
                 Total(new TravCosto { Base = c.Base, Precio = c.Precio,
                                       Cuantos = c.Cuantos, Dias = c.Dias, Liberados = 0 },
-                      r.Pax, r.Guias));
+                      r.Pax, guias));
+
+            r.Teorico      = PlantillaCon(r.Guias);
+            r.GuiasRegla   = GuiasSugeridos(r.Pax);
+            r.TeoricoRegla = PlantillaCon(r.GuiasRegla);
 
             return r;
         }

@@ -38,22 +38,17 @@ public class OperativoModel : TravBase
                     ?? Db.TravFechas.OrderByDescending(f => f.Fecha).FirstOrDefault();
             Fid = prox?.Id ?? 0;
         }
-        if (Fid > 0)
-        {
-            AsegurarOperativo(Fid);
-            // Mientras no haya nadie anotado, el operativo sigue a los costos
-            // solo: lo que se carga es lo que se ve. Ver TravBase.
-            SeguirLaPlantilla(Fid);
-        }
-
+        // ABRIR ESTA PANTALLA NO ESCRIBE NADA. Mientras no haya nadie anotado las
+        // filas salen de la plantilla, armadas en memoria (ver TravBase.Proyectar).
+        // La plata se congela al anotar la primera reserva, no al mirar.
         CargarTodo();
         Salida = Fechas.FirstOrDefault(f => f.Id == Fid);
         if (Salida == null) return;
         Travesia = Trav(Salida.TravesiaId);
         // Se lee por dia, igual que los costos de la travesia.
-        Filas = Gastos.Where(g => g.FechaId == Fid)
-                      .OrderBy(g => GrupoDia.Rango(g.Grupo))
-                      .ThenBy(g => g.Orden).ThenBy(g => g.Id).ToList();
+        Filas = FilasPorSalida.TryGetValue(Fid, out var filas) ? filas : new List<TravGasto>();
+        Filas = Filas.OrderBy(g => GrupoDia.Rango(g.Grupo))
+                     .ThenBy(g => g.Orden).ThenBy(g => g.Id).ToList();
         Anotados = Reservas.Where(r => r.FechaId == Fid).OrderBy(r => r.Id).ToList();
         var ids = Anotados.Select(r => r.Id).ToList();
         PaxCompletos = Db.TravPasajeros.Where(p => ids.Contains(p.ReservaId)).ToList()
@@ -98,7 +93,7 @@ public class OperativoModel : TravBase
     // valor a cada lista. Los tildes van por un campo oculto que siempre manda
     // valor (un checkbox sin marcar no manda nada y correría todo un lugar).
     public async Task<IActionResult> OnPostGuardar(int fid, int guias, string? guiasManual,
-        List<int> gid, List<decimal> precio,
+        List<int> gid, List<int> cid, List<decimal> precio,
         List<int> cuantos, List<int> dias, List<int> liberados,
         List<string> paga, List<string> fuera, List<decimal> sena, List<decimal> saldo,
         List<string> fsena, List<string> fsaldo, List<string> pagado, List<string> nota)
@@ -106,7 +101,7 @@ public class OperativoModel : TravBase
         if (!PuedeEditar) return RedirectToPage(new { fid });
 
         var n = gid.Count;
-        if (precio.Count != n || cuantos.Count != n || dias.Count != n ||
+        if (cid.Count != n || precio.Count != n || cuantos.Count != n || dias.Count != n ||
             liberados.Count != n || paga.Count != n || fuera.Count != n ||
             sena.Count != n || saldo.Count != n || pagado.Count != n)
         {
@@ -123,11 +118,23 @@ public class OperativoModel : TravBase
             if (laFecha.GuiasManual) laFecha.Guias = Math.Max(0, guias);
         }
 
+        // Las filas pueden no existir todavia: mientras la salida no tiene gente,
+        // el operativo se dibuja desde la plantilla y no hay nada guardado. Recien
+        // ahora, que se esta guardando de verdad, se escriben.
+        AsegurarOperativo(fid);
+
         var enBase = Db.TravGastos.Where(g => g.FechaId == fid).ToList();
+        var tomadas = new HashSet<int>();
         for (var i = 0; i < n; i++)
         {
-            var g = enBase.FirstOrDefault(x => x.Id == gid[i]);
+            // Por id cuando la fila ya existia; si vino en cero (fila dibujada
+            // desde la plantilla) se la busca por el costo del que salio.
+            var g = gid[i] > 0
+                ? enBase.FirstOrDefault(x => x.Id == gid[i])
+                : enBase.FirstOrDefault(x => cid[i] > 0 && x.CostoId == cid[i]
+                                          && !tomadas.Contains(x.Id));
             if (g == null) continue;
+            tomadas.Add(g.Id);
             g.Precio          = precio[i];
             g.Cuantos         = Math.Max(0, cuantos[i]);
             g.Dias            = Math.Max(1, dias[i]);
@@ -169,6 +176,7 @@ public class OperativoModel : TravBase
     public IActionResult OnPostTraerPrecios(int fid)
     {
         if (!PuedeEditar) return RedirectToPage(new { fid });
+        AsegurarOperativo(fid);
         var (precios, nuevas, sacadas) = TraerPrecios(fid, borrarLasQueNoEstan: true);
         var partes = new List<string>();
         if (precios > 0) partes.Add($"{precios} precio(s) corregido(s)");
@@ -186,6 +194,13 @@ public class OperativoModel : TravBase
     public IActionResult OnPostBorrarGasto(int fid, int id)
     {
         if (!PuedeEditar) return RedirectToPage(new { fid });
+        if (id <= 0)
+        {
+            // Fila dibujada desde la plantilla: en esta salida todavia no existe.
+            Aviso = "Esta salida todavía no tiene nadie anotado, así que sigue los "
+                  + "costos de la travesía: la fila se saca desde Costos.";
+            return RedirectToPage(new { fid });
+        }
         var g = Db.TravGastos.FirstOrDefault(x => x.Id == id && x.FechaId == fid);
         if (g != null)
         {
@@ -206,6 +221,8 @@ public class OperativoModel : TravBase
     public IActionResult OnPostCerrar(int fid)
     {
         if (!PuedeEditar) return RedirectToPage(new { fid });
+        // Al cerrar queda la foto: si las filas nunca se guardaron, se guardan ahora.
+        AsegurarOperativo(fid);
         CargarTodo();
         var f = Db.TravFechas.FirstOrDefault(x => x.Id == fid);
         if (f == null) return RedirectToPage(new { fid });

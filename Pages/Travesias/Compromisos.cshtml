@@ -21,6 +21,8 @@
     cobrar, los proveedores que faltan pagar y las rendiciones ya cerradas y sin cobrar.
     Nada de esto toca la caja hasta que pasa de verdad. La rendición entre ustedes figura
     abajo, pero <b>no mueve el total</b>: es plata que cambia de mano adentro de la misma caja.
+    Una salida <b>sin nadie anotado no es un compromiso</b> — si no se vende no se hace y no
+    hay nada que pagar: su previsto figura aparte y no entra en la proyección.
 </div>
 
 <div class="trav-cards">
@@ -40,6 +42,16 @@
         <div class="sub">si entra y sale todo lo de abajo</div>
     </div>
 </div>
+
+@if (Model.SalidasSinVender > 0)
+{
+    <div class="trav-aviso">
+        Además hay <b>@Model.SalidasSinVender salida(s) todavía sin vender</b>, que según los
+        costos de la travesía costarían <b>@TravBase.Money(Model.PrevistoSinVender)</b>.
+        <b>Eso no se debe</b>: es lo que va a costar operarlas si se llenan, no plata
+        comprometida. Por eso no está sumado arriba.
+    </div>
+}
 
 <div class="card">
     <h2>Lo que falta que pase</h2>

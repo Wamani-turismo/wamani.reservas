@@ -99,9 +99,17 @@ public class ReservasModel : TravBase
             Nota = Limpio(nota),
             Creada = DateTime.Today
         };
+        // Si es la PRIMERA reserva de esta salida, el operativo se congela acá:
+        // de ahora en más lo que se le cobró al pasajero no se mueve más, aunque
+        // después cambien los costos de la travesía. Antes esto pasaba al abrir la
+        // pantalla del operativo, que era un GET que escribía. Ver TravBase.
+        var esLaPrimera = !Db.TravReservas.Any(x => x.FechaId == fechaId);
+
         Firmar(r);
         Db.TravReservas.Add(r);
         Db.SaveChanges();
+
+        if (esLaPrimera) CongelarOperativo(fechaId);
 
         // Los pasajeros llegan emparejados por posicion: una fila por persona.
         // Si alguna vino vacia igual se crea, para que la ficha tenga el lugar

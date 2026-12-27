@@ -427,8 +427,18 @@ public abstract class TravBase : PageModel
 
     public static string Money0(decimal m) => m == 0 ? "\u2014" : Money(m);
 
-    // Canuto entra con un usuario propio y VE TODO, pero no edita nada.
-    // Se reconoce por el nombre de usuario; cualquier otro es socio de Wamani.
+    // Canuto entra con un usuario propio: ve SOLO las travesias (el candado esta
+    // en Program.cs) y adentro TRABAJA COMO UNO MAS. Carga sus gastos, carga sus
+    // pagos, corrige precios y ve lo que cargamos nosotros.
+    //
+    // Hasta el 27/12/2026 no editaba nada, y estaba mal: la mitad de esta plata
+    // es de ellos y la mitad de los gastos los hacen ellos. Lo que cuida que no
+    // se mezcle no es prohibirles tocar, es que CADA FILA QUEDA FIRMADA con quien
+    // la cargo (QuienToco / TocadoEl, ver Firmar mas arriba y la pantalla Quien
+    // cargo que). Trabajamos de a dos empresas: el numero mal cargado tiene que
+    // tener nombre, no estar prohibido.
+    //
+    // Se reconoce por el permiso del usuario; cualquier otro es socio de Wamani.
     private bool? _canuto;
     public bool EsCanuto
     {
@@ -441,5 +451,6 @@ public abstract class TravBase : PageModel
             return _canuto.Value;
         }
     }
-    public bool PuedeEditar => !EsCanuto;
+    // Adentro de las travesias editan los dos lados por igual.
+    public bool PuedeEditar => true;
 }

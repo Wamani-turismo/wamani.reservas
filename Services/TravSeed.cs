@@ -19,6 +19,7 @@ namespace Wamani.Reservas.Services
             PasarAGrupoPorDia(db);
             LimpiarAvisos(db);
             PonerLugares(db);
+            GuiasALaRegla(db);
             if (db.TravTravesias.Any()) return;
 
             // ---------------- IRUYA - NAZARENO ----------------
@@ -188,6 +189,23 @@ namespace Wamani.Reservas.Services
             foreach (var g in gastos) g.Grupo = GrupoDia.Modernizar(g.Grupo, g.Nombre, g.Base);
 
             if (costos.Count > 0 || gastos.Count > 0) db.SaveChanges();
+        }
+
+        // LOS GUIAS DE UNA SALIDA SIN GENTE LOS PONE LA REGLA.
+        //
+        // Seis de las nueve salidas de 2027 quedaron con el tilde de "a mano" y 2
+        // guias cargados, con CERO pasajeros: eso inflaba el costo en $781.500 por
+        // salida y hacia que dos fechas de la misma travesia costaran distinto.
+        // Mientras no haya una sola persona anotada no hay nada que decidir a mano,
+        // asi que vuelven a la regla (uno cada 6, minimo 1). En cuanto la salida
+        // tiene gente, lo que se puso a mano se respeta y esto no la toca.
+        private static void GuiasALaRegla(AppDbContext db)
+        {
+            var conGente = db.TravReservas.Select(r => r.FechaId).Distinct().ToList();
+            var sueltas = db.TravFechas.Where(f => f.GuiasManual && !conGente.Contains(f.Id)).ToList();
+            if (sueltas.Count == 0) return;
+            foreach (var f in sueltas) { f.GuiasManual = false; f.Guias = 1; }
+            db.SaveChanges();
         }
 
         private static void Modernizar(AppDbContext db)

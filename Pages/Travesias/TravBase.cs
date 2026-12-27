@@ -241,6 +241,7 @@ public abstract class TravBase : PageModel
                 fila.FueraDelReparto = vieja.FueraDelReparto;
                 fila.QuienToco       = vieja.QuienToco;
                 fila.TocadoEl        = vieja.TocadoEl;
+                if (!string.IsNullOrWhiteSpace(vieja.Nota)) fila.Nota = vieja.Nota;
             }
             filas.Add(fila);
         }
@@ -248,6 +249,36 @@ public abstract class TravBase : PageModel
         // Lo que ya tenia plata y no esta mas en la plantilla no se pierde nunca.
         filas.AddRange(guardados.Where(g => !usadas.Contains(g.Id) && TienePlata(g)));
         return filas;
+    }
+
+    // VOLCAR EL MOLDE A TODAS LAS SALIDAS DE LA TRAVESIA.
+    //
+    // Asi es como trabajan las travesias, y es distinto de las excursiones: la
+    // fecha esta puesta de antemano y el costo es UNO SOLO para todas las salidas.
+    // Entonces, lo que se guarda en "Costos de la travesia" se vuelca tal cual a
+    // las nueve salidas, tengan gente o no. La diferencia entre teorico y real
+    // nace cuando se corrige algo en el operativo de UNA salida, no por el dia que
+    // se abrio la pantalla.
+    //
+    // Lo unico que no se pisa nunca es una fila que ya tiene plata encima (seña,
+    // saldo, el tilde de pagado o un comprobante): eso ya se pago. Las salidas
+    // cerradas tampoco se tocan: su rendicion ya esta acordada con Canuto.
+    protected (int salidas, int precios, int nuevas, int sacadas) VolcarATodas(int travesiaId)
+    {
+        var fechas = Db.TravFechas.Where(f => f.TravesiaId == travesiaId && f.Estado == TravFecha.Abierta)
+                                  .OrderBy(f => f.Fecha).ToList();
+        int salidas = 0, precios = 0, nuevas = 0, sacadas = 0;
+        foreach (var f in fechas)
+        {
+            // Las que no tienen ni una fila guardada siguen el molde solas
+            // (TravBase.Proyectar): no hace falta escribirles nada.
+            if (!Db.TravGastos.Any(g => g.FechaId == f.Id)) continue;
+
+            var (p, n, x) = TraerPrecios(f.Id, borrarLasQueNoEstan: true);
+            precios += p; nuevas += n; sacadas += x;
+            if (p > 0 || n > 0 || x > 0) salidas++;
+        }
+        return (salidas, precios, nuevas, sacadas);
     }
 
     // CONGELAR EL OPERATIVO: la foto de los costos del dia que entro la primera
@@ -289,20 +320,20 @@ public abstract class TravBase : PageModel
             }
             usadas.Add(fila.Id);
 
-            fila.CostoId = c.Id;
-            fila.Nombre  = c.Nombre;
-            fila.Grupo   = c.Grupo;
-            fila.Base    = c.Base;
-            fila.Orden   = c.Orden;
-
-            if (TienePlata(fila)) continue;   // esta fila ya se trabajo: no se toca
+            if (TienePlata(fila))
+            {
+                // Ya se pago: el nombre se acomoda, la plata no se toca.
+                fila.CostoId = c.Id;
+                fila.Nombre  = c.Nombre;
+                fila.Grupo   = c.Grupo;
+                fila.Base    = c.Base;
+                fila.Orden   = c.Orden;
+                continue;
+            }
 
             if (fila.Precio != c.Precio || fila.Cuantos != c.Cuantos || fila.Dias != c.Dias)
                 precios++;
-            fila.Precio    = c.Precio;
-            fila.Cuantos   = c.Cuantos;
-            fila.Dias      = c.Dias;
-            fila.Liberados = c.Base == BaseCosto.Guia ? c.Liberados : 0;
+            ConLaPlantilla(fila, c);
         }
 
         // Las que se borraron de los costos y en esta salida no se usaron nunca.
@@ -321,12 +352,34 @@ public abstract class TravBase : PageModel
         return (precios, nuevas, sacadas);
     }
 
-    // Una fila "ya trabajada": tiene plata, tilde, nota o comprobante encima.
-    // Esas no las pisa nunca nadie automaticamente.
+    // Una fila "ya trabajada": tiene PLATA encima (seña, saldo, el tilde de pagado
+    // o un comprobante subido). Esas no las pisa nunca nadie automaticamente.
+    //
+    // OJO: la NOTA ya no cuenta como plata. Contaba, y era un problema serio: casi
+    // todas las filas de Iruya traen la nota del molde ("incluye cena y desayuno"),
+    // asi que el molde NO se volcaba a ninguna de ellas y el operativo se quedaba
+    // con precios viejos para siempre. Una nota no es plata pagada.
+    // La nota escrita a mano igual se respeta: ver ConLaPlantilla.
     protected static bool TienePlata(TravGasto g)
         => g.Pagado || g.Sena != 0 || g.Saldo != 0
-        || !string.IsNullOrWhiteSpace(g.Nota)
         || !string.IsNullOrWhiteSpace(g.Comprobante);
+
+    // Deja la fila como dice el molde. Lo unico que NO se pisa es la nota escrita
+    // a mano en esta salida: si la fila ya tiene una, se la deja; si no tiene, se
+    // copia la del molde.
+    private static void ConLaPlantilla(TravGasto fila, TravCosto c)
+    {
+        fila.CostoId   = c.Id;
+        fila.Nombre    = c.Nombre;
+        fila.Grupo     = c.Grupo;
+        fila.Base      = c.Base;
+        fila.Orden     = c.Orden;
+        fila.Precio    = c.Precio;
+        fila.Cuantos   = c.Cuantos;
+        fila.Dias      = c.Dias;
+        fila.Liberados = c.Base == BaseCosto.Guia ? c.Liberados : 0;
+        if (string.IsNullOrWhiteSpace(fila.Nota)) fila.Nota = c.Nota;
+    }
 
     // CUANTO SE DESPEGO EL OPERATIVO DE LOS COSTOS. Para el cartel de arriba
     // en las salidas que ya tienen gente y por eso no se sincronizan solas.

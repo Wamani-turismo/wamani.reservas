@@ -84,6 +84,11 @@ public class OperativoModel : TravBase
     public int CantFila(TravGasto g) => TravCalc.Cantidad(g, Cuenta.Pax, Cuenta.Guias);
     public decimal PagadoFila(TravGasto g) => TravCalc.Pagado(g, Cuenta.Pax, Cuenta.Guias);
 
+    // Cuantos pasajeros (o guias) de esta fila todavia no estan pagos. Es el dato
+    // con el que se llama al proveedor: "te faltan pagar 4".
+    public int FaltanFila(TravGasto g) => TravCalc.UnidadesQueFaltan(g, Cuenta.Pax, Cuenta.Guias);
+    public int PagadosFila(TravGasto g) => TravCalc.UnidadesPagas(g, Cuenta.Pax, Cuenta.Guias);
+
     // Lo que dice la plantilla hoy, para comparar con lo cargado
     public decimal Teorico => Cuenta.Teorico;
 

@@ -44,6 +44,9 @@
 else
 {
     var s = Model.Salida!;
+    // Para el campo escondido de los guias: comillas adentro de un atributo rompen
+    // el parseo de Razor, asi que el valor se arma antes.
+    var gm = s.GuiasManual ? "1" : "0";
 
     @* El encabezado va igual que el de "Preparar salida" de las excursiones:
        primero quiénes van, después cuánto sale. Nada de tarjetas sueltas con
@@ -205,7 +208,12 @@ else
                 <button type="button" class="btn-cant" title="Un guía más"
                         onclick="moverGuias(1)" @(ed ? "" : "disabled")>+</button>
             </span>
-                <input type="hidden" name="guiasManual" value="1">
+                @* MANDA LA REGLA, salvo que se lo pise a mano en ESTA salida. El
+                   campo escondido viaja con el estado de ahora: si se toca el − o
+                   el +, el JS lo pone en 1 y recién ahí la salida lleva su propio
+                   número. *@
+                <input type="hidden" name="guiasManual" id="inGuiasManual"
+                       value="@gm">
             @if (ed)
             {
                 @* Sumar un guia tiene que ser un boton, no un formulario: se aprieta,
@@ -215,17 +223,38 @@ else
                     var campo = document.getElementById('inGuias');
                     var n = Math.max(0, Math.min(10, (parseInt(campo.value, 10) || 0) + cuanto));
                     campo.value = n;
+                    document.getElementById('inGuiasManual').value = '1';
                     campo.form.submit();
+                }
+                function volverALaRegla() {
+                    document.getElementById('inGuiasManual').value = '0';
+                    document.getElementById('inGuias').form.submit();
                 }
                 </script>
             }
             <div class="trav-hint" style="margin-top:6px">
-                <span>
-                    Lo ponés vos: el sistema no lo cambia solo.
-                    Como referencia, con @c.Pax pasajero(s) la regla de
-                    <b>un guía cada @Wamani.Reservas.Services.TravCalc.PaxPorGuia</b>
-                    daría <b>@Wamani.Reservas.Services.TravCalc.GuiasSugeridos(c.Pax)</b>.
-                </span>
+                @if (s.GuiasManual)
+                {
+                    <span>
+                        <b>Puesto a mano en esta salida.</b> Con @c.Pax pasajero(s) la regla de
+                        <b>un guía cada @Wamani.Reservas.Services.TravCalc.PaxPorGuia</b>
+                        daría <b>@Wamani.Reservas.Services.TravCalc.GuiasSugeridos(c.Pax)</b>.
+                        @if (ed)
+                        {
+                            <button type="button" class="link-mini" onclick="volverALaRegla()">↩ volver a la regla</button>
+                        }
+                    </span>
+                }
+                else
+                {
+                    <span>
+                        Lo pone <b>la regla</b>: un guía cada
+                        @Wamani.Reservas.Services.TravCalc.PaxPorGuia pasajeros.
+                        Con @c.Pax pasajero(s) van <b>@c.Guias</b>, y sube solo cuando se
+                        anota más gente — con 6 va uno, recién con 7 entra el segundo.
+                        Tocando − o + queda a mano sólo en esta salida.
+                    </span>
+                }
             </div>
             <div class="trav-hint" style="margin-top:4px">
                 Con <b>+</b> sumás un guía y se guarda solo: todas las filas
@@ -332,6 +361,18 @@ else
                                 <input type="hidden" name="cuantos" value="@g.Cuantos">
                                 <b>@Model.CantFila(g)</b>
                                 <div class="trav-hint">@(g.Base == BaseCosto.Guia ? "guías" : "pasajeros")</div>
+                                @* CUANTOS FALTAN PAGAR DE ESTA FILA. Es lo que se
+                                   necesita para llamar al refugio: se pagaron 3 y se
+                                   anotaron 4 mas, entonces faltan 4. La cuenta sale
+                                   de la plata cargada dividida lo que sale UNO. *@
+                                @if (Model.FaltanFila(g) > 0)
+                                {
+                                    <div class="trav-hint al">faltan pagar @Model.FaltanFila(g)</div>
+                                }
+                                else if (Model.CantFila(g) > 0 && Model.TotalFila(g) > 0)
+                                {
+                                    <div class="trav-hint ok">✔ pagados</div>
+                                }
                             }
                         </td>
                         <td class="num">

@@ -66,6 +66,31 @@ namespace Wamani.Reservas.Services
         public static decimal Pendiente(TravGasto g, int pax, int guias)
             => Math.Max(0m, Total(g, pax, guias) - Pagado(g, pax, guias));
 
+        // ---------- CUANTOS FALTAN PAGAR ----------
+        //
+        // Lo que se necesita todos los dias en el operativo: se reservaron los
+        // hospedajes de 3 personas, despues se anotan 4 mas, y hay que saber que a
+        // ESE refugio le faltan pagar 4 pasajeros, no cuanta plata falta.
+        //
+        // La cuenta es simple: la plata cargada dividida lo que sale UNA unidad
+        // (precio x dias). Lo que no llega a cubrir una unidad entera no cuenta.
+        public static int UnidadesPagas(TravGasto g, int pax, int guias)
+        {
+            var cuantas = Cantidad(g, pax, guias);
+            if (cuantas <= 0) return 0;
+            if (g.Pagado && g.Sena + g.Saldo <= 0) return cuantas;   // el tilde paga todo
+
+            var unitario = g.Precio * Math.Max(1, g.Dias);
+            if (unitario <= 0) return cuantas;                        // gratis: nada que pagar
+
+            var plata = Pagado(g, pax, guias);
+            if (plata <= 0) return 0;
+            return Math.Min(cuantas, (int)Math.Floor(plata / unitario));
+        }
+
+        public static int UnidadesQueFaltan(TravGasto g, int pax, int guias)
+            => Math.Max(0, Cantidad(g, pax, guias) - UnidadesPagas(g, pax, guias));
+
         // Copia una fila de la plantilla al operativo de una salida.
         public static TravGasto DesdePlantilla(TravCosto c, int fechaId) => new TravGasto
         {
@@ -156,9 +181,13 @@ namespace Wamani.Reservas.Services
 
             r.Pax = lasReservas.Sum(x => x.Pax);
 
-            // CUANTOS GUIAS VAN LO DECIDE LAUTARO, no el sistema. La regla de uno
-            // cada 6 queda solo como consejo en pantalla (GuiasSugeridos).
-            r.Guias = Math.Max(0, fecha.Guias);
+            // CUANTOS GUIAS VAN LO DICE LA REGLA: uno cada 6 pasajeros, minimo 1.
+            // Con 6 personas va UNO; recien con 7 entra el segundo. La salida ya no
+            // arrastra un numero propio: antes seis de las nueve salidas estaban
+            // cargadas con 2 guias y cero pasajeros, y eso inflaba el costo.
+            // Si en una salida puntual hace falta otra cosa se tilda a mano
+            // (GuiasManual) y manda ese numero hasta que se vuelva a la regla.
+            r.Guias = fecha.GuiasManual ? Math.Max(0, fecha.Guias) : GuiasSugeridos(r.Pax);
 
             // Lo vendido y lo cobrado
             foreach (var res in lasReservas)

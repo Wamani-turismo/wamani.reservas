@@ -14,8 +14,10 @@
     <div>
         <h1>🏔 Costos de la travesía</h1>
         <p class="subtitle" style="margin:0">
-            Esto es el molde. Cambiar un precio acá <b>no toca</b> las salidas que ya
-            tienen el operativo abierto: ésas quedaron congeladas.
+            Esto es <b>el costo de la travesía, el mismo para todas las fechas</b>.
+            Lo que guardes acá <b>se vuelca a las salidas</b>, tengan gente o no.
+            Si una salida sale distinta, se corrige en <b>su</b> operativo, y esa
+            diferencia aparece en <b>Teórica vs real</b>.
             Cuánto sale y cuánto deja con tanta gente se mira en <b>Rentabilidad</b>.
         </p>
     </div>
@@ -218,7 +220,7 @@ else
                                 <button class="btn-mini btn-mini-danger" type="submit" title="Borrar esta fila"
                                         formaction="?handler=BorrarFila&amp;tid=@Model.Id&amp;fila=@c.Id"
                                         formnovalidate
-                                        onclick="return confirm('¿Borrar «@c.Nombre» del molde de la travesía? Las salidas que ya tienen el operativo abierto no se tocan.')">🗑</button>
+                                        onclick="return confirm('¿Borrar «@c.Nombre» de los costos de la travesía? Se saca también de todas las salidas abiertas, salvo donde ya tenga plata paga.')">🗑</button>
                             </div>
                         }
                     </td>
@@ -265,23 +267,23 @@ else
 @if (Model.PuedeEditar && Model.SalidasAbiertas > 0)
 {
     <div class="card">
-        <h2>Pasar estos costos a las salidas ya abiertas</h2>
+        <h2>Las @Model.SalidasAbiertas salidas abiertas ya siguen estos costos</h2>
         <p class="trav-hint" style="margin:0 0 12px">
-            Esta travesía tiene <b>@Model.SalidasAbiertas salida(s) abierta(s)</b>, y cada una
-            se quedó con los costos que había el día que se abrió su operativo.
-            Esto les <b>pasa el precio de acá</b>, les agrega los costos nuevos, les corrige
-            el nombre a los que se renombraron y les saca los que borraste.
-            <b>No toca ninguna fila que ya tenga plata, tilde, nota o comprobante</b>:
-            eso es lo que de verdad se pagó y queda como está.
+            Al tocar <b>Guardar los costos</b> esto se vuelca solo a <b>todas</b> las salidas
+            abiertas de la travesía: el precio, las filas nuevas, los nombres que cambiaste
+            y las que borraste. No hay que apretar nada más.
+            <b>Lo único que no se pisa nunca es una fila que ya tiene plata paga</b>
+            (seña, saldo, el tilde de pagado o un comprobante): eso ya salió de la caja.
+            Las salidas <b>cerradas</b> tampoco se tocan.
         </p>
         <p class="trav-hint" style="margin:0 0 12px">
-            Las salidas que <b>todavía no tienen a nadie anotado</b> no hace falta pasarlas:
-            esas van siguiendo estos costos solas.
+            El botón de abajo hace lo mismo a mano, por si querés volcarlos sin haber
+            cambiado nada.
         </p>
         <form method="post" asp-page-handler="Pasar"
-              onsubmit="return confirm('¿Pasar estos costos, con el precio, a las @Model.SalidasAbiertas salida(s) abierta(s)? Las filas que ya tienen plata, tilde o nota no se tocan.')">
+              onsubmit="return confirm('¿Volcar estos costos, con el precio, a las @Model.SalidasAbiertas salida(s) abierta(s)? Las filas que ya tienen plata paga no se tocan.')">
             <input type="hidden" name="id" value="@Model.Actual.Id">
-            <button class="btn btn-ghost" type="submit">📋 Pasarlos a las @Model.SalidasAbiertas salidas abiertas</button>
+            <button class="btn btn-ghost" type="submit">📋 Volcarlos ahora a las @Model.SalidasAbiertas salidas</button>
         </form>
     </div>
 }

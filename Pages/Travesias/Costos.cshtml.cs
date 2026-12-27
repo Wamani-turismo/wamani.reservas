@@ -100,8 +100,16 @@ public class CostosModel : TravBase
             if (esNueva) Db.TravCostos.Add(c);
         }
         Db.SaveChanges();
-        Aviso = "Costos guardados. Las salidas sin nadie anotado se acomodan solas; "
-              + "a las que ya tienen gente hay que pasárselos con el botón de abajo.";
+
+        // EL MOLDE SE VUELCA SOLO A TODAS LAS SALIDAS. El costo de una travesía es
+        // uno solo para todas las fechas: lo que se guarda acá es lo que vale en
+        // las nueve salidas. No hay que apretar ningún botón de más.
+        var (salidas, precios, nuevas, sacadas) = VolcarATodas(id);
+        Aviso = salidas == 0
+            ? "Costos guardados. Todas las salidas de esta travesía ya decían lo mismo."
+            : $"Costos guardados y volcados a {salidas} salida(s): {precios} precio(s), "
+              + $"{nuevas} fila(s) agregada(s) y {sacadas} sacada(s). "
+              + "Lo único que quedó como estaba son las filas que ya tienen plata paga.";
         return RedirectToPage(new { id });
     }
 
@@ -118,8 +126,13 @@ public class CostosModel : TravBase
         var nombre = c.Nombre;
         Db.TravCostos.Remove(c);
         Db.SaveChanges();
-        Aviso = $"Se borró «{nombre}» del molde de la travesía. "
-              + "Las salidas con el operativo abierto quedaron como estaban.";
+
+        // Si se saca del molde, se saca de todas las salidas: el costo es uno solo.
+        // Donde ya se pagó algo, la fila queda — eso es plata que salió de verdad.
+        var (salidas, _, _, sacadas) = VolcarATodas(tid);
+        Aviso = $"Se borró «{nombre}» del molde"
+              + (sacadas > 0 ? $" y de {salidas} salida(s)." : ".")
+              + " Donde esa fila ya tenía plata paga quedó como estaba.";
         return RedirectToPage(new { id = tid });
     }
 
@@ -133,21 +146,12 @@ public class CostosModel : TravBase
     {
         if (!PuedeEditar) return RedirectToPage(new { id });
 
-        var abiertas = Db.TravFechas.Where(f => f.TravesiaId == id && f.Estado == "Abierta")
-                                    .OrderBy(f => f.Fecha).ToList();
-        int precios = 0, nuevas = 0, sacadas = 0, tocadas = 0;
-        foreach (var f in abiertas)
-        {
-            var (p, n, x) = TraerPrecios(f.Id, borrarLasQueNoEstan: true);
-            precios += p; nuevas += n; sacadas += x;
-            if (p > 0 || n > 0 || x > 0) tocadas++;
-        }
-
-        Aviso = tocadas == 0
-            ? "Las salidas abiertas ya decían lo mismo que estos costos."
-            : $"Listo en {tocadas} salida(s): {precios} precio(s) corregido(s), "
+        var (salidas, precios, nuevas, sacadas) = VolcarATodas(id);
+        Aviso = salidas == 0
+            ? "Todas las salidas ya decían lo mismo que estos costos."
+            : $"Listo en {salidas} salida(s): {precios} precio(s) corregido(s), "
               + $"{nuevas} fila(s) agregada(s) y {sacadas} sacada(s). "
-              + "Las filas con plata, tilde o nota quedaron como estaban.";
+              + "Las filas que ya tienen plata paga quedaron como estaban.";
         return RedirectToPage(new { id });
     }
 

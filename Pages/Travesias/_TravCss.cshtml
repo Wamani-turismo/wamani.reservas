@@ -92,9 +92,13 @@
        columna del tachito fuera de la pantalla. Aca va compacto. */
     .trav-tabla .in-comp { width:160px; font-size:.72rem }
     /* El precio vive abajo del nombre del gasto: ahi se ve entero */
-    .trav-precio { display:flex; align-items:center; gap:4px; margin-top:4px }
+    .trav-precio { display:flex; align-items:center; gap:4px; margin-top:4px; flex-wrap:wrap }
     .trav-precio > span:first-child { color:var(--muted); font-weight:700 }
-    .trav-precio input { width:132px; text-align:right; padding-right:8px }
+    /* flex:0 0 132px y NO «width». Esta era la razon de fondo de que el precio
+       saliera cortado: .trav-precio es un flex y el input se encogia (shrink) hasta
+       74px por mas que el CSS dijera 106, asi que un 650.000 no entraba. Ahora el
+       campo no cede, y si no hay lugar bajan la aclaracion y el boton «corregir». */
+    .trav-precio input { flex:0 0 132px; text-align:right; padding-right:8px }
     /* La nota y el tachito, abajo del comprobante */
     .trav-acc-botones { display:flex; gap:6px; margin-top:6px }
     /* Las fechas venian anchisimas y le comian el lugar a «quién paga» */

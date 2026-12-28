@@ -94,7 +94,7 @@
     /* El precio vive abajo del nombre del gasto: ahi se ve entero */
     .trav-precio { display:flex; align-items:center; gap:4px; margin-top:4px }
     .trav-precio > span:first-child { color:var(--muted); font-weight:700 }
-    .trav-precio input { width:106px; text-align:right }
+    .trav-precio input { width:132px; text-align:right; padding-right:8px }
     /* La nota y el tachito, abajo del comprobante */
     .trav-acc-botones { display:flex; gap:6px; margin-top:6px }
     /* Las fechas venian anchisimas y le comian el lugar a «quién paga» */
@@ -103,7 +103,16 @@
     /* EL PRECIO, QUE ENTRE ENTERO. Chrome le mete las flechitas de subir y bajar
        pegadas al borde derecho y, con el numero alineado a la derecha, tapaban el
        ultimo digito: un 650000 se leia 65000. Mas ancho y con aire a la derecha. */
-    .trav-tabla td.num input[name=precio] { min-width:118px; padding-right:20px }
+    .trav-tabla td.num input[name=precio] { min-width:118px; padding-right:10px }
+    /* LA SOLUCION DE FONDO (28/12/2026): el aire a la derecha no alcanzaba, porque
+       el precio del OPERATIVO no vive en una celda «num» sino abajo del nombre,
+       dentro de .trav-precio, y ahi seguia tapado: «65.000» se leia «6.500». Se le
+       sacan las flechitas a TODOS los campos de numero de las pantallas de
+       travesias —este archivo solo se carga ahi— asi el numero usa el ancho entero.
+       Igual se escriben a mano: nadie sube un hospedaje de a 500 pesos por click. */
+    input[type=number] { appearance:textfield; -moz-appearance:textfield }
+    input[type=number]::-webkit-outer-spin-button,
+    input[type=number]::-webkit-inner-spin-button { -webkit-appearance:none; margin:0 }
     /* Días y Liberados, del mismo tamaño: antes «Días» quedaba tan angosto que
        no se leía el número, y «Liberados» sobraba de ancho. */
     .trav-tabla td.num input[name=dias],

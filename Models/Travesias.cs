@@ -507,6 +507,17 @@ namespace Wamani.Reservas.Models
         [Display(Name = "Comprobante")]
         public string? Comprobante { get; set; }
 
+        // LA NOTA ES DE ESTA SALIDA, NO DEL MOLDE. Se prende sola cuando alguien
+        // escribe en el operativo una nota distinta a la que dicen los costos de
+        // la travesia. Mientras este apagada, la nota baja del molde cada vez que
+        // se guardan los costos, igual que el precio.
+        //
+        // Sin esto la nota se escribia UNA SOLA VEZ EN LA VIDA: la primera copia
+        // del molde ya dejaba la fila "con nota", y de ahi en mas ningun cambio en
+        // los costos volvia a entrar. Paso con los viaticos del guia de Alto
+        // Calilegua (29/12/2026): se corrigio el detalle en los costos, el precio
+        // bajo a las dos salidas y la nota se quedo con la version vieja.
+        public bool NotaPropia { get; set; }
 
         // QUIEN LO TOCO POR ULTIMA VEZ. El nombre de usuario y el dia, para
         // poder mirar una fila y saber de quien fue el numero que esta ahi.

@@ -184,7 +184,7 @@ else
                 {
                     <button type="submit" class="btn-mini" style="margin-left:6px"
                             formaction="?handler=TraerPrecios&amp;fid=@Model.Fid" formnovalidate
-                            onclick="return confirm('Traer los precios de los costos a esta salida. Las filas que ya tienen plata, tilde o nota no se tocan. ¿Seguimos?')">
+                            onclick="return confirm('Traer los precios de los costos a esta salida. Las filas que ya tienen plata no se tocan, ni las notas escritas acá. ¿Seguimos?')">
                         ⟳ Traer los precios de los costos
                     </button>
                 }
@@ -525,7 +525,7 @@ else
     @if (ed)
     {
         <form method="post" asp-page-handler="Rehacer" style="margin:-10px 0 18px"
-              onsubmit="return confirm('¿Rehacer el operativo desde la plantilla? No se tocan las filas que ya tienen plata, tilde o nota.')">
+              onsubmit="return confirm('¿Rehacer el operativo desde la plantilla? No se tocan las filas que ya tienen plata, guías liberados o una nota escrita acá.')">
             <input type="hidden" name="fid" value="@Model.Fid">
             <button class="btn btn-ghost" type="submit">🔄 Rehacer desde la plantilla</button>
         </form>

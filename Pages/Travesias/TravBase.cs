@@ -241,7 +241,11 @@ public abstract class TravBase : PageModel
                 fila.FueraDelReparto = vieja.FueraDelReparto;
                 fila.QuienToco       = vieja.QuienToco;
                 fila.TocadoEl        = vieja.TocadoEl;
-                if (!string.IsNullOrWhiteSpace(vieja.Nota)) fila.Nota = vieja.Nota;
+                // La nota solo se conserva si la escribieron en ESTA salida. La que
+                // bajo del molde se vuelve a leer del molde, que es donde se corrige.
+                fila.NotaPropia      = vieja.NotaPropia;
+                if (vieja.NotaPropia && !string.IsNullOrWhiteSpace(vieja.Nota))
+                    fila.Nota = vieja.Nota;
             }
             filas.Add(fila);
         }
@@ -365,8 +369,14 @@ public abstract class TravBase : PageModel
         || !string.IsNullOrWhiteSpace(g.Comprobante);
 
     // Deja la fila como dice el molde. Lo unico que NO se pisa es la nota escrita
-    // a mano en esta salida: si la fila ya tiene una, se la deja; si no tiene, se
-    // copia la del molde.
+    // a mano EN ESTA SALIDA, que se reconoce por el tilde NotaPropia.
+    //
+    // OJO, ACA ESTUVO EL BUG (29/12/2026): antes la nota se copiaba solo si la fila
+    // la tenia vacia. Pero la fila nace de la plantilla CON la nota de la plantilla,
+    // asi que nunca mas estaba vacia y corregir la nota en los costos no llegaba a
+    // ninguna salida. Lautaro arreglo el detalle de los viaticos del guia de Alto
+    // Calilegua, el precio bajo a las dos salidas y la nota no: la de junio la tuvo
+    // que reescribir a mano y la de agosto quedo diciendo lo viejo.
     private static void ConLaPlantilla(TravGasto fila, TravCosto c)
     {
         fila.CostoId   = c.Id;
@@ -378,7 +388,20 @@ public abstract class TravBase : PageModel
         fila.Cuantos   = c.Cuantos;
         fila.Dias      = c.Dias;
         fila.Liberados = c.Base == BaseCosto.Guia ? c.Liberados : 0;
-        if (string.IsNullOrWhiteSpace(fila.Nota)) fila.Nota = c.Nota;
+        if (!fila.NotaPropia) fila.Nota = c.Nota;
+    }
+
+    // ¿LA NOTA QUE MANDARON ES DE ESTA SALIDA O ES LA DEL MOLDE? Lo que se compara
+    // es el texto: si escriben lo mismo que dicen los costos, la fila sigue atada
+    // al molde y se va a actualizar sola la proxima vez. Si escriben otra cosa, es
+    // una nota de esta salida y no la pisa nadie.
+    //
+    // Se borra la nota (queda vacia) y la fila vuelve a seguir al molde.
+    protected static bool NotaEsPropia(string? nota, TravCosto? molde)
+    {
+        if (string.IsNullOrWhiteSpace(nota)) return false;
+        var delMolde = (molde?.Nota ?? "").Replace("\r", "").Trim();
+        return nota.Replace("\r", "").Trim() != delMolde;
     }
 
     // CUANTO SE DESPEGO EL OPERATIVO DE LOS COSTOS. Para el cartel de arriba

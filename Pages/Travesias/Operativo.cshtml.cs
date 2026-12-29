@@ -129,6 +129,11 @@ public class OperativoModel : TravBase
         AsegurarOperativo(fid);
 
         var enBase = Db.TravGastos.Where(g => g.FechaId == fid).ToList();
+        // Los costos de la travesia, para saber si la nota que escribieron es de
+        // esta salida o es la misma que baja del molde (ver TravBase.NotaEsPropia).
+        var molde = laFecha == null
+            ? new List<TravCosto>()
+            : Db.TravCostos.Where(c => c.TravesiaId == laFecha.TravesiaId).ToList();
         var tomadas = new HashSet<int>();
         for (var i = 0; i < n; i++)
         {
@@ -154,6 +159,10 @@ public class OperativoModel : TravBase
             g.Pagado          = Si(pagado, i);
             g.Nota            = string.IsNullOrWhiteSpace(nota.ElementAtOrDefault(i))
                                 ? null : nota[i]!.Trim();
+            // Si escribieron algo distinto a lo que dice el molde, la nota es de
+            // esta salida y no la pisa nadie. Si dejaron lo mismo (o la borraron),
+            // la fila sigue al molde y se actualiza sola cuando se corrigen los costos.
+            g.NotaPropia      = NotaEsPropia(g.Nota, molde.FirstOrDefault(c => c.Id == g.CostoId));
 
             // Los comprobantes del pago: se suman a los que ya tenia la fila,
             // igual que en el operativo de Wamani.
@@ -190,7 +199,7 @@ public class OperativoModel : TravBase
         Aviso = partes.Count == 0
             ? "El operativo ya estaba igual que los costos de la travesia."
             : "Se trajo de los costos: " + string.Join(", ", partes)
-            + ". Las filas con plata, tilde o nota quedaron como estaban.";
+            + ". Las filas con plata quedaron como estaban, y las notas escritas en esta salida tambien.";
         return RedirectToPage(new { fid });
     }
 
@@ -284,9 +293,12 @@ public class OperativoModel : TravBase
         if (f == null) return RedirectToPage(new { fid });
 
         var viejas = Db.TravGastos.Where(g => g.FechaId == fid).ToList();
+        // Lo que se respeta: la plata, los guias liberados y la nota escrita EN ESTA
+        // SALIDA. La nota que bajo del molde no cuenta — si contara, rehacer no la
+        // volveria a leer nunca y es justo lo que se vino a arreglar.
         var tocadas = viejas.Where(g => g.Pagado || g.Sena != 0 || g.Saldo != 0
                                      || g.Liberados > 0
-                                     || !string.IsNullOrWhiteSpace(g.Nota)).ToList();
+                                     || g.NotaPropia).ToList();
 
         Db.TravGastos.RemoveRange(viejas.Except(tocadas));
         Db.SaveChanges();
@@ -300,7 +312,7 @@ public class OperativoModel : TravBase
 
         Aviso = tocadas.Count == 0
             ? "Operativo rehecho desde la plantilla."
-            : $"Operativo rehecho. Se respetaron {tocadas.Count} fila(s) que ya tenían plata, tilde o nota.";
+            : $"Operativo rehecho. Se respetaron {tocadas.Count} fila(s) con plata, guías liberados o una nota propia de esta salida.";
         return RedirectToPage(new { fid });
     }
 

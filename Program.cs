@@ -162,6 +162,11 @@ using (var scope = app.Services.CreateScope())
     }
     EnsureSqliteColumn(db, "TravGastos", "CostoId", "INTEGER NOT NULL DEFAULT 0");
     EnsureSqliteColumn(db, "TravGastos", "Liberados", "INTEGER NOT NULL DEFAULT 0");
+    // La nota escrita en la salida, que no la pisa el molde (ver Models/Travesias.cs).
+    // Arranca apagada a proposito: hoy todas las notas de los operativos son copias
+    // de la plantilla, asi que la primera vez que se guarden los costos se van a
+    // poner al dia solas.
+    EnsureSqliteColumn(db, "TravGastos", "NotaPropia", "INTEGER NOT NULL DEFAULT 0");
     EnsureSqliteColumn(db, "Reservas", "PrecioManual", "INTEGER NOT NULL DEFAULT 0");
     EnsureSqliteColumn(db, "Reservas", "EsTravesia", "INTEGER NOT NULL DEFAULT 0");
     EnsureSqliteColumn(db, "Reservas", "DescuentoMonto", "TEXT NOT NULL DEFAULT '0'");
@@ -650,6 +655,11 @@ using (var scope = app.Services.CreateScope())
         }
         db.Database.ExecuteSqlRaw(@"ALTER TABLE ""TravGastos"" ADD COLUMN IF NOT EXISTS ""CostoId"" integer NOT NULL DEFAULT 0;");
         db.Database.ExecuteSqlRaw(@"ALTER TABLE ""TravGastos"" ADD COLUMN IF NOT EXISTS ""Liberados"" integer NOT NULL DEFAULT 0;");
+        // La nota escrita en la salida, que no la pisa el molde (ver Models/Travesias.cs).
+        // Arranca apagada a proposito: hoy todas las notas de los operativos son copias
+        // de la plantilla, asi que la primera vez que se guarden los costos se van a
+        // poner al dia solas.
+        db.Database.ExecuteSqlRaw(@"ALTER TABLE ""TravGastos"" ADD COLUMN IF NOT EXISTS ""NotaPropia"" boolean NOT NULL DEFAULT false;");
         // Quién movió plata: se anota una línea por cada guardado que cambia dinero
         // Libreta de alias de los proveedores (a quien transferir), agrupada por region
         db.Database.ExecuteSqlRaw(@"

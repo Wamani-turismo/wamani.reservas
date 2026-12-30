@@ -63,6 +63,16 @@ public class ReservasModel : TravBase
 
     public decimal CobradoDe(int reservaId) => PagosDe(reservaId).Sum(p => p.Monto);
 
+    // LAS SALIDAS A LAS QUE SE PUEDE MOVER UN GRUPO: las de la misma travesía que
+    // siguen abiertas, más la suya propia (para que el desplegable siempre muestre
+    // dónde está hoy, aunque esa salida ya esté cerrada). A otra travesía no se
+    // mueve: el precio y el operativo son otros, eso se carga de nuevo.
+    public List<TravFecha> SalidasParaMover(TravFecha laSuya)
+        => Fechas.Where(f => f.Id == laSuya.Id
+                          || (f.TravesiaId == laSuya.TravesiaId && f.EstaAbierta))
+                 .OrderBy(f => f.Fecha)
+                 .ToList();
+
     // Cuantos pasajeros de ese grupo estan listos para el seguro
     public int CompletosDe(int reservaId) => PaxDe(reservaId).Count(p => p.Completo);
 
@@ -166,8 +176,14 @@ public class ReservasModel : TravBase
     }
 
     // ---------- EDITAR EL GRUPO ----------
+    //
+    // Acá adentro también se le CAMBIA LA FECHA al grupo. Se pasa entero: los
+    // pasajeros y los cobros viajan con la reserva, con sus fechas y sus
+    // comprobantes. Antes no había forma de moverlo y había que borrar la reserva
+    // y cargarla de nuevo, y al borrarla se iban también todos sus cobros.
     public IActionResult OnPostGrupo(int id, string titular, int pax, decimal precioPP,
-                                     string quien, string? telefono, string? email, string? nota)
+                                     string quien, string? telefono, string? email, string? nota,
+                                     int fechaId)
     {
         if (!PuedeEditar) return Volver();
         var r = Db.TravReservas.FirstOrDefault(x => x.Id == id);
@@ -180,10 +196,57 @@ public class ReservasModel : TravBase
         r.Telefono = Limpio(telefono);
         r.Email = Limpio(email);
         r.Nota = Limpio(nota);
+
+        var mudanza = Mover(r, fechaId);
+
         Firmar(r);
         Db.SaveChanges();
-        Aviso = "Grupo guardado.";
+
+        // La salida nueva puede estar estrenando gente: ahí se le congela el
+        // operativo, igual que cuando entra la primera reserva (ver TravBase).
+        if (mudanza.Congelar) CongelarOperativo(r.FechaId);
+
+        Aviso = "Grupo guardado." + (mudanza.Aviso.Length > 0 ? " " + mudanza.Aviso : "");
+
+        // Si se mudó y la pantalla estaba filtrada por la salida vieja, el grupo ya
+        // no está ahí: se va a la nueva, con la ficha abierta.
+        if (Fid > 0 && Fid != r.FechaId)
+            return RedirectToPage(new { fid = r.FechaId, abrir = r.Id });
         return Volver();
+    }
+
+    // CAMBIARLE LA SALIDA A UNA RESERVA. Devuelve qué pasó, en castellano, y si hay
+    // que congelar el operativo de la salida nueva.
+    //
+    // Sólo entre salidas ABIERTAS de la MISMA travesía: una salida cerrada tiene la
+    // rendición congelada y acordada con Canuto, y moverle gente la cambiaría por
+    // atrás. A otra travesía tampoco, porque el precio y el operativo son otros.
+    private (bool Congelar, string Aviso) Mover(TravReserva r, int fechaId)
+    {
+        if (fechaId <= 0 || fechaId == r.FechaId) return (false, "");
+
+        var vieja = Db.TravFechas.FirstOrDefault(x => x.Id == r.FechaId);
+        var nueva = Db.TravFechas.FirstOrDefault(x => x.Id == fechaId);
+        if (vieja == null || nueva == null) return (false, "");
+
+        if (nueva.TravesiaId != vieja.TravesiaId)
+            return (false, "La fecha no se cambió: esa salida es de otra travesía.");
+        if (!vieja.EstaAbierta)
+            return (false, $"La fecha no se cambió: la salida del "
+                         + $"{vieja.Fecha:dd/MM/yyyy} está {vieja.Estado.ToLower()}.");
+        if (!nueva.EstaAbierta)
+            return (false, $"La fecha no se cambió: la salida del "
+                         + $"{nueva.Fecha:dd/MM/yyyy} está {nueva.Estado.ToLower()}.");
+
+        var estrena = !Db.TravReservas.Any(x => x.FechaId == fechaId);
+        var cobros  = Db.TravPagos.Count(p => p.ReservaId == r.Id);
+        r.FechaId = fechaId;
+
+        var cuenta = cobros == 0
+            ? "sin cobros cargados"
+            : cobros == 1 ? "con su cobro" : $"con sus {cobros} cobros";
+        return (estrena, $"Se pasó de la salida del {vieja.Fecha:dd/MM/yyyy} a la del "
+                       + $"{nueva.Fecha:dd/MM/yyyy}, con los pasajeros y {cuenta}.");
     }
 
     // La nota de una reserva: la ventanita del boton 📋, igual que en el operativo.
@@ -295,7 +358,15 @@ public class ReservasModel : TravBase
         Firmar(cobro);
         Db.TravPagos.Add(cobro);
         Db.SaveChanges();
-        Aviso = "Cobro anotado.";
+
+        // UN MONTO NEGATIVO ES UNA DEVOLUCION. Se acepta —sirve para registrar la
+        // plata que se le devolvio al cliente— pero no se guarda en silencio como
+        // si fuera un cobro mas: lo dice el aviso, y en la lista el renglon se ve
+        // distinto.
+        Aviso = monto < 0
+            ? $"Devolución anotada: salieron {Money(-monto)} de la cuenta de {cobro.Quien}. "
+              + "Queda como un renglón en negativo y sube lo que falta cobrar de esta reserva."
+            : "Cobro anotado.";
         return Volver();
     }
 

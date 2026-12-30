@@ -70,7 +70,18 @@ else
         {
             <div>@Model.ListaDeGrupos()</div>
             <p class="trav-hint" style="margin:10px 0 0">
-                @c.Pax de @s.Cupos cupos (@Math.Max(0, s.Cupos - c.Pax) libres) ·
+                @c.Pax de @s.Cupos cupos
+                @if (c.Pax > s.Cupos)
+                {
+                    @* SE PASÓ DEL CUPO. No se bloquea —a veces entra uno más y se
+                       arregla— pero tiene que verse: antes 20 y 21 se leían igual. *@
+                    <span class="trav-pill pill-al">@(c.Pax - s.Cupos) de más</span>
+                }
+                else
+                {
+                    <text>(@(s.Cupos - c.Pax) libres)</text>
+                }
+                ·
                 vendido <b>@TravBase.Money(c.Vendido)</b> ·
                 @if (c.FaltaCobrar > 0)
                 {
@@ -85,6 +96,15 @@ else
                     <span class="trav-pill pill-al">entraron @TravBase.Money(c.Excedente) de más</span>
                 }
             </p>
+            @if (c.Pax > s.Cupos)
+            {
+                <div class="trav-aviso warn" style="margin:12px 0 0">
+                    <b>Esta salida tiene @(c.Pax - s.Cupos) persona(s) más que el cupo</b>
+                    (@c.Pax anotadas y el cupo es de @s.Cupos). La plata está bien contada
+                    y los guías también; es para que lo sepas antes de salir a la montaña.
+                    Si está bien así, subile el cupo en <b>Fechas y cupos</b>.
+                </div>
+            }
             @if (c.HayExcedente)
             {
                 <div class="trav-aviso warn" style="margin:12px 0 0">

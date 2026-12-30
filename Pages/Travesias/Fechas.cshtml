@@ -121,6 +121,11 @@
                             </form>
                         }
                         else { <span>@r.Pax / @f.Cupos</span> }
+                        @* Se pasó del cupo: acá es donde se le sube, así que acá avisa *@
+                        @if (r.Pax > f.Cupos)
+                        {
+                            <div class="trav-hint al">@(r.Pax - f.Cupos) de más</div>
+                        }
                     </td>
                     <td class="num">@TravBase.Money0(r.Vendido)</td>
                     <td class="num">@TravBase.Money0(r.CobroWamani + r.CobroCanuto)</td>

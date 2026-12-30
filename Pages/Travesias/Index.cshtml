@@ -121,7 +121,14 @@
                         <b>@Model.Trav(f.TravesiaId).Nombre</b>
                         <div class="trav-hint">@Model.Rango(f) · @f.Fecha.ToString("dd/MM/yyyy")@(paso ? " · ya pasó" : "")</div>
                     </td>
-                    <td class="num">@r.Pax <span class="trav-hint">/ @f.Cupos</span></td>
+                    <td class="num">
+                        @r.Pax <span class="trav-hint">/ @f.Cupos</span>
+                        @* Se pasó del cupo: tiene que verse también en el resumen *@
+                        @if (r.Pax > f.Cupos)
+                        {
+                            <div class="trav-hint al">@(r.Pax - f.Cupos) de más</div>
+                        }
+                    </td>
                     <td class="num">@TravBase.Money0(r.Vendido)</td>
                     <td class="num">
                         @if (r.FaltaCobrar > 0) { <span class="trav-hint al">@TravBase.Money(r.FaltaCobrar)</span> }

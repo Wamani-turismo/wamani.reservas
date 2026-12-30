@@ -233,9 +233,18 @@ else
         function unoPax()  { return parte("pax", 1, 0); }
         function unoGuia() { return parte("guia", 0, 1); }
 
-        function empatar(g) {
+        // CON CUANTA GENTE DEJA DE PERDER PLATA.
+        //
+        // En cada escalon se pregunta cuantos guias mandaria LA REGLA para esa
+        // cantidad de gente, igual que hace la salida de verdad. Antes dejaba los
+        // guias clavados en los que tenia puestos el simulador en ese momento, y
+        // como los guias suben solos al mover el deslizador, el mismo precio y los
+        // mismos costos daban respuestas distintas segun donde hubiera quedado:
+        // en Iruya decia 3 abajo, 4 en el medio y 6 arriba, cuando siempre son 3.
+        // El numero no depende de donde este el deslizador; es uno solo.
+        function empatar() {
             if (PRECIO <= 0) return 0;
-            for (var n = 1; n <= 60; n++) if (PRECIO * n - costo(n, g) >= 0) return n;
+            for (var n = 1; n <= 60; n++) if (PRECIO * n - costo(n, sugeridos(n)) >= 0) return n;
             return 0;
         }
 
@@ -251,7 +260,7 @@ else
             var total = tPax + tGuia + tFijo;
             var vendido = PRECIO * pax;
             var gan = vendido - total;
-            var emp = empatar(guias);
+            var emp = empatar();
 
             set("fIngreso", money(vendido));
             set("sIngreso", pax + " × " + money(PRECIO));
@@ -274,10 +283,16 @@ else
                     av.innerHTML = '<span style="color:var(--warn)"><b>Con este precio no cierra ni con la travesía llena.</b> ' +
                                    'Hay que subir el precio o bajar los costos.</span>';
                 } else {
+                    // Lo que se paga igual vaya quien vaya, contado CON ESA GENTE:
+                    // los guías que mandaría la regla con "emp" personas, no los que
+                    // tenga puesto el deslizador ahora.
+                    var gEmp = sugeridos(emp);
                     av.innerHTML = 'Para no perder plata hay que vender <b style="font-size:1.25em">' + emp +
                                    '</b> de ' + MAX + (emp === 1 ? ' lugar' : ' lugares') + '. ' +
-                                   'Se paga igual vaya quien vaya: <b>' + money(parte("fijo", pax, guias) + parte("guia", pax, guias)) +
-                                   '</b> (el grupo y ' + guias + ' guía(s)) · cada persona suma <b>' + money(unoPax()) + '</b>';
+                                   'Se paga igual vaya quien vaya: <b>' + money(parte("fijo", emp, gEmp) + parte("guia", emp, gEmp)) +
+                                   '</b> (el grupo y ' + gEmp + ' guía(s)) · cada persona suma <b>' + money(unoPax()) + '</b>' +
+                                   (guiasAMano ? ' · este número va siempre con la regla de un guía cada ' + PORGUIA +
+                                                 ', no con los guías que pusiste a mano' : '');
                 }
             }
 

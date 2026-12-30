@@ -65,12 +65,17 @@ public class CostosModel : TravBase
     public decimal Vendido => Simular * Actual.Precio;
     public decimal Ganancia => Vendido - CostoTotal;
 
-    // Con cuánta gente la travesía deja de perder plata
+    // Con cuánta gente la travesía deja de perder plata. En cada escalón se usan
+    // los guías que mandaría la regla para esa cantidad de gente, igual que la
+    // misma cuenta en Rentabilidad: el número no depende de los guías que haya
+    // puestos en pantalla. (Esta copia hoy no la usa nadie —el simulador se mudó
+    // a Rentabilidad— pero se corrige igual para que las dos digan lo mismo.)
     public int ParaEmpatar()
     {
         if (Actual.Precio <= 0) return 0;
         for (var n = 1; n <= 60; n++)
-            if (n * Actual.Precio - Filas.Sum(c => TravCalc.Total(c, n, Guias)) >= 0) return n;
+            if (n * Actual.Precio
+                - Filas.Sum(c => TravCalc.Total(c, n, TravCalc.GuiasSugeridos(n))) >= 0) return n;
         return 0;
     }
 

@@ -68,11 +68,17 @@
                 <select name="fechaId" id="selSalida">
                     @foreach (var f in Model.Fechas)
                     {
-                        var libres = Math.Max(0, f.Cupos - Model.R(f.Id).Pax);
+                        var anotados = Model.R(f.Id).Pax;
+                        var libres = Math.Max(0, f.Cupos - anotados);
+                        // Si ya se pasó del cupo, el desplegable lo dice acá mismo, antes
+                        // de anotar a nadie más, en vez de mostrar "0 libres" como si
+                        // estuviera justa.
+                        var comoEsta = anotados > f.Cupos
+                            ? $"⚠ {anotados - f.Cupos} de más" : $"{libres} libres";
                         var elegida = Model.Fid > 0 ? Model.Fid == f.Id : (proxima != null && proxima.Id == f.Id);
                         <option value="@f.Id" selected="@elegida"
                                 data-precio="@TravBase.Num(Model.Trav(f.TravesiaId).Precio)">
-                            @Model.Trav(f.TravesiaId).Nombre · @f.Fecha.ToString("dd/MM/yyyy") · @libres libres
+                            @Model.Trav(f.TravesiaId).Nombre · @f.Fecha.ToString("dd/MM/yyyy") · @comoEsta
                         </option>
                     }
                 </select>
@@ -155,6 +161,18 @@
 
 @* Las filas de pasajeros y las cuentas se arman en el navegador, para que todo
    se cargue de una sola pasada y no de a pedacitos. *@
+@* UN MONTO EN NEGATIVO NO SE GUARDA SIN PREGUNTAR. Sirve para registrar una
+   devolución, pero no es lo que uno quiere escribir casi nunca, así que antes de
+   guardarlo el sistema lo dice con todas las letras. *@
+<script>
+    function confirmarCobro(f) {
+        var m = parseFloat((f.monto.value || '0').replace(',', '.')) || 0;
+        if (m >= 0) return true;
+        return confirm('El monto es NEGATIVO ($ ' + Math.abs(m).toLocaleString('es-AR') +
+                       ').\n\nEso se guarda como una DEVOLUCIÓN: sale plata de la cuenta ' +
+                       'y sube lo que falta cobrar de esta reserva.\n\n¿Es lo que querés?');
+    }
+</script>
 <script>
 (function () {
     var sel = document.getElementById('selSalida'),
@@ -257,11 +275,23 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
     var grupos = Model.GruposDe(s.Id);
     var cuenta = Model.R(s.Id);
     var libres = Math.Max(0, s.Cupos - cuenta.Pax);
+    var sobrevendida = cuenta.Pax > s.Cupos;
 
     <div class="card">
         <h2>@t.Nombre · @s.Fecha.ToString("dd/MM/yyyy")</h2>
         <p class="trav-hint" style="margin:-6px 0 14px">
-            @Model.Rango(s) · @cuenta.Pax de @s.Cupos cupos (@libres libres) ·
+            @Model.Rango(s) · @cuenta.Pax de @s.Cupos cupos
+            @if (sobrevendida)
+            {
+                @* SE PASÓ DEL CUPO. No se bloquea, pero no puede leerse igual que
+                   una salida completa: antes 20 y 21 se veían idénticas. *@
+                <span class="trav-pill pill-al">@(cuenta.Pax - s.Cupos) de más</span>
+            }
+            else
+            {
+                <text>(@libres libres)</text>
+            }
+            ·
             vendido @TravBase.Money(cuenta.Vendido) ·
             @if (cuenta.FaltaCobrar > 0)
             {
@@ -277,6 +307,15 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
             }
             @if (!s.EstaAbierta) { <span class="trav-pill pill-in">@s.Estado</span> }
         </p>
+        @if (sobrevendida)
+        {
+            <div class="trav-aviso warn">
+                <b>Hay @(cuenta.Pax - s.Cupos) persona(s) más que el cupo:</b>
+                @cuenta.Pax anotadas y el cupo es de @s.Cupos. La plata y los guías están
+                bien contados; es para que no se te pase. Si está bien así, subile el cupo
+                en <b>Fechas y cupos</b>.
+            </div>
+        }
         @if (cuenta.HayExcedente)
         {
             <div class="trav-aviso warn">
@@ -491,8 +530,18 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
                     }
                     @foreach (var pg in Model.PagosDe(r.Id))
                     {
+                        @* UN RENGLON EN NEGATIVO ES UNA DEVOLUCION: se ve distinto,
+                           no se lee igual que un cobro. *@
                         <div class="trav-hint" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-                            <span>@pg.Tipo <b>@TravBase.Money(pg.Monto)</b></span>
+                            @if (pg.Monto < 0)
+                            {
+                                <span class="trav-pill pill-al">↩ devolución</span>
+                                <span class="al">@pg.Tipo <b>−@TravBase.Money(-pg.Monto)</b></span>
+                            }
+                            else
+                            {
+                                <span>@pg.Tipo <b>@TravBase.Money(pg.Monto)</b></span>
+                            }
                             <span class="trav-pill @(pg.Quien == Socio.Canuto ? "pill-c" : "pill-w")">@pg.Quien</span>
                             <span>@pg.Fecha.ToString("dd/MM/yyyy")</span>
                             @* Quién cargó este cobro, igual que en las reservas y los costos *@
@@ -514,7 +563,8 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
                     }
                     @if (ed && falta != 0)
                     {
-                        <form method="post" asp-page-handler="Cobrar" enctype="multipart/form-data" style="margin-top:10px">
+                        <form method="post" asp-page-handler="Cobrar" enctype="multipart/form-data"
+                              onsubmit="return confirmarCobro(this)" style="margin-top:10px">
                             <input type="hidden" name="fid" value="@Model.Fid">
                             <input type="hidden" name="abrir" value="@Model.Abrir">
                             <input type="hidden" name="reservaId" value="@r.Id">
@@ -527,7 +577,8 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
                                     </select>
                                 </div>
                                 <div class="f" style="width:150px"><label>Monto</label>
-                                    <input type="number" name="monto" value="@TravBase.Num(falta)"></div>
+                                    <input type="number" name="monto" value="@TravBase.Num(falta)">
+                                    <div class="trav-hint">en negativo = devolución</div></div>
                                 <div class="f" style="width:160px"><label>Cuándo</label>
                                     <input type="date" name="fecha" value="@DateTime.Today.ToString("yyyy-MM-dd")"></div>
                                 <div class="f" style="width:130px"><label>¿A qué cuenta entró?</label>
@@ -570,8 +621,37 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
                                 </div>
                                 <div class="f" style="min-width:220px"><label>Nota</label>
                                     <input type="text" name="nota" value="@r.Nota"></div>
+                                @* CAMBIARLE LA FECHA AL GRUPO. Se pasa con todo: los
+                                   pasajeros y los cobros, con sus fechas y sus
+                                   comprobantes. Antes había que borrar la reserva y
+                                   cargarla de nuevo, y al borrarla se iban los cobros. *@
+                                <div class="f" style="min-width:230px"><label>¿En qué salida va?</label>
+                                    <select name="fechaId">
+                                    @foreach (var otra in Model.SalidasParaMover(s))
+                                    {
+                                        <option value="@otra.Id" selected="@(otra.Id == r.FechaId)">
+                                            @otra.Fecha.ToString("dd/MM/yyyy") · @Model.Rango(otra)
+                                        </option>
+                                    }
+                                    </select>
+                                </div>
                                 <button class="btn btn-ghost" type="submit">Guardar el grupo</button>
                             </div>
+                            @if (s.EstaAbierta)
+                            {
+                                <div class="trav-hint" style="margin-top:6px">
+                                    Si le cambiás la salida, el grupo se pasa entero: los pasajeros y
+                                    los cobros que ya tiene, con sus fechas y sus comprobantes. Sólo
+                                    aparecen las otras salidas <b>abiertas</b> de @t.Nombre.
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="trav-hint al" style="margin-top:6px">
+                                    Esta salida está @s.Estado.ToLower(): el grupo no se puede mover de
+                                    fecha hasta que se reabra, porque la rendición ya quedó congelada.
+                                </div>
+                            }
                         </form>
                     }
 

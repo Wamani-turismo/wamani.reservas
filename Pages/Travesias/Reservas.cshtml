@@ -271,8 +271,23 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
             {
                 <span class="ok">todo cobrado</span>
             }
+            @if (cuenta.HayExcedente)
+            {
+                <span class="trav-pill pill-al">entraron @TravBase.Money(cuenta.Excedente) de más</span>
+            }
             @if (!s.EstaAbierta) { <span class="trav-pill pill-in">@s.Estado</span> }
         </p>
+        @if (cuenta.HayExcedente)
+        {
+            <div class="trav-aviso warn">
+                <b>En esta salida entraron @TravBase.Money(cuenta.Excedente) de más.</b>
+                Hay una reserva (marcada abajo en rojo) donde se cobró más de lo que vale.
+                Esa plata está en la caja pero <b>no se reparte</b>: no entra en la ganancia
+                de la salida ni en el 50 % de Canuto hasta que se arregle. Lo que hay que
+                hacer: corregir el monto del cobro, o devolverle la diferencia al cliente
+                y anotar la devolución como un cobro en negativo.
+            </div>
+        }
 
         @if (grupos.Count == 0)
         {
@@ -284,6 +299,8 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
             var lista = Model.PaxDe(r.Id);
             var cob = Model.CobradoDe(r.Id);
             var falta = r.Total - cob;
+            // Cobraron más de lo que vale la reserva: un cero de más en una seña.
+            var hayDeMas = r.Total > 0 && falta < 0;
             var completos = Model.CompletosDe(r.Id);
             var faltanDatos = r.Pax - completos;
 
@@ -302,11 +319,21 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
                         {
                             <span class="al">falta @TravBase.Money(falta)</span>
                         }
+                        else if (hayDeMas)
+                        {
+                            <text>cobrado @TravBase.Money(cob)</text>
+                        }
                         else
                         {
                             <span class="ok">cobrado</span>
                         }
                     </span>
+                    @* COBRARON DE MÁS. En vez del tilde verde, el cartel rojo: esa
+                       plata hay que devolverla y mientras tanto no se reparte. *@
+                    @if (hayDeMas)
+                    {
+                        <span class="trav-pill pill-al">entraron @TravBase.Money(-falta) de más</span>
+                    }
                     @if (faltanDatos > 0)
                     {
                         <span class="trav-pill pill-al">faltan datos de @faltanDatos</span>
@@ -446,6 +473,18 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
 
                     @* ---- los cobros ---- *@
                     <h3 style="margin-top:22px">Los cobros</h3>
+                    @if (hayDeMas)
+                    {
+                        <div class="trav-aviso warn">
+                            <b>Entraron @TravBase.Money(-falta) de más.</b>
+                            La reserva vale @TravBase.Money(r.Total) y están cargados
+                            @TravBase.Money(cob). Esa diferencia <b>no se reparte</b>: queda
+                            afuera de la ganancia de la salida y del 50 % de Canuto hasta que
+                            se arregle. Corregí el monto del cobro que está de más (borralo y
+                            cargalo bien), o si ya se le devolvió al cliente, anotá la
+                            devolución como un cobro en negativo.
+                        </div>
+                    }
                     @if (Model.PagosDe(r.Id).Count == 0)
                     {
                         <p class="trav-vacio">Todavía no cobró nadie.</p>
@@ -456,6 +495,11 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
                             <span>@pg.Tipo <b>@TravBase.Money(pg.Monto)</b></span>
                             <span class="trav-pill @(pg.Quien == Socio.Canuto ? "pill-c" : "pill-w")">@pg.Quien</span>
                             <span>@pg.Fecha.ToString("dd/MM/yyyy")</span>
+                            @* Quién cargó este cobro, igual que en las reservas y los costos *@
+                            @if (!string.IsNullOrWhiteSpace(pg.QuienToco))
+                            {
+                                <span class="trav-firma">✎ @TravBase.Sello(pg.QuienToco, pg.TocadoEl)</span>
+                            }
                             <partial name="_Adjuntos" model="@(pg.Comprobante ?? "")" />
                             @if (ed)
                             {

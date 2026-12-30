@@ -146,14 +146,27 @@ namespace Wamani.Reservas.Services
             public decimal SinPagar { get; set; }      // del operativo
             public decimal FaltaCobrar { get; set; }
 
-            public decimal Ingresos => CobroWamani + CobroCanuto;
+            // LO QUE ENTRO DE MAS. Si a una reserva le cobraron mas de lo que vale
+            // (un cero de mas en una sena), esa plata ESTA en la caja pero NO es
+            // ganancia: hay que devolverla. Hasta que se arregle no entra ni en la
+            // ganancia ni en el 50 % de Canuto, asi nadie le promete a Canuto la
+            // mitad de un error de tipeo. La caja si la cuenta, porque el billete
+            // esta: lo unico que queda afuera es el reparto.
+            public decimal ExcedenteWamani { get; set; }
+            public decimal ExcedenteCanuto { get; set; }
+            public decimal Excedente => ExcedenteWamani + ExcedenteCanuto;
+            public bool HayExcedente => Excedente > 0.5m;
+
+            public decimal Ingresos => (CobroWamani - ExcedenteWamani)
+                                     + (CobroCanuto - ExcedenteCanuto);
             public decimal Gastos   => PagoWamani + PagoCanuto;
             public decimal Ganancia => Ingresos - Gastos;
             public decimal CadaUno  => Ganancia / 2m;
 
-            // Lo que tiene cada uno en la mano de esta salida
-            public decimal ManoWamani => CobroWamani - PagoWamani;
-            public decimal ManoCanuto => CobroCanuto - PagoCanuto;
+            // Lo que tiene cada uno en la mano de esta salida, sin contar la plata
+            // que entro de mas (esa es del cliente, no de los dos socios).
+            public decimal ManoWamani => CobroWamani - ExcedenteWamani - PagoWamani;
+            public decimal ManoCanuto => CobroCanuto - ExcedenteCanuto - PagoCanuto;
 
             // La rendicion: lo que Canuto le tiene que pasar a Wamani.
             // Negativo = Wamani le tiene que pasar a Canuto.
@@ -193,13 +206,34 @@ namespace Wamani.Reservas.Services
             foreach (var res in lasReservas)
             {
                 r.Vendido += res.Total;
-                var suyos = pagos.Where(p => p.ReservaId == res.Id).ToList();
+                var suyos = pagos.Where(p => p.ReservaId == res.Id)
+                                 .OrderBy(p => p.Fecha).ThenBy(p => p.Id).ToList();
                 foreach (var p in suyos)
                 {
                     if (p.Quien == Socio.Canuto) r.CobroCanuto += p.Monto;
                     else r.CobroWamani += p.Monto;
                 }
-                r.FaltaCobrar += Math.Max(0m, res.Total - suyos.Sum(p => p.Monto));
+
+                var cobrado = suyos.Sum(p => p.Monto);
+                r.FaltaCobrar += Math.Max(0m, res.Total - cobrado);
+
+                // LO QUE ENTRO DE MAS en esta reserva. Se le carga al ultimo cobro
+                // y hacia atras, que es donde estuvo el error, para saber en que
+                // cuenta quedo esa plata. Solo cuenta si la reserva tiene precio:
+                // una reserva en cero es una travesia sin precio cargado, no un
+                // cobro de mas.
+                if (res.Total > 0 && cobrado > res.Total)
+                {
+                    var resto = cobrado - res.Total;
+                    for (var k = suyos.Count - 1; k >= 0 && resto > 0; k--)
+                    {
+                        if (suyos[k].Monto <= 0) continue;
+                        var parte = Math.Min(resto, suyos[k].Monto);
+                        if (suyos[k].Quien == Socio.Canuto) r.ExcedenteCanuto += parte;
+                        else r.ExcedenteWamani += parte;
+                        resto -= parte;
+                    }
+                }
             }
 
             // Lo gastado del operativo

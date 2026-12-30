@@ -105,10 +105,17 @@ public class OperativoModel : TravBase
     {
         if (!PuedeEditar) return RedirectToPage(new { fid });
 
+        // EL CANDADO: las catorce listas tienen que medir lo mismo. Si una llega
+        // corta, los valores se corren un lugar y se guarda cualquier cosa, y el
+        // sistema contesta "guardado". Antes quedaban afuera la nota y las dos
+        // fechas de pago: con una nota de menos, las catorce notas se corrian una
+        // fila y quedaban marcadas como propias de la salida (no las volvia a
+        // pisar el molde nunca mas). Ahora se cuentan las catorce.
         var n = gid.Count;
         if (cid.Count != n || precio.Count != n || cuantos.Count != n || dias.Count != n ||
             liberados.Count != n || paga.Count != n || fuera.Count != n ||
-            sena.Count != n || saldo.Count != n || pagado.Count != n)
+            sena.Count != n || saldo.Count != n || pagado.Count != n ||
+            nota.Count != n || fsena.Count != n || fsaldo.Count != n)
         {
             Aviso = "No se guardó nada: el formulario llegó incompleto.";
             return RedirectToPage(new { fid });
@@ -303,10 +310,19 @@ public class OperativoModel : TravBase
         Db.TravGastos.RemoveRange(viejas.Except(tocadas));
         Db.SaveChanges();
 
-        var yaEstan = tocadas.Select(g => g.Nombre).ToHashSet();
+        // LAS FILAS SE EMPAREJAN POR EL NUMERO DE LA FILA DE COSTO, no por el
+        // nombre. Antes iba por nombre y si el molde tenia dos filas que se
+        // llamaban igual (dos "Almuerzo en marcha", dos "Hospedaje") alcanzaba con
+        // que se respetara una para que la otra nunca se volviera a agregar: la
+        // fila desaparecia del operativo y su costo se iba de la cuenta.
+        // El resto del modulo ya empareja por CostoId; este era el unico que no.
+        // El nombre queda solo para las filas viejas, de cuando no habia CostoId.
+        var yaEstan = tocadas.Where(g => g.CostoId > 0).Select(g => g.CostoId).ToHashSet();
+        var porNombre = tocadas.Where(g => g.CostoId == 0).Select(g => g.Nombre).ToHashSet();
         var plantilla = Db.TravCostos.Where(c => c.TravesiaId == f.TravesiaId)
                                      .OrderBy(c => c.Orden).ToList();
-        foreach (var c in plantilla.Where(c => !yaEstan.Contains(c.Nombre)))
+        foreach (var c in plantilla.Where(c => !yaEstan.Contains(c.Id)
+                                            && !porNombre.Contains(c.Nombre)))
             Db.TravGastos.Add(TravCalc.DesdePlantilla(c, fid));
         Db.SaveChanges();
 

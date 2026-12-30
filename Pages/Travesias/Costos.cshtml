@@ -125,6 +125,21 @@ else
         las veces que haga falta y guardá todo junto una sola vez. Para sacar una fila, el
         <b>🗑</b> de la derecha.
     </div>
+    @{
+        var repetidos = Model.NombresRepetidos();
+        var listaRepetidos = string.Join(" · ", repetidos);
+        var textoRepetidos = repetidos.Count == 1
+            ? "Hay una fila que se llama igual que otra:"
+            : "Hay filas que se llaman igual que otra:";
+    }
+    @if (repetidos.Count > 0)
+    {
+        <div class="trav-aviso warn">
+            <b>@textoRepetidos</b> @listaRepetidos
+            — no rompe ninguna cuenta, pero en el operativo no se distinguen una de otra.
+            Ponele adelante el día al que corresponde cada una y listo.
+        </div>
+    }
     <div class="table-wrap">
         <table class="trav-tabla">
             <thead>

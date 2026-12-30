@@ -47,6 +47,18 @@ public class CostosModel : TravBase
     // Los que todavia no tienen dia: hay que elegirselo a mano.
     public int SinDia => Filas.Count(c => c.Grupo == GrupoDia.SinDia);
 
+    // NOMBRES REPETIDOS. Dos filas que se llaman igual no rompen ninguna cuenta,
+    // pero se leen mal en el operativo y en Teorica vs real (ahi las filas viejas,
+    // las que no tienen numero de costo, se emparejan por nombre). Conviene
+    // ponerles el dia adelante: "Dia 2 · Almuerzo en marcha".
+    public List<string> NombresRepetidos()
+        => Filas.Where(c => !string.IsNullOrWhiteSpace(c.Nombre))
+                .GroupBy(c => c.Nombre.Trim().ToLowerInvariant())
+                .Where(g => g.Count() > 1)
+                .Select(g => g.First().Nombre.Trim())
+                .OrderBy(s => s)
+                .ToList();
+
     public decimal TotalFila(TravCosto c) => TravCalc.Total(c, Simular, Guias);
     public int CantFila(TravCosto c) => TravCalc.Cantidad(c, Simular, Guias);
     public decimal CostoTotal => Filas.Sum(TotalFila);
@@ -70,8 +82,14 @@ public class CostosModel : TravBase
 
         // Las listas vienen emparejadas por posición: una fila aporta un valor a
         // cada una. Si no coinciden, no se guarda nada antes que guardar mal.
+        // Se cuentan las NUEVE. Antes quedaban afuera «bas» (para quién es la
+        // fila, o sea lo que decide toda la cuenta), el día, la nota y los guías
+        // liberados: con un «bas» de menos, cada fila de pasajeros pasaba a ser de
+        // guías y al revés, el costo por pasajero se duplicaba y eso se volcaba a
+        // todas las salidas abiertas — diciendo «Costos guardados».
         var n = fid.Count;
-        if (nombre.Count != n || precio.Count != n || cuantos.Count != n || dias.Count != n)
+        if (nombre.Count != n || precio.Count != n || cuantos.Count != n || dias.Count != n ||
+            grupo.Count != n || bas.Count != n || liberados.Count != n || nota.Count != n)
         {
             Aviso = "No se guardó: el formulario llegó incompleto.";
             return RedirectToPage(new { id });
@@ -110,6 +128,18 @@ public class CostosModel : TravBase
             : $"Costos guardados y volcados a {salidas} salida(s): {precios} precio(s), "
               + $"{nuevas} fila(s) agregada(s) y {sacadas} sacada(s). "
               + "Lo único que quedó como estaba son las filas que ya tienen plata paga.";
+
+        // Si quedaron dos filas con el mismo nombre, se avisa acá mismo.
+        var repetidos = Db.TravCostos.Where(c => c.TravesiaId == id).ToList()
+            .Where(c => !string.IsNullOrWhiteSpace(c.Nombre))
+            .GroupBy(c => c.Nombre.Trim().ToLowerInvariant())
+            .Where(gr => gr.Count() > 1)
+            .Select(gr => "«" + gr.First().Nombre.Trim() + "»")
+            .ToList();
+        if (repetidos.Count > 0)
+            Aviso += " OJO: hay " + (repetidos.Count == 1 ? "una fila repetida" : "filas repetidas")
+                   + " con el mismo nombre (" + string.Join(", ", repetidos)
+                   + "). Ponele adelante el día al que corresponde cada una.";
         return RedirectToPage(new { id });
     }
 

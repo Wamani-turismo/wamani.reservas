@@ -80,7 +80,20 @@ else
                 {
                     <span class="ok">todo cobrado</span>
                 }
+                @if (c.HayExcedente)
+                {
+                    <span class="trav-pill pill-al">entraron @TravBase.Money(c.Excedente) de más</span>
+                }
             </p>
+            @if (c.HayExcedente)
+            {
+                <div class="trav-aviso warn" style="margin:12px 0 0">
+                    <b>Entraron @TravBase.Money(c.Excedente) de más</b> en alguna reserva de esta
+                    salida. Esa plata está en la caja pero <b>queda afuera del reparto</b>: no entra
+                    en la ganancia ni en el 50 % de Canuto hasta que se arregle. Se corrige en la
+                    ficha de la reserva, en <b>Las reservas</b>.
+                </div>
+            }
             <p class="trav-hint" style="margin:6px 0 0">
                 Datos del seguro:
                 @if (Model.PaxCompletos < c.Pax)
@@ -397,7 +410,14 @@ else
                             }
                             else
                             {
-                                <input type="hidden" name="liberados" value="0">
+                                @* LA CASILLA VIAJA CON SU VALOR AUNQUE NO SE DIBUJE.
+                                   Antes mandaba un 0 fijo: con los guías puestos en
+                                   cero, el primer guardado borraba todos los guías
+                                   liberados de la salida y no volvían. En las filas
+                                   que no son "por guía" liberar no hace nada, así
+                                   que esas sí van en cero. *@
+                                <input type="hidden" name="liberados"
+                                       value="@(g.Base == BaseCosto.Guia ? g.Liberados : 0)">
                                 <span class="trav-hint">—</span>
                             }
                         </td>

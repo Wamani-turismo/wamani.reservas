@@ -4,7 +4,10 @@
 @{
     ViewData["Title"] = "Caja de travesías";
     var g = Model.Totales;
-
+    var entra = Model.Movimientos.Where(m => m.Monto > 0).Sum(m => m.Monto);
+    var sale  = Model.Movimientos.Where(m => m.Monto < 0).Sum(m => -m.Monto);
+    var neto  = entra - sale;
+    var cuadra = Math.Abs(neto - g.CajaTotal) < 1m;
 }
 <partial name="_TravCss" />
 
@@ -105,6 +108,35 @@
                 </tr>
             }
             </tbody>
+            @* EL CIERRE DE LA LISTA. Entra menos Sale tiene que dar exactamente lo
+               mismo que la tarjeta «En la caja de las travesías» de arriba: es el
+               número con el que se cuadra contra el banco. *@
+            @if (Model.Movimientos.Count > 0)
+            {
+                <tfoot>
+                    <tr class="gru">
+                        <td colspan="4"><b>Total de la lista</b></td>
+                        <td class="num"><b>@TravBase.Money(entra)</b></td>
+                        <td class="num"><b>@TravBase.Money(sale)</b></td>
+                    </tr>
+                    <tr class="gru">
+                        <td colspan="4">
+                            <b>Entra menos sale</b>
+                            @if (cuadra)
+                            {
+                                <span class="trav-pill pill-ok">cierra con la caja de arriba</span>
+                            }
+                            else
+                            {
+                                <span class="trav-pill pill-al">
+                                    no cierra: la caja de arriba dice @TravBase.Money(g.CajaTotal)
+                                </span>
+                            }
+                        </td>
+                        <td class="num" colspan="2"><b>@TravBase.Money(neto)</b></td>
+                    </tr>
+                </tfoot>
+            }
         </table>
     </div>
 </div>

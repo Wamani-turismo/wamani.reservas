@@ -175,6 +175,7 @@ public abstract class TravBase : PageModel
     protected void Firmar(TravCosto c)   { c.QuienToco = QuienSoy; c.TocadoEl = Reloj.AhoraJujuy(); }
     protected void Firmar(TravReserva r) { r.QuienToco = QuienSoy; r.TocadoEl = Reloj.AhoraJujuy(); }
     protected void Firmar(TravExtra e)   { e.QuienToco = QuienSoy; e.TocadoEl = Reloj.AhoraJujuy(); }
+    protected void Firmar(TravPago p)    { p.QuienToco = QuienSoy; p.TocadoEl = Reloj.AhoraJujuy(); }
 
     // Como se lee el sello en pantalla: "Lautaro · 17/12".
     public static string Sello(string? quien, DateTime? cuando)

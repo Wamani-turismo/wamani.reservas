@@ -154,8 +154,10 @@ using (var scope = app.Services.CreateScope())
     EnsureSqliteColumn(db, "TravPagos", "Comprobante", "TEXT NULL");
     EnsureSqliteColumn(db, "TravFechas", "GuiasManual", "INTEGER NOT NULL DEFAULT 0");
     EnsureSqliteColumn(db, "TravTravesias", "Lugares", "TEXT NULL");
-    // El sello de quien toco cada fila (ver Models/Travesias.cs)
-    foreach (var t in new[] { "TravCostos", "TravGastos", "TravReservas", "TravExtras" })
+    // El sello de quien toco cada fila (ver Models/Travesias.cs).
+    // TravPagos entro a la lista el 30/12/2026: era la unica tabla del modulo sin
+    // firma, y justo es la de la plata que entra.
+    foreach (var t in new[] { "TravCostos", "TravGastos", "TravReservas", "TravExtras", "TravPagos" })
     {
         EnsureSqliteColumn(db, t, "QuienToco", "TEXT NULL");
         EnsureSqliteColumn(db, t, "TocadoEl",  "TEXT NULL");
@@ -647,8 +649,10 @@ using (var scope = app.Services.CreateScope())
         db.Database.ExecuteSqlRaw(@"ALTER TABLE ""TravPagos"" ADD COLUMN IF NOT EXISTS ""Comprobante"" text NULL;");
         db.Database.ExecuteSqlRaw(@"ALTER TABLE ""TravFechas"" ADD COLUMN IF NOT EXISTS ""GuiasManual"" boolean NOT NULL DEFAULT false;");
         db.Database.ExecuteSqlRaw(@"ALTER TABLE ""TravTravesias"" ADD COLUMN IF NOT EXISTS ""Lugares"" text NULL;");
-        // El sello de quien toco cada fila (ver Models/Travesias.cs)
-        foreach (var t in new[] { "TravCostos", "TravGastos", "TravReservas", "TravExtras" })
+        // El sello de quien toco cada fila (ver Models/Travesias.cs).
+        // TravPagos entro a la lista el 30/12/2026: era la unica tabla del modulo
+        // sin firma, y justo es la de la plata que entra.
+        foreach (var t in new[] { "TravCostos", "TravGastos", "TravReservas", "TravExtras", "TravPagos" })
         {
             db.Database.ExecuteSqlRaw($@"ALTER TABLE ""{t}"" ADD COLUMN IF NOT EXISTS ""QuienToco"" text NULL;");
             db.Database.ExecuteSqlRaw($@"ALTER TABLE ""{t}"" ADD COLUMN IF NOT EXISTS ""TocadoEl"" timestamp with time zone NULL;");

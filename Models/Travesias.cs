@@ -440,6 +440,13 @@ namespace Wamani.Reservas.Models
         // Igual que en la reserva de Wamani: lo arma Services/Adjuntos.
         [Display(Name = "Comprobante")]
         public string? Comprobante { get; set; }
+
+        // QUIEN CARGO ESTE COBRO Y CUANDO. Ojo: "Quien" de arriba dice a que
+        // cuenta entro la plata, que es otra cosa. Esto dice quien lo escribio.
+        // Es la tabla de la plata que entra y trabajamos de a dos empresas: si
+        // manana aparece un cobro mal puesto, tiene que tener nombre.
+        [MaxLength(80)]  public string? QuienToco { get; set; }
+        public DateTime? TocadoEl { get; set; }
     }
 
     // EL OPERATIVO DE UNA SALIDA: la copia de la plantilla, congelada.

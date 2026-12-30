@@ -80,15 +80,26 @@ public class CajaModel : TravBase
                 Quien = e.Quien, Marca = e.Reparto ? "" : "fuera del reparto"
             });
 
-        // Las rendiciones ya pagadas: la plata que cambió de mano entre los dos
+        // Las rendiciones ya pagadas: la plata que cambió de mano entre los dos.
+        //
+        // VAN LAS DOS PATAS, una por cuenta. Una rendición no mueve el total de la
+        // caja: entra de un lado y sale del otro. Antes se escribía una sola línea,
+        // la de Wamani, y entonces la lista de abajo no cerraba contra las tarjetas
+        // de arriba — quedaba corta justo por todo lo liquidado, que es el número
+        // con el que se cuadra contra el banco.
         foreach (var l in Liquidaciones)
         {
             var f = Fechas.FirstOrDefault(x => x.Id == l.FechaId);
+            var nombre = "Rendición con Canuto · " + (f == null ? "" : Trav(f.TravesiaId).Nombre);
             Movimientos.Add(new Movimiento
             {
-                Dia = l.Fecha,
-                Concepto = "Rendición con Canuto · " + (f == null ? "" : Trav(f.TravesiaId).Nombre),
+                Dia = l.Fecha, Concepto = nombre,
                 Salida = "—", Monto = l.Monto, Quien = Socio.Wamani, Marca = "rendición"
+            });
+            Movimientos.Add(new Movimiento
+            {
+                Dia = l.Fecha, Concepto = nombre,
+                Salida = "—", Monto = -l.Monto, Quien = Socio.Canuto, Marca = "rendición"
             });
         }
 

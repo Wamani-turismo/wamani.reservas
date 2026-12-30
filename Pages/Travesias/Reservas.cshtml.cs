@@ -141,7 +141,7 @@ public class ReservasModel : TravBase
         // La sena, si ya la pago
         if (sena > 0)
         {
-            Db.TravPagos.Add(new TravPago
+            var laSena = new TravPago
             {
                 ReservaId = r.Id,
                 Tipo = "Seña",
@@ -150,7 +150,9 @@ public class ReservasModel : TravBase
                 Quien = Socio.Valido(senaQuien),
                 // El comprobante que mandó el cliente, igual que en la reserva de Wamani
                 Comprobante = await GuardarArchivosAsync("senaArchivo", null)
-            });
+            };
+            Firmar(laSena);
+            Db.TravPagos.Add(laSena);
         }
         Db.SaveChanges();
 
@@ -279,7 +281,7 @@ public class ReservasModel : TravBase
     {
         if (!PuedeEditar) return Volver();
         if (monto == 0) return Volver();
-        Db.TravPagos.Add(new TravPago
+        var cobro = new TravPago
         {
             ReservaId = reservaId,
             Tipo = string.IsNullOrWhiteSpace(tipo) ? "Seña" : tipo,
@@ -287,7 +289,11 @@ public class ReservasModel : TravBase
             Fecha = fecha == default ? DateTime.Today : fecha.Date,
             Quien = Socio.Valido(quien),
             Comprobante = await GuardarArchivosAsync("pagoArchivo", null)
-        });
+        };
+        // El cobro queda firmado con quien lo cargó, igual que las reservas y los
+        // costos: es la plata que entra y la cargamos los dos.
+        Firmar(cobro);
+        Db.TravPagos.Add(cobro);
         Db.SaveChanges();
         Aviso = "Cobro anotado.";
         return Volver();

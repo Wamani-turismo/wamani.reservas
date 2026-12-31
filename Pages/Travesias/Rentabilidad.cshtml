@@ -191,6 +191,41 @@ else
         </p>
     </div>
 
+    @* LA TABLA INFORMATIVA: de 2 a 20 personas, de un vistazo.
+       Los guías salen siempre de la regla (uno cada 6), no de los que haya
+       puestos arriba: esta tabla es para mirar, no para simular. *@
+    <div class="card">
+        <h2>De 2 a 20 personas, número por número</h2>
+        <p class="hint" style="margin:0 0 14px">
+            Informativo: en cada renglón van los guías que manda la regla
+            (<b>un guía cada @Wamani.Reservas.Services.TravCalc.PaxPorGuia personas</b>),
+            así que con 7 entra el segundo guía, con 13 el tercero y con 19 el cuarto.
+            Precio de venta: <b>@TravBase.Money(a.Precio)</b> por persona.
+            Tocá cualquier renglón para ver esa cuenta arriba.
+        </p>
+        <div class="table-wrap">
+            <table class="trav-tabla" id="tablaEscalones">
+                <thead>
+                    <tr>
+                        <th class="num" style="width:70px">Pax</th>
+                        <th class="num" style="width:70px">Guías</th>
+                        <th class="num">Nos cuesta</th>
+                        <th class="num">Costo x pax</th>
+                        <th class="num">Cobramos</th>
+                        <th class="num">Ganamos</th>
+                        <th class="num" style="width:70px">%</th>
+                        <th class="num">A cada uno</th>
+                    </tr>
+                </thead>
+                <tbody id="cuerpoEscalones"></tbody>
+            </table>
+        </div>
+        <p class="hint" style="margin:12px 0 0">
+            «A cada uno» es la mitad de la ganancia: el otro 50 % es de Canuto Trekking.
+            La ganancia es antes de pauta, comisiones y estructura.
+        </p>
+    </div>
+
     <script>
     (function () {
         // Las filas del molde, tal como las cuenta el sistema:
@@ -311,6 +346,9 @@ else
             document.querySelectorAll(".graf-row").forEach(function (r) {
                 r.classList.toggle("activo", parseInt(r.getAttribute("data-pax"), 10) === pax);
             });
+            document.querySelectorAll("#cuerpoEscalones tr").forEach(function (r) {
+                r.classList.toggle("fila-activa", parseInt(r.getAttribute("data-pax"), 10) === pax);
+            });
         }
         window.cambiarPax = function (d) { pax = Math.max(1, Math.min(60, pax + d)); pintar(); };
         window.cambiarGuias = function (d) {
@@ -341,6 +379,52 @@ else
                 graf.appendChild(row);
             }
         }
+        // LA TABLA DE 2 A 20, para mirar.
+        //
+        // Siempre con la regla de un guia cada PORGUIA, pase lo que pase con el
+        // deslizador de arriba: esta tabla no simula, informa. Por eso usa
+        // sugeridos(n) y nunca los guias puestos a mano.
+        var cuerpo = document.getElementById("cuerpoEscalones");
+        if (cuerpo) {
+            var primeraQueGana = 0, mejorPorc = -Infinity, mejorPax = 0;
+            for (var k = 2; k <= 20; k++) {
+                var gk = sugeridos(k), ck = costo(k, gk), vk = PRECIO * k, nk = vk - ck;
+                if (primeraQueGana === 0 && nk >= 0) primeraQueGana = k;
+                var pk = vk > 0 ? nk / vk : 0;
+                if (pk > mejorPorc) { mejorPorc = pk; mejorPax = k; }
+            }
+            for (var n2 = 2; n2 <= 20; n2++) {
+                var g2 = sugeridos(n2);
+                var c2 = costo(n2, g2);
+                var v2 = PRECIO * n2;
+                var gan2 = v2 - c2;
+                var porc = v2 > 0 ? Math.round(gan2 / v2 * 100) : 0;
+                var sumaGuia = n2 > 2 && g2 > sugeridos(n2 - 1);
+
+                var tr = document.createElement("tr");
+                tr.setAttribute("data-pax", n2);
+                tr.style.cursor = "pointer";
+                if (gan2 < 0) tr.className = "fila-pierde";
+                else if (n2 === primeraQueGana) tr.className = "fila-empata";
+                tr.onclick = (function (pp) {
+                    return function () { pax = pp; guiasAMano = false; pintar(); };
+                })(n2);
+
+                tr.innerHTML =
+                    '<td class="num"><b>' + n2 + '</b></td>' +
+                    '<td class="num">' + g2 + (sumaGuia ? ' <span title="acá entra un guía más">⬆</span>' : '') + '</td>' +
+                    '<td class="num">' + money(c2) + '</td>' +
+                    '<td class="num">' + money(c2 / n2) + '</td>' +
+                    '<td class="num">' + money(v2) + '</td>' +
+                    '<td class="num"><b style="color:' + (gan2 < 0 ? 'var(--warn)' : 'var(--ok)') + '">' +
+                        money(gan2) + '</b></td>' +
+                    '<td class="num" style="color:' + (gan2 < 0 ? 'var(--warn)' : 'var(--ok)') + '">' +
+                        porc + ' %' + (n2 === mejorPax ? ' ⭐' : '') + '</td>' +
+                    '<td class="num">' + money(gan2 / 2) + '</td>';
+                cuerpo.appendChild(tr);
+            }
+        }
+
         pintar();
     })();
     </script>

@@ -98,22 +98,23 @@ public class OperativoModel : TravBase
     // valor a cada lista. Los tildes van por un campo oculto que siempre manda
     // valor (un checkbox sin marcar no manda nada y correría todo un lugar).
     public async Task<IActionResult> OnPostGuardar(int fid, int guias, string? guiasManual,
-        List<int> gid, List<int> cid, List<decimal> precio,
+        string? origGuias,
+        List<int> gid, List<int> cid, List<string> orig, List<decimal> precio,
         List<int> cuantos, List<int> dias, List<int> liberados,
         List<string> paga, List<string> fuera, List<decimal> sena, List<decimal> saldo,
         List<string> fsena, List<string> fsaldo, List<string> pagado, List<string> nota)
     {
         if (!PuedeEditar) return RedirectToPage(new { fid });
 
-        // EL CANDADO: las catorce listas tienen que medir lo mismo. Si una llega
+        // EL CANDADO: las quince listas tienen que medir lo mismo. Si una llega
         // corta, los valores se corren un lugar y se guarda cualquier cosa, y el
         // sistema contesta "guardado". Antes quedaban afuera la nota y las dos
         // fechas de pago: con una nota de menos, las catorce notas se corrian una
         // fila y quedaban marcadas como propias de la salida (no las volvia a
-        // pisar el molde nunca mas). Ahora se cuentan las catorce.
+        // pisar el molde nunca mas). Ahora se cuentan las quince, con la huella.
         var n = gid.Count;
-        if (cid.Count != n || precio.Count != n || cuantos.Count != n || dias.Count != n ||
-            liberados.Count != n || paga.Count != n || fuera.Count != n ||
+        if (cid.Count != n || orig.Count != n || precio.Count != n || cuantos.Count != n ||
+            dias.Count != n || liberados.Count != n || paga.Count != n || fuera.Count != n ||
             sena.Count != n || saldo.Count != n || pagado.Count != n ||
             nota.Count != n || fsena.Count != n || fsaldo.Count != n)
         {
@@ -121,13 +122,37 @@ public class OperativoModel : TravBase
             return RedirectToPage(new { fid });
         }
 
+        // DOS PERSONAS GUARDANDO A LA VEZ. Cada campo se escribe SOLO si lo cambio
+        // quien esta guardando; si manda lo mismo que vio al abrir la pantalla, se
+        // deja lo que haya en la base, que puede ser el trabajo del otro. Ver
+        // Services/Huella.cs, que explica por que.
+        var choques = 0;   // los dos tocaron el mismo campo: gana el ultimo, pero se avisa
+        var ajenos  = 0;   // el otro cambio algo que yo no toque: se respeta
+
         // Cuantos guias van. Por defecto lo decide la regla (uno cada 6 pasajeros);
-        // si lo ponen a mano, manda el numero que escribieron.
+        // si lo ponen a mano, manda el numero que escribieron. Tambien con huella:
+        // si no lo toque, no lo piso.
         var laFecha = Db.TravFechas.FirstOrDefault(x => x.Id == fid);
         if (laFecha != null)
         {
-            laFecha.GuiasManual = guiasManual == "1";
-            if (laFecha.GuiasManual) laFecha.Guias = Math.Max(0, guias);
+            // El numero que viaja en el formulario es el EFECTIVO (el de la regla
+            // mientras no esten a mano), asi que no se puede comparar contra el
+            // guardado. Se mira sola la huella: si no cambie ni el tilde ni el
+            // numero, no piso nada y queda lo que haya puesto el otro.
+            var hg = Huella.Separar(origGuias, 2);
+            var envManual   = guiasManual == "1" ? "1" : "0";
+            var cambieTilde = Huella.Cambio(envManual, hg[0]);
+            var cambieNum   = Huella.Cambio(Huella.N(Math.Max(0, guias)), hg[1]);
+            var otroTilde   = Huella.Cambio(Huella.S(laFecha.GuiasManual), hg[0]);
+            var otroNum     = laFecha.GuiasManual
+                              && Huella.Cambio(Huella.N(Math.Max(0, laFecha.Guias)), hg[1]);
+            if (cambieTilde || cambieNum)
+            {
+                if (otroTilde || otroNum) choques++;
+                laFecha.GuiasManual = envManual == "1";
+                if (laFecha.GuiasManual) laFecha.Guias = Math.Max(0, guias);
+            }
+            else if (otroTilde || otroNum) ajenos++;
         }
 
         // Las filas pueden no existir todavia: mientras la salida no tiene gente,
@@ -152,32 +177,87 @@ public class OperativoModel : TravBase
                                           && !tomadas.Contains(x.Id));
             if (g == null) continue;
             tomadas.Add(g.Id);
-            g.Precio          = precio[i];
-            g.Cuantos         = Math.Max(0, cuantos[i]);
-            g.Dias            = Math.Max(1, dias[i]);
-            g.Liberados       = g.Base == BaseCosto.Guia
-                                ? Math.Max(0, liberados[i]) : 0;
-            g.Paga            = Socio.Valido(paga.ElementAtOrDefault(i));
-            g.FueraDelReparto = Si(fuera, i);
-            g.Sena            = sena[i];
-            g.Saldo           = saldo[i];
-            g.FechaSena       = Dia(fsena.ElementAtOrDefault(i));
-            g.FechaSaldo      = Dia(fsaldo.ElementAtOrDefault(i));
-            g.Pagado          = Si(pagado, i);
-            g.Nota            = string.IsNullOrWhiteSpace(nota.ElementAtOrDefault(i))
-                                ? null : nota[i]!.Trim();
-            // Si escribieron algo distinto a lo que dice el molde, la nota es de
-            // esta salida y no la pisa nadie. Si dejaron lo mismo (o la borraron),
-            // la fila sigue al molde y se actualiza sola cuando se corrigen los costos.
-            g.NotaPropia      = NotaEsPropia(g.Nota, molde.FirstOrDefault(c => c.Id == g.CostoId));
+
+            // Lo que decia la fila cuando se dibujo esta pantalla.
+            var h = Huella.Separar(orig.ElementAtOrDefault(i), Huella.CamposGasto);
+            var toco = false;
+
+            // enviado = lo que hay en la pantalla · hue = lo que vi al abrirla ·
+            // act = lo que dice la base ahora (puede haberlo cambiado el otro).
+            bool Tomar(string enviado, string hue, string act)
+            {
+                if (!Huella.Cambio(enviado, hue))
+                {
+                    if (Huella.Cambio(act, hue)) ajenos++;
+                    return false;
+                }
+                if (Huella.Cambio(act, hue)) choques++;
+                toco = true;
+                return true;
+            }
+
+            if (Tomar(Huella.N(precio[i]), h[0], Huella.N(g.Precio)))
+                g.Precio = precio[i];
+
+            if (Tomar(Huella.N(Math.Max(0, cuantos[i])), h[1], Huella.N(g.Cuantos)))
+                g.Cuantos = Math.Max(0, cuantos[i]);
+
+            if (Tomar(Huella.N(Math.Max(1, dias[i])), h[2], Huella.N(g.Dias)))
+                g.Dias = Math.Max(1, dias[i]);
+
+            var libEnv = g.Base == BaseCosto.Guia ? Math.Max(0, liberados[i]) : 0;
+            if (Tomar(Huella.N(libEnv), h[3], Huella.N(g.Liberados)))
+                g.Liberados = libEnv;
+
+            var pagaEnv = Socio.Valido(paga.ElementAtOrDefault(i));
+            if (Tomar(Huella.T(pagaEnv), h[4], Huella.T(g.Paga)))
+                g.Paga = pagaEnv;
+
+            if (Tomar(Huella.S(Si(fuera, i)), h[5], Huella.S(g.FueraDelReparto)))
+                g.FueraDelReparto = Si(fuera, i);
+
+            if (Tomar(Huella.N(sena[i]), h[6], Huella.N(g.Sena)))
+                g.Sena = sena[i];
+
+            if (Tomar(Huella.N(saldo[i]), h[7], Huella.N(g.Saldo)))
+                g.Saldo = saldo[i];
+
+            if (Tomar(Huella.T(fsena.ElementAtOrDefault(i)), h[8], Huella.F(g.FechaSena)))
+                g.FechaSena = Dia(fsena.ElementAtOrDefault(i));
+
+            if (Tomar(Huella.T(fsaldo.ElementAtOrDefault(i)), h[9], Huella.F(g.FechaSaldo)))
+                g.FechaSaldo = Dia(fsaldo.ElementAtOrDefault(i));
+
+            if (Tomar(Huella.S(Si(pagado, i)), h[10], Huella.S(g.Pagado)))
+                g.Pagado = Si(pagado, i);
+
+            var notaEnv = string.IsNullOrWhiteSpace(nota.ElementAtOrDefault(i))
+                          ? null : nota[i]!.Trim();
+            if (Tomar(Huella.T(notaEnv), h[11], Huella.T(g.Nota)))
+            {
+                g.Nota = notaEnv;
+                // Si escribieron algo distinto a lo que dice el molde, la nota es de
+                // esta salida y no la pisa nadie. Si dejaron lo mismo (o la borraron),
+                // la fila sigue al molde y se actualiza sola cuando se corrigen los costos.
+                g.NotaPropia = NotaEsPropia(g.Nota, molde.FirstOrDefault(c => c.Id == g.CostoId));
+            }
 
             // Los comprobantes del pago: se suman a los que ya tenia la fila,
-            // igual que en el operativo de Wamani.
-            g.Comprobante     = await GuardarArchivosAsync($"comp_{g.Id}", g.Comprobante);
-            Firmar(g);
+            // igual que en el operativo de Wamani. Nunca pisan los del otro.
+            var antes = g.Comprobante;
+            g.Comprobante = await GuardarArchivosAsync($"comp_{g.Id}", g.Comprobante);
+            if (!string.Equals(antes, g.Comprobante, StringComparison.Ordinal)) toco = true;
+
+            // La firma se pone SOLO en las filas que de verdad cambiaron. Antes se
+            // firmaban las veinte en cada guardado y "quien cargo que" decia siempre
+            // el ultimo que apreto Guardar, tocara lo que tocara.
+            if (toco) Firmar(g);
         }
         Db.SaveChanges();
-        Aviso = "Operativo guardado.";
+
+        Aviso = "Operativo guardado."
+              + (ajenos  > 0 ? $" Mientras tanto otra persona cambió {ajenos} dato(s): quedaron como los dejó." : "")
+              + (choques > 0 ? $" OJO: en {choques} dato(s) los dos escribieron encima al mismo tiempo y quedó lo tuyo. Mirá la firma ✎ de esas filas." : "");
         return RedirectToPage(new { fid });
     }
 

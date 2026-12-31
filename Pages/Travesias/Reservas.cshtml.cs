@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Hosting;
 using Wamani.Reservas.Data;
 using Wamani.Reservas.Models;
+using Wamani.Reservas.Services;
 
 namespace Wamani.Reservas.Pages.Travesias;
 
@@ -283,30 +284,56 @@ public class ReservasModel : TravBase
     // Las listas llegan emparejadas por posicion: cada fila aporta exactamente
     // un valor a cada lista. Las fechas vienen como texto y se parsean a mano,
     // que es mas seguro que confiar en el modelo.
-    public IActionResult OnPostPasajeros(List<int> pid, List<string> nombre, List<string> dni,
-                                         List<string> nac, List<string> tel)
+    public IActionResult OnPostPasajeros(List<int> pid, List<string> porig, List<string> nombre,
+                                         List<string> dni, List<string> nac, List<string> tel)
     {
         if (!PuedeEditar) return Volver();
 
         var n = pid.Count;
-        if (nombre.Count != n || dni.Count != n || nac.Count != n || tel.Count != n)
+        if (nombre.Count != n || dni.Count != n || nac.Count != n || tel.Count != n ||
+            porig.Count != n)
         {
             Aviso = "No se guardó: los datos llegaron incompletos. Probá de nuevo.";
             return Volver();
         }
 
+        // Esta pantalla manda TODOS los pasajeros de la salida juntos, toques uno
+        // o ninguno. Si mientras tanto cargó otra persona, se respeta lo suyo: sólo
+        // se escribe el dato que de verdad cambió quien está guardando.
+        // Ver Services/Huella.cs.
+        var ajenos = 0;
         for (var i = 0; i < n; i++)
         {
             var p = Db.TravPasajeros.FirstOrDefault(x => x.Id == pid[i]);
             if (p == null) continue;
+
+            var h = Huella.Separar(porig.ElementAtOrDefault(i), Huella.CamposPasajero);
+            bool Tomar(string enviado, string hue, string act)
+            {
+                if (!Huella.Cambio(enviado, hue))
+                {
+                    if (Huella.Cambio(act, hue)) ajenos++;
+                    return false;
+                }
+                return true;
+            }
+
             var nom = (nombre[i] ?? "").Trim();
-            if (nom.Length > 0) p.NombreCompleto = nom;
-            p.Dni = Limpio(dni[i]);
-            p.FechaNacimiento = ADia(nac[i]);
-            p.Telefono = Limpio(tel[i]);
+            if (nom.Length > 0 && Tomar(Huella.T(nom), h[0], Huella.T(p.NombreCompleto)))
+                p.NombreCompleto = nom;
+
+            var dniEnv = Limpio(dni[i]);
+            if (Tomar(Huella.T(dniEnv), h[1], Huella.T(p.Dni))) p.Dni = dniEnv;
+
+            if (Tomar(Huella.T(nac[i]), h[2], Huella.F(p.FechaNacimiento)))
+                p.FechaNacimiento = ADia(nac[i]);
+
+            var telEnv = Limpio(tel[i]);
+            if (Tomar(Huella.T(telEnv), h[3], Huella.T(p.Telefono))) p.Telefono = telEnv;
         }
         Db.SaveChanges();
-        Aviso = "Pasajeros guardados.";
+        Aviso = "Pasajeros guardados."
+              + (ajenos > 0 ? $" Mientras tanto otra persona cargó {ajenos} dato(s): quedaron como los dejó." : "");
         return Volver();
     }
 

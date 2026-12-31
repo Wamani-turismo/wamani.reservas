@@ -163,6 +163,11 @@ else
                 <tr class="trav-fila">
                     <td>
                         <input type="hidden" name="fid" value="@c.Id">
+                        @* LA HUELLA: qué decía esta fila cuando se dibujó la
+                           pantalla. Si guardó otra persona mientras tanto, sólo
+                           se escribe lo que de verdad tocó quien está guardando.
+                           Ver Services/Huella.cs. *@
+                        <input type="hidden" name="orig" value="@Wamani.Reservas.Services.Huella.De(c)">
                         <input type="text" name="nombre" value="@c.Nombre"
                                placeholder="@(nueva ? "Agregar una fila nueva…" : "")" disabled="@(!Model.PuedeEditar)">
                         @if (!string.IsNullOrEmpty(c.Nota)) { <div class="trav-hint">@c.Nota</div> }

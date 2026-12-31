@@ -441,6 +441,10 @@ else if (Model.Fid == 0 && Model.SalidasVacias() > 0)
                                             <td>@(i + 1)</td>
                                             <td>
                                                 <input type="hidden" name="pid" value="@p.Id">
+                                                @* La huella: qué decía esta persona al abrir
+                                                   la pantalla, para no pisar lo que haya
+                                                   cargado otro mientras tanto. *@
+                                                <input type="hidden" name="porig" value="@Wamani.Reservas.Services.Huella.De(p)">
                                                 <input type="text" name="nombre" value="@p.NombreCompleto"
                                                        style="width:100%" disabled="@(!ed)">
                                             </td>

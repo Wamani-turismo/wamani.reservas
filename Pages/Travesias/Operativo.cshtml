@@ -247,6 +247,10 @@ else
                    número. *@
                 <input type="hidden" name="guiasManual" id="inGuiasManual"
                        value="@gm">
+                @* La huella de los guías: qué decían al abrir la pantalla. Si no
+                   los toqué, no piso los que haya puesto el otro. *@
+                <input type="hidden" name="origGuias"
+                       value="@Wamani.Reservas.Services.Huella.Unir(gm, Wamani.Reservas.Services.Huella.N(c.Guias))">
             @if (ed)
             {
                 @* Sumar un guia tiene que ser un boton, no un formulario: se aprieta,
@@ -355,6 +359,13 @@ else
                                y el gid viene en cero: al guardar, la fila se encuentra
                                por este numero. Una por fila, como todas las listas. *@
                             <input type="hidden" name="cid" value="@g.CostoId">
+                            @* LA HUELLA: que decía esta fila cuando se dibujó la
+                               pantalla. Si mientras tanto guardó otra persona, al
+                               guardar se compara campo por campo y sólo se escribe
+                               lo que de verdad tocó quien está guardando. Así dos
+                               personas pueden cargar el mismo operativo a la vez y
+                               no se pisan. Ver Services/Huella.cs. *@
+                            <input type="hidden" name="orig" value="@Wamani.Reservas.Services.Huella.De(g)">
                             <input type="hidden" name="nota" value="@g.Nota">
                             <b>@g.Nombre</b>
                             @if (!string.IsNullOrEmpty(g.Nota)) { <div class="trav-hint">@g.Nota</div> }

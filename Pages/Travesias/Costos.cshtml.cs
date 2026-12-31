@@ -80,25 +80,32 @@ public class CostosModel : TravBase
     }
 
     public IActionResult OnPostGuardar(int id, List<int> fid, List<string> nombre,
-        List<string> grupo, List<string> bas, List<decimal> precio, List<int> cuantos,
-        List<int> dias, List<int> liberados, List<string> nota)
+        List<string> grupo, List<string> bas, List<string> orig, List<decimal> precio,
+        List<int> cuantos, List<int> dias, List<int> liberados, List<string> nota)
     {
         if (!PuedeEditar) return RedirectToPage(new { id });
 
         // Las listas vienen emparejadas por posición: una fila aporta un valor a
         // cada una. Si no coinciden, no se guarda nada antes que guardar mal.
-        // Se cuentan las NUEVE. Antes quedaban afuera «bas» (para quién es la
-        // fila, o sea lo que decide toda la cuenta), el día, la nota y los guías
-        // liberados: con un «bas» de menos, cada fila de pasajeros pasaba a ser de
-        // guías y al revés, el costo por pasajero se duplicaba y eso se volcaba a
-        // todas las salidas abiertas — diciendo «Costos guardados».
+        // Se cuentan las DIEZ (las nueve de siempre más la huella). Antes quedaban
+        // afuera «bas» (para quién es la fila, o sea lo que decide toda la cuenta),
+        // el día, la nota y los guías liberados: con un «bas» de menos, cada fila
+        // de pasajeros pasaba a ser de guías y al revés, el costo por pasajero se
+        // duplicaba y eso se volcaba a todas las salidas abiertas — diciendo
+        // «Costos guardados».
         var n = fid.Count;
         if (nombre.Count != n || precio.Count != n || cuantos.Count != n || dias.Count != n ||
-            grupo.Count != n || bas.Count != n || liberados.Count != n || nota.Count != n)
+            grupo.Count != n || bas.Count != n || liberados.Count != n || nota.Count != n ||
+            orig.Count != n)
         {
             Aviso = "No se guardó: el formulario llegó incompleto.";
             return RedirectToPage(new { id });
         }
+
+        // DOS PERSONAS GUARDANDO A LA VEZ: cada campo se escribe sólo si lo cambió
+        // quien está guardando. Ver Services/Huella.cs.
+        var choques = 0;
+        var ajenos  = 0;
 
         var enBase = Db.TravCostos.Where(c => c.TravesiaId == id).ToList();
         for (var i = 0; i < n; i++)
@@ -107,19 +114,55 @@ public class CostosModel : TravBase
             var esNueva = c == null;
             if (c == null) { c = new TravCosto { TravesiaId = id }; }
 
-            c.Nombre     = (nombre[i] ?? "").Trim();
-            c.Grupo      = string.IsNullOrWhiteSpace(grupo.ElementAtOrDefault(i)) ? "Gastos" : grupo[i];
-            c.Base       = BaseCosto.Valida(bas.ElementAtOrDefault(i));
-            c.Precio     = precio[i];
-            c.Cuantos    = Math.Max(0, cuantos[i]);
-            c.Dias       = Math.Max(1, dias[i]);
-            c.Liberados  = c.Base == BaseCosto.Guia
-                         ? Math.Max(0, liberados.ElementAtOrDefault(i)) : 0;
-            c.Nota       = Limpio(nota.ElementAtOrDefault(i));
-            c.Orden      = i + 1;
+            // Una fila nueva no tiene con qué compararse: entra entera.
+            var h = esNueva
+                  ? Huella.Separar(null, Huella.CamposCosto)
+                  : Huella.Separar(orig.ElementAtOrDefault(i), Huella.CamposCosto);
+            var toco = esNueva;
+
+            bool Tomar(string enviado, string hue, string act)
+            {
+                if (esNueva) return true;
+                if (!Huella.Cambio(enviado, hue))
+                {
+                    if (Huella.Cambio(act, hue)) ajenos++;
+                    return false;
+                }
+                if (Huella.Cambio(act, hue)) choques++;
+                toco = true;
+                return true;
+            }
+
+            var nomEnv = (nombre[i] ?? "").Trim();
+            if (Tomar(Huella.T(nomEnv), h[0], Huella.T(c.Nombre))) c.Nombre = nomEnv;
+
+            var gruEnv = string.IsNullOrWhiteSpace(grupo.ElementAtOrDefault(i)) ? "Gastos" : grupo[i];
+            if (Tomar(Huella.T(gruEnv), h[1], Huella.T(c.Grupo))) c.Grupo = gruEnv;
+
+            var basEnv = BaseCosto.Valida(bas.ElementAtOrDefault(i));
+            if (Tomar(Huella.T(basEnv), h[2], Huella.T(c.Base))) c.Base = basEnv;
+
+            if (Tomar(Huella.N(precio[i]), h[3], Huella.N(c.Precio))) c.Precio = precio[i];
+
+            if (Tomar(Huella.N(Math.Max(0, cuantos[i])), h[4], Huella.N(c.Cuantos)))
+                c.Cuantos = Math.Max(0, cuantos[i]);
+
+            if (Tomar(Huella.N(Math.Max(1, dias[i])), h[5], Huella.N(c.Dias)))
+                c.Dias = Math.Max(1, dias[i]);
+
+            var libEnv = c.Base == BaseCosto.Guia
+                       ? Math.Max(0, liberados.ElementAtOrDefault(i)) : 0;
+            if (Tomar(Huella.N(libEnv), h[6], Huella.N(c.Liberados))) c.Liberados = libEnv;
+
+            var notEnv = Limpio(nota.ElementAtOrDefault(i));
+            if (Tomar(Huella.T(notEnv), h[7], Huella.T(c.Nota))) c.Nota = notEnv;
+
+            // El orden en que se ven las filas no es de nadie: lo deja el último.
+            c.Orden = i + 1;
 
             if (string.IsNullOrWhiteSpace(c.Nombre)) { if (!esNueva) Db.TravCostos.Remove(c); continue; }
-            Firmar(c);
+            // La firma va sólo en las filas que de verdad cambiaron.
+            if (toco) Firmar(c);
             if (esNueva) Db.TravCostos.Add(c);
         }
         Db.SaveChanges();
@@ -133,6 +176,12 @@ public class CostosModel : TravBase
             : $"Costos guardados y volcados a {salidas} salida(s): {precios} precio(s), "
               + $"{nuevas} fila(s) agregada(s) y {sacadas} sacada(s). "
               + "Lo único que quedó como estaba son las filas que ya tienen plata paga.";
+
+        // Si mientras tanto guardó otra persona, se dice acá mismo.
+        if (ajenos > 0)
+            Aviso += $" Mientras tanto otra persona cambió {ajenos} dato(s): quedaron como los dejó.";
+        if (choques > 0)
+            Aviso += $" OJO: en {choques} dato(s) los dos escribieron encima al mismo tiempo y quedó lo tuyo.";
 
         // Si quedaron dos filas con el mismo nombre, se avisa acá mismo.
         var repetidos = Db.TravCostos.Where(c => c.TravesiaId == id).ToList()

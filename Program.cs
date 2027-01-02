@@ -3546,8 +3546,12 @@ app.MapPost("/web/combi-reserva", async (
         Email = email,
         FechaDesde = salida.Fecha.Date,
         FechaHasta = salida.Fecha.Date,
-        Origen = "Web",
-        OrigenDetalle = "La Combi",
+        // Antes esto guardaba Origen="Web" con el detalle "La Combi". El desplegable de
+        // la pantalla de reservas no tiene "Web", así que al abrir una de estas reservas
+        // el campo aparecía vacío y al guardarla se perdía de dónde vino, sin aviso.
+        // Ahora se guarda el canal tal cual figura en la lista y la reserva se puede
+        // abrir y volver a guardar las veces que haga falta.
+        Origen = Wamani.Reservas.Models.Reserva.OrigenCombi,
         CreadaEl = Wamani.Reservas.Services.Reloj.AhoraJujuy()
     };
 

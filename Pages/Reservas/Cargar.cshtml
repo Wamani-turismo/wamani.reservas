@@ -95,17 +95,23 @@
             <div class="field">
                 <label asp-for="Reserva.Origen"></label>
                 <select asp-for="Reserva.Origen" id="selOrigen">
-                    <option value="">— Sin especificar —</option>
+                    <option value="">— Elegí una —</option>
                     @foreach (var o in Wamani.Reservas.Models.Reserva.OrigenesPosibles)
                     {
                         <option value="@o">@o</option>
                     }
                 </select>
+                <span asp-validation-for="Reserva.Origen" class="text-danger"></span>
+                @if (Model.Reserva.Id == 0)
+                {
+                    <div class="hint">Sin esto no se guarda: es el único dato que dice qué campaña trae ventas.</div>
+                }
             </div>
             <div class="field" id="campoOrigenDetalle" style="display:none">
                 <label asp-for="Reserva.OrigenDetalle"></label>
                 <input asp-for="Reserva.OrigenDetalle" list="listaPlataformas"
                        placeholder="Ej: Ulalén, Civitatis..." autocomplete="off" />
+                <span asp-validation-for="Reserva.OrigenDetalle" class="text-danger"></span>
                 <datalist id="listaPlataformas">
                     @foreach (var pl in Model.Plataformas)
                     {

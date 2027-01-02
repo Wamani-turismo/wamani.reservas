@@ -141,6 +141,12 @@ namespace Wamani.Reservas.Models
 
         // Las opciones del desplegable, en un solo lugar.
         public const string OrigenAgencia = "Agencia o plataforma";
+
+        // "La Combi" es un canal propio, no una agencia: la reserva entra sola por el
+        // formulario público de La Combi y nadie la carga a mano. Está en la lista para
+        // que esas reservas se puedan abrir y volver a guardar sin perder de dónde vinieron.
+        public const string OrigenCombi = "La Combi";
+
         public static readonly string[] OrigenesPosibles = new[]
         {
             "Página web",
@@ -149,6 +155,7 @@ namespace Wamani.Reservas.Models
             "TikTok",
             "WhatsApp directo",
             "Recomendación",
+            OrigenCombi,
             OrigenAgencia,
             "Repite",
             "Otro"

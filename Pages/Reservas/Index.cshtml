@@ -298,6 +298,17 @@ else
                             {
                                 <div class="cliente-sub" title="De dónde vino este cliente">📍 @r.OrigenTexto()</div>
                             }
+                            else if (r.CreadaEl >= new DateTime(2026, 11, 5))
+                            {
+                                @* Falta el origen en una reserva cargada DESPUÉS de que el campo
+                                   existiera (05/11/2026): eso es un dato perdido, no una reserva
+                                   vieja. Se marca en rojo para poder ir a completarlas. Las
+                                   anteriores al campo no se marcan: nunca lo tuvieron. *@
+                                <div class="cliente-sub" style="color:#b2432a"
+                                     title="Esta reserva se cargó sin decir de dónde vino. Editala y completá el campo.">
+                                    ⚠ falta de dónde vino
+                                </div>
+                            }
                         </td>
                         <td data-label="Personas">
                             @r.CantidadPersonas

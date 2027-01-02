@@ -171,6 +171,16 @@ public class CargarModel : PageModel
         await CargarPlataformasAsync();
         await CargarSalidasCombiAsync();
 
+        // Las reservas que entraron por el formulario público de La Combi antes de este
+        // arreglo quedaron guardadas como Origen="Web" con el detalle "La Combi". "Web"
+        // no existe en el desplegable, así que el campo aparecía vacío y al guardar se
+        // perdía el dato. Se traduce acá al abrir, y queda bien al primer guardado.
+        if (string.Equals(Reserva.Origen, "Web", StringComparison.OrdinalIgnoreCase))
+        {
+            Reserva.Origen = Wamani.Reservas.Models.Reserva.OrigenCombi;
+            Reserva.OrigenDetalle = null;
+        }
+
         // Si la reserva es de una salida a medida, el campo del nombre arranca con el que
         // ya tenía guardado (no con el genérico del catálogo).
         var excSel = Excursiones.FirstOrDefault(e => e.Id == Reserva.ExcursionId);
@@ -184,9 +194,10 @@ public class CargarModel : PageModel
         // Cuánta plata había cobrada ANTES de este guardado. Se usa al final para
         // anotar en Actividad quién movió dinero y cuánto (ver Services/Registro.cs).
         decimal cobradoAntes = 0m;
+        Wamani.Reservas.Models.Reserva? previa = null;
         if (Reserva.Id != 0)
         {
-            var previa = await _db.Reservas.AsNoTracking().FirstOrDefaultAsync(x => x.Id == Reserva.Id);
+            previa = await _db.Reservas.AsNoTracking().FirstOrDefaultAsync(x => x.Id == Reserva.Id);
             cobradoAntes = previa?.Cobrado() ?? 0m;
         }
 
@@ -220,6 +231,38 @@ public class CargarModel : PageModel
         // distinguen en el listado ni en el comprobante del cliente.
         if (exc is not null && exc.EsAMedida && string.IsNullOrWhiteSpace(NombreAMedida))
             ModelState.AddModelError("NombreAMedida", "Poné un nombre para esta salida a medida.");
+
+        // DE DÓNDE VINO: obligatorio.
+        //
+        // El campo existía desde el 05/11/2026 pero era opcional, y en diciembre de 2026
+        // quedó vacío en 6 de las 10 reservas del mes: el 61,5 % de lo vendido sin saber
+        // qué canal lo trajo. Con la pauta en dos plataformas a la vez eso deja de ser un
+        // dato suelto y pasa a ser la diferencia entre poder decidir dónde poner la plata
+        // o no: sin esto, el informe del mes no puede responder qué campaña vende.
+        //
+        // Se pide en dos casos, y en ninguno más:
+        //   - reserva nueva (Id == 0): siempre, sin excepción;
+        //   - reserva que YA tenía origen cargado: para que no se borre sin querer.
+        // Una reserva vieja que nunca tuvo origen (las anteriores al campo) se puede seguir
+        // guardando en blanco, así cobrar un saldo de una reserva de agosto no obliga a
+        // inventar de dónde vino.
+        string? origenLimpio = string.IsNullOrWhiteSpace(Reserva.Origen) ? null : Reserva.Origen!.Trim();
+        var teniaOrigen = !string.IsNullOrWhiteSpace(previa?.Origen);
+        if (origenLimpio is null && (Reserva.Id == 0 || teniaOrigen))
+        {
+            ModelState.AddModelError("Reserva.Origen", Reserva.Id == 0
+                ? "Falta lo más importante para medir: elegí de dónde vino este cliente."
+                : "Esta reserva ya tenía de dónde vino cargado. No lo dejes en blanco.");
+        }
+
+        // Si el canal es una agencia o plataforma, sin el nombre el dato no sirve:
+        // "Agencia o plataforma" solo no dice si fue Civitatis, Ulalén u otra.
+        if (origenLimpio == Wamani.Reservas.Models.Reserva.OrigenAgencia
+            && string.IsNullOrWhiteSpace(Reserva.OrigenDetalle))
+        {
+            ModelState.AddModelError("Reserva.OrigenDetalle",
+                "Escribí cuál agencia o plataforma fue.");
+        }
 
         if (!ModelState.IsValid)
         {
@@ -262,6 +305,14 @@ public class CargarModel : PageModel
         if (string.IsNullOrWhiteSpace(Reserva.EstadoManual))
             Reserva.EstadoManual = null;
 
+        // El alta guarda la entidad tal cual (no copia campo por campo como la edición),
+        // así que el origen se deja prolijo acá: sin espacios de más y con el detalle sólo
+        // cuando el canal es una agencia, igual que en el guardado de una reserva existente.
+        Reserva.Origen = origenLimpio;
+        Reserva.OrigenDetalle = origenLimpio == Wamani.Reservas.Models.Reserva.OrigenAgencia
+            ? (string.IsNullOrWhiteSpace(Reserva.OrigenDetalle) ? null : Reserva.OrigenDetalle!.Trim())
+            : null;
+
         // Si cargaste un monto sin poner el día, se toma el de hoy (la Financiera usa esa
         // fecha para saber en qué MES entró la plata).
         if ((Reserva.SenaMonto ?? 0) > 0 && Reserva.SenaFecha is null) Reserva.SenaFecha = DateTime.Today;
@@ -297,9 +348,9 @@ public class CargarModel : PageModel
             db.DescuentoMonto = Reserva.DescuentoMonto;
             db.DescuentoMotivo = Reserva.DescuentoMotivo;
             db.CantidadMenores = Reserva.CantidadMenores;
-            db.Origen = Reserva.Origen;
+            db.Origen = origenLimpio;
             // El detalle sólo tiene sentido si el canal es una agencia o plataforma.
-            db.OrigenDetalle = Reserva.Origen == Wamani.Reservas.Models.Reserva.OrigenAgencia
+            db.OrigenDetalle = origenLimpio == Wamani.Reservas.Models.Reserva.OrigenAgencia
                 ? (string.IsNullOrWhiteSpace(Reserva.OrigenDetalle) ? null : Reserva.OrigenDetalle!.Trim())
                 : null;
 
